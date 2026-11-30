@@ -122,12 +122,42 @@ list_train_feat_hrrr_sptmpl <- lapply(
 mirai::daemons(0)
 
 ################################################################################
-# Join HRRR variable data manually written to .parquet files.
+# Group at most 5 variables at a time.
+list_train_feat_hrrr_groups_sptmpl <- split(
+  list_train_feat_hrrr_sptmpl,
+  ceiling(seq_along(list_train_feat_hrrr_sptmpl) / 5L)
+)
+chr_train_feat_hrrr_tmp_sptmpl <- tempfile(
+  pattern = "hrrr_train_join_",
+  tmpdir = tempdir()
+)
+
+################################################################################
+# Write group joins to temporaroy storage.
+list_train_feat_hrrr_joined_sptmpl <- lapply(
+  seq_along(list_train_feat_hrrr_groups_sptmpl),
+  function(i) {
+    chr_parquet <- amadeusdb::join_variables(
+      input = list_train_feat_hrrr_groups_sptmpl[[i]],
+      output = file.path(
+        chr_train_feat_hrrr_tmp_sptmpl,
+        sprintf("batch_%02d", i)
+      ),
+      by = c("site_id", "time")
+    )
+    gc(verbose = FALSE)
+    chr_parquet
+  }
+)
+
+################################################################################
+# Persist the final HRRR dataset, then remove intermediate files.
 db_train_feat_hrrr_sptmpl <- amadeusdb::join_variables(
-  input = list_train_feat_hrrr_sptmpl,
+  input = list_train_feat_hrrr_joined_sptmpl,
   output = "output/train/feat/hrrr/join",
   by = c("site_id", "time")
 )
+unlink(chr_train_feat_hrrr_tmp_sptmpl, recursive = TRUE)
 
 ################################################################################
 qs2::qs_save(

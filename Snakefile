@@ -8,12 +8,12 @@ print(
     f"{config['chr_config_daterange']['end']}"
 )
 
-# --- Pipeline endpoint ----------------------------------------------------------------
+# --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+        "output/train/feat/db_train_feat_sptmpl.qs"
 
-# --- Pipeline rules -------------------------------------------------------------------
+# --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"
 include: "inst/rules/b01_download.smk"
 include: "inst/rules/c01_calculate.smk"
