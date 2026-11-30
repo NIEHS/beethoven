@@ -21,6 +21,18 @@ db_train_feat_hms_sptmpl <- qs2::qs_read(snakemake@input[[
 db_train_feat_spacetime_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_spacetime_sptmpl"
 ]])
+db_train_feat_gmted_sp <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_gmted_sp"
+]])
+db_train_feat_koppengeiger_sp <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_koppengeiger_sp"
+]])
+db_train_feat_ecoregions_sp <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_ecoregions_sp"
+]])
+db_train_feat_groads_sp <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_groads_sp"
+]])
 
 ################################################################################
 db_train_feat_sptmpl <- amadeusdb::join_covariates(
@@ -31,8 +43,15 @@ db_train_feat_sptmpl <- amadeusdb::join_covariates(
     hrrr = db_train_feat_hrrr_sptmpl,
     spacetime = db_train_feat_spacetime_sptmpl
   ),
-  daily = list(hms = db_train_feat_hms_sptmpl),
-  static = NULL,
+  daily = list(
+    hms = db_train_feat_hms_sptmpl
+  ),
+  static = list(
+    gmted = db_train_feat_gmted_sp,
+    koppengeiger = db_train_feat_koppengeiger_sp,
+    ecoregions = db_train_feat_ecoregions_sp,
+    groads = db_train_feat_groads_sp
+  ),
   locs_id = "site_id",
   prefix = FALSE
 )

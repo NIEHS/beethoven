@@ -1,7 +1,7 @@
 # --- Configuration --------------------------------------------------------------------
 configfile: "config/config.yaml"
 
-# --- Run summary ----------------------------------------------------------------------
+# --- Report ---------------------------------------------------------------------------
 print(
     f"Running {{beethoven}} pipeline: "
     f"{config['chr_config_daterange']['start']} - "
@@ -11,7 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/train/obs/db_train_obs_aqs_sptmpl.parquet"
+        "output/train/feat/db_train_feat_sptmpl.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

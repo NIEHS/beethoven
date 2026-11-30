@@ -86,10 +86,92 @@ rule prepare_train_feat_hms:
 
 # --- Static ---------------------------------------------------------------------------
 # --- GMTED ----------------------------------------------------------------------------
+rule prepare_train_feat_gmted:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+
+    output:
+        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c30_gmted.R"
+
 # --- Koppen-Geiger --------------------------------------------------------------------
+rule prepare_train_feat_koppengeiger:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+
+    output:
+        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c31_koppengeiger.R"
+
 # --- Ecoregions -----------------------------------------------------------------------
+rule prepare_train_feat_ecoregions:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+
+    output:
+        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c32_ecoregions.R"
+
 # --- gROADS ---------------------------------------------------------------------------
+rule prepare_train_feat_groads:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+
+    output:
+        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c33_groads.R"
+
 # --- Population -----------------------------------------------------------------------
+rule prepare_train_feat_population:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+
+    output:
+        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c34_population.R"
 
 # --- Derived --------------------------------------------------------------------------
 # --- Spacetime ------------------------------------------------------------------------
@@ -117,7 +199,12 @@ rule prepare_train_feat:
         db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs",
         db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",
         db_train_feat_hms_sptmpl="output/train/feat/db_train_feat_hms_sptmpl.qs",
-        db_train_feat_spacetime_sptmpl="output/train/feat/db_train_feat_spacetime_sptmpl.qs"
+        db_train_feat_spacetime_sptmpl="output/train/feat/db_train_feat_spacetime_sptmpl.qs",
+        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs",
+        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.qs",
+        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.qs",
+        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.qs",
+        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.qs"
 
     output:
         db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
