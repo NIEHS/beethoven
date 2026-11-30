@@ -32,7 +32,8 @@ list_train_feat_population_sp <- lapply(
       locs_id = "site_id",
       geom = FALSE,
       radius = x
-    )
+    ) |>
+      dplyr::select(-time)
   }
 )
 dt_train_feat_population_sp <- beethoven::reduce_merge(
