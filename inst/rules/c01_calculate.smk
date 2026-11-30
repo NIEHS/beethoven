@@ -6,7 +6,12 @@ rule prepare_train_obs_aqs:
         list_dl_aqs="output/download/list_dl_aqs.qs",
         list_dl_geos="output/download/list_dl_geos.qs",
         list_dl_hrrr="output/download/list_dl_hrrr.qs",
-        list_dl_hms="output/download/list_dl_hms.qs"
+        list_dl_hms="output/download/list_dl_hms.qs",
+        list_dl_gmted="output/download/list_dl_gmted.qs",
+        list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs",
+        list_dl_ecoregions="output/download/list_dl_ecoregions.qs",
+        list_dl_groads="output/download/list_dl_groads.qs",
+        list_dl_population="output/download/list_dl_population.qs"
 
     output:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
@@ -76,7 +81,15 @@ rule prepare_train_feat_hms:
     script:
         "../scripts/c10_hms.R"
 
+# --- Annual ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
+
 # --- Static ---------------------------------------------------------------------------
+# --- GMTED ----------------------------------------------------------------------------
+# --- Koppen-Geiger --------------------------------------------------------------------
+# --- Ecoregions -----------------------------------------------------------------------
+# --- gROADS ---------------------------------------------------------------------------
+# --- Population -----------------------------------------------------------------------
 
 # --- Derived --------------------------------------------------------------------------
 # --- Spacetime ------------------------------------------------------------------------
@@ -95,7 +108,7 @@ rule prepare_train_feat_spacetime:
         "beethoven"
 
     script:
-        "../scripts/c30_spacetime.R"
+        "../scripts/c40_spacetime.R"
 
 # --- Merge ----------------------------------------------------------------------------
 rule prepare_train_feat:

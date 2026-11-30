@@ -11,7 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/train/feat/db_train_feat_sptmpl.qs"
+        "output/train/obs/db_train_obs_aqs_sptmpl.parquet"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"
@@ -20,3 +20,5 @@ include: "inst/rules/c01_calculate.smk"
 include: "inst/rules/d01_model.smk"
 include: "inst/rules/e01_grid.smk"
 include: "inst/rules/f01_predict.smk"
+
+# --------------------------------------------------------------------------------------

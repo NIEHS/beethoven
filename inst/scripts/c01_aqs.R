@@ -16,7 +16,12 @@ list_dl_collect <- list(
   aqs = qs2::qs_read(snakemake@input[["list_dl_aqs"]]),
   geos = qs2::qs_read(snakemake@input[["list_dl_geos"]]),
   hrrr = qs2::qs_read(snakemake@input[["list_dl_hrrr"]]),
-  hms = qs2::qs_read(snakemake@input[["list_dl_hms"]])
+  hms = qs2::qs_read(snakemake@input[["list_dl_hms"]]),
+  gmted = qs2::qs_read(snakemake@input[["list_dl_gmted"]]),
+  koppengeiger = qs2::qs_read(snakemake@input[["list_dl_koppengeiger"]]),
+  ecoregions = qs2::qs_read(snakemake@input[["list_dl_ecoregions"]]),
+  groads = qs2::qs_read(snakemake@input[["list_dl_groads"]]),
+  population = qs2::qs_read(snakemake@input[["list_dl_population"]])
 )
 
 ################################################################################
