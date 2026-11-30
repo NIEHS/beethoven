@@ -21,9 +21,9 @@ Group Project for the Spatiotemporal Exposures and Toxicology group with help fr
 
 The root `Snakefile` loads `config/config.yaml` and the rules in `inst/rules/`; the current rules dispatch R scripts from `inst/scripts/` through the named `beethoven` Conda environment.
 
-The default `rule all` currently targets `output/train/obs/db_train_obs_aqs_sptmpl.parquet`. Its dependencies run initialization, all nine download rules, and AQS monitoring-site preparation. Later stages run when explicitly requested: `prepare_train_feat` builds the merged training features, `fit_meta` fits the ensemble through the meta learner, and `predict_grid_meta` generates grid predictions.
+The default `rule all` currently targets `output/train/feat/db_train_feat_sptmpl.qs`, the manifest for the merged training features. Its dependencies run initialization, all nine download rules, AQS monitoring-site preparation, and hourly, daily, static, and derived covariate calculations before the training merge. Later stages run when explicitly requested: `fit_meta` fits the ensemble through the meta learner, and `predict_grid_meta` targets grid prediction. Static covariate preparation for the grid remains pending.
 
-The download tier retrieves AQS, GEOS-CF, HRRR, HMS, GMTED, Koppen-Geiger, ecoregions, gRoads, and population data. The calculation tier currently uses hourly AQS observations, ten selected GEOS-CF variables, twenty HRRR variables, daily HMS smoke polygons, and derived spacetime covariates. Static downloads are implemented; their covariate calculations remain pending. The `amadeusdb` package performs SedonaDB extraction and joins, writing Parquet data with paths saved in `.qs` files. HRRR extraction uses `amadeus` and writes its variable datasets with `arrow`. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each repeat at grid sites.
+The download tier retrieves AQS, GEOS-CF, HRRR, HMS, GMTED, Koppen-Geiger, ecoregions, gRoads, and population data. The training calculation tier uses hourly AQS observations, ten selected GEOS-CF variables, twenty HRRR variables, daily HMS smoke polygons, all five static sources, and derived spacetime covariates. The `amadeusdb` package performs SedonaDB extraction and joins, writing Parquet datasets with paths saved in `.qs` manifests. HRRR and static extraction use `amadeus` and write their results with `arrow`; four static sources pass a single Parquet path directly between rules. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each repeat at grid sites.
 
 The diagram below shows the broader ensemble design. The current fitting rules use Spark XGBoost for both base and meta learners.
 
@@ -68,11 +68,11 @@ beethoven/
 │       ├── c02_geos.R               # Extract and join GEOS-CF Parquet batches
 │       ├── c03_hrrr.R               # Extract HRRR variables and join groups of five
 │       ├── c10_hms.R                # Write daily HMS Parquet batches
-│       ├── c30_gmted.R              # Placeholder for GMTED calculation
-│       ├── c31_koppengeiger.R       # Placeholder for Koppen-Geiger calculation
-│       ├── c32_ecoregions.R         # Placeholder for ecoregion calculation
-│       ├── c33_groads.R             # Placeholder for roads calculation
-│       ├── c34_population.R         # Placeholder for population calculation
+│       ├── c30_gmted.R              # Extract GMTED statistics across buffers
+│       ├── c31_koppengeiger.R       # Calculate spatial climate-class covariates
+│       ├── c32_ecoregions.R         # Calculate spatial ecoregion covariates
+│       ├── c33_groads.R             # Calculate and merge roads covariates by buffer
+│       ├── c34_population.R         # Calculate and merge population by buffer
 │       ├── c40_spacetime.R          # Derive monitoring-site spacetime covariates
 │       ├── c99_merge.R              # Merge features to Parquet
 │       ├── d01_cvbase.R             # Generate base spatial CV indices
@@ -124,7 +124,11 @@ Workflow data artifacts use this order:
 
 `grid` identifies the locations; `pred` identifies model-generated values. Covariates at grid sites use `grid_feat`, and predictions at those sites use `grid_pred`. Keep the R artifact name, Snakemake input/output key, and serialized filename stem identical. When a script converts representations, change only the representation prefix, for example `dt_grid_index_sptmpl` written to `db_grid_index_sptmpl.parquet`.
 
-A `db_*.qs` file contains Parquet paths, not the dataset itself. Prediction manifests sit alongside a `data/` subdirectory; Spark overwrites only `data/`. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
+Static covariate artifacts use `_sp`: `db_train_feat_<source>_sp`, with corresponding `df_`, `dt_`, or `list_` names for in-memory data and collections. The fixed 2020 population snapshot is spatial under this convention. The combined training dataset remains `db_train_feat_sptmpl` because its rows represent site-time observations, with static values repeated across matching times. GMTED's internal cache files retain the shorter `gmted_<code>_<radius>.parquet` names; its manifest and rule keys use the full convention.
+
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file as their rule output and pass its path directly to the training merge. A `db_*.qs` file stores a path or vector of paths to a Parquet dataset; GMTED retains this manifest because `join_variables()` returns the generated file paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+
+Prediction manifests sit alongside a `data/` subdirectory; Spark overwrites only `data/`. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
 
 CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`; evaluation artifacts use `dt_<learner>_xgb_eval`. Initialization and download metadata retain their `*_init_*` and `list_dl_*` names because they are shared across domains.
 
@@ -135,10 +139,16 @@ output/
 ├── train/
 │   ├── sites/                  # sf_train_sites_sp.qs
 │   ├── obs/                    # db_train_obs_aqs_sptmpl.parquet
-│   ├── feat/                   # db_train_feat[_<source>]_sptmpl.qs
+│   ├── feat/                   # Spatiotemporal manifests and spatial source files
+│   │   ├── db_train_feat_gmted_sp.qs
+│   │   ├── db_train_feat_koppengeiger_sp.parquet
+│   │   ├── db_train_feat_ecoregions_sp.parquet
+│   │   ├── db_train_feat_groads_sp.parquet
+│   │   ├── db_train_feat_population_sp.parquet
 │   │   ├── geos/               # GEOS batches and join/ data
 │   │   ├── hrrr/               # HRRR variable Parquet files and join/ data
 │   │   ├── hms/                # HMS batches
+│   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined training Parquet data
 │   └── pred/
@@ -172,6 +182,8 @@ Use `prepare_<domain>_<role>[_<source>]` for data-preparation rules, `prepare_<l
 | download | `b` | `download_gmted`, `download_koppengeiger`, `download_ecoregions`, `download_groads`, `download_population` | Static-source download manifests under `output/download/`. |
 | train | `c` | `prepare_train_obs_aqs` | Monitoring locations under `output/train/sites/` and observations under `output/train/obs/`. |
 | train | `c` | `prepare_train_feat_geos`, `prepare_train_feat_hrrr`, `prepare_train_feat_hms` | Source covariates and path manifests under `output/train/feat/`. |
+| train | `c` | `prepare_train_feat_gmted` | `output/train/feat/db_train_feat_gmted_sp.qs`, referencing the joined spatial data under `gmted/join/`. |
+| train | `c` | `prepare_train_feat_koppengeiger`, `prepare_train_feat_ecoregions`, `prepare_train_feat_groads`, `prepare_train_feat_population` | One `db_train_feat_<source>_sp.parquet` file per source under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_spacetime` | Derived hourly covariates under `output/train/feat/spacetime/` and their path manifest. |
 | train | `c` | `prepare_train_feat` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing `output/train/feat/merge/`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
@@ -197,7 +209,19 @@ The static download scripts use the following selections and subdirectories bene
 
 All five scripts retain their ZIP archives (`remove_zip = FALSE`), extract the downloaded data, and save download summaries as `output/download/list_dl_<source>.qs` with `hash = FALSE`. The `amadeus` downloaders place archives in each source's `zip_files/` directory and extracted data in `data_files/`. GEOS-CF, gRoads, and population read their NASA Earthdata token from `input/.hidden/chr_nasa_earthdata_token.txt`, relative to the repository working directory.
 
-The `c30_gmted.R` through `c34_population.R` files are empty calculation placeholders. Static calculation rules and merge inputs have not yet been added; downloading these sources does not add their covariates to the training or grid datasets.
+The `c30_gmted.R` through `c34_population.R` scripts calculate static covariates at the monitoring sites. Their outputs enter the `static` list in `c99_merge.R`, matching observations by `site_id`.
+
+| Script | Calculation | Rule output under `output/train/feat/` |
+| --- | --- | --- |
+| `c30_gmted.R` | Seven elevation statistics at each configured buffer radius | `db_train_feat_gmted_sp.qs` |
+| `c31_koppengeiger.R` | Climate-class indicators at site locations | `db_train_feat_koppengeiger_sp.parquet` |
+| `c32_ecoregions.R` | Ecoregion covariates at site locations | `db_train_feat_ecoregions_sp.parquet` |
+| `c33_groads.R` | Roads covariates at each configured buffer radius | `db_train_feat_groads_sp.parquet` |
+| `c34_population.R` | Population density from the fixed 2020 raster at each configured buffer radius | `db_train_feat_population_sp.parquet` |
+
+GMTED writes a cache file for each statistic/radius combination, reuses existing files, and joins the selected files by `site_id` into `output/train/feat/gmted/join/`. gRoads and population combine their radius-specific tables with `beethoven::reduce_merge()` using `all.x = TRUE` and `all.y = TRUE`. Koppen-Geiger, ecoregions, and gRoads remove the descriptive metadata column before saving. The four single-file writers use their declared `snakemake@output` paths and do not create additional `.qs` manifests.
+
+Static calculation rules and merge inputs for the grid remain pending. The grid tier must supply the corresponding static predictors before predicting models trained with those features.
 
 `b02_geos.R` downloads GEOS-CF into `<chr_config_dir>/geos/<collection>/`. Both extraction scripts read those same collection directories, which contain `.nc4` files directly, without a `data_files` subdirectory. Filenames follow `GEOS-CF.v01.rpl.<collection>.<YYYYMMDD>_<HHMM>z.nc4`; the hourly-average collections use timestamps from `0030` through `2330`.
 
@@ -212,7 +236,7 @@ This selection retains total PM2.5, seven component diagnostics, and two combust
 
 Both GEOS extraction scripts use batches of up to 240 files and full outer joins by `site_id`, `time`, and `level`. Training joins groups of at most ten variables into temporary Parquet datasets, joins those into persistent `geos/join/` output, and removes the temporary directory after success. Grid extraction instead joins all ten variables for one 240-hour window at a time, writing each window under `output/grid/feat/geos/join/<start>_<end>/`. The grid manifest collects paths from every window. `sedona_geos()` discovers source files before skipping existing variable/time batches; the input collection directories and source files are still required. Changing the input directory alone does not invalidate cached batches. Only the ten active variables feed the joins.
 
-GEOS and HMS scripts in both domains load the Conda environment's `libgdal.so.39` before extraction. HMS uses batches of up to 50 files. The feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data and HMS as daily data to `amadeusdb::join_covariates()`; static inputs are currently `NULL`. Rules declare the `.qs` path manifests; referenced batch Parquet and native model files are written by the scripts without separate output declarations.
+GEOS and HMS scripts in both domains load the Conda environment's `libgdal.so.39` before extraction. HMS uses batches of up to 50 files. Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data and HMS as daily data to `amadeusdb::join_covariates()`. The training merge also passes GMTED, Koppen-Geiger, ecoregions, gRoads, and population as static inputs; the grid merge still uses `static = NULL`. Rules declare the four single-file static Parquet outputs directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations.
 
 The HRRR download rule calls `b03_hrrr.R` for CONUS `2d surface` files, covering all 24 hourly cycles and forecast hours `f00` and `f01`. Files are saved beneath `<chr_config_dir>/hrrr/conus/`. Both `c03_hrrr.R` and `e03_hrrr.R` extract nineteen `f00` variables and one-hour total precipitation from `f01`, using `radius = 0`. They pass the full metadata `layer_name` strings to `process_hrrr()` and set `GDAL_DATA` and `GRIB_RESOURCE_DIR` to the named Conda environment's GDAL data directory. Each variable is written to a Parquet file spanning the configured dates; existing variable files are reused.
 
@@ -257,7 +281,7 @@ Both prediction scripts currently set `SPARK_CORES_MAX = 128` and `SPARK_EXECUTO
 | --- | --- | --- |
 | `chr_config_daterange` | `2018-01-01` through `2019-12-31` | Inclusive dates for downloading and processing data. |
 | `chr_config_dir` | `beethoven/beethoven/input/` | Shared download root for all nine sources, resolved relative to `$HOME` by the rules. GEOS extraction reads its collection subdirectories beneath this root. |
-| `int_config_radii` | `1000`, `5000`, `10000` | Configured buffer radii in meters; not consumed by the current rules. HMS monitoring-site calculation explicitly passes `radius = 0`. |
+| `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters used by training GMTED, gRoads, and population calculations. HMS monitoring-site calculation explicitly passes `radius = 0`. |
 | `int_grid_res` | `6` | H3 resolution for grid preparation. |
 | `int_base_iter` | `25` | Number of repeated spatial CV partitions for base learners. |
 | `int_meta_iter` | `10` | Number of repeated spatial CV partitions for meta learners. |

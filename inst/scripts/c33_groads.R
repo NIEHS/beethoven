@@ -43,13 +43,5 @@ dt_train_feat_groads_sp <- beethoven::reduce_merge(
 
 ################################################################################
 # Save data as .parquet file.
-db_train_feat_groads_sp <- paste0(
-  "output/train/feat/db_train_feat_groads_sp.parquet"
-)
+db_train_feat_groads_sp <- snakemake@output[["db_train_feat_groads_sp"]]
 arrow::write_parquet(dt_train_feat_groads_sp, db_train_feat_groads_sp)
-
-################################################################################
-qs2::qs_save(
-  db_train_feat_groads_sp,
-  snakemake@output[["db_train_feat_groads_sp"]]
-)

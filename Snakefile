@@ -11,7 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/train/feat/db_train_feat_sptmpl.qs"
+        "output/model/meta/list_meta_xgb_model.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

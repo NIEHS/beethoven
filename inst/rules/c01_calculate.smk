@@ -109,7 +109,7 @@ rule prepare_train_feat_koppengeiger:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 
     output:
-        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.qs"
+        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.parquet"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -126,7 +126,7 @@ rule prepare_train_feat_ecoregions:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 
     output:
-        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.qs"
+        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.parquet"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -143,7 +143,7 @@ rule prepare_train_feat_groads:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 
     output:
-        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.qs"
+        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.parquet"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
@@ -161,7 +161,7 @@ rule prepare_train_feat_population:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 
     output:
-        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.qs"
+        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.parquet"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
@@ -201,10 +201,10 @@ rule prepare_train_feat:
         db_train_feat_hms_sptmpl="output/train/feat/db_train_feat_hms_sptmpl.qs",
         db_train_feat_spacetime_sptmpl="output/train/feat/db_train_feat_spacetime_sptmpl.qs",
         db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs",
-        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.qs",
-        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.qs",
-        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.qs",
-        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.qs"
+        db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.parquet",
+        db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.parquet",
+        db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.parquet",
+        db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.parquet"
 
     output:
         db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"

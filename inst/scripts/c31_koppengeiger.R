@@ -29,16 +29,8 @@ df_train_feat_koppengeiger_sp <- amadeus::calculate_koppen_geiger(
 
 ################################################################################
 # Save data as .parquet file.
-db_train_feat_koppengeiger_sp <- paste0(
-  "output/train/feat/db_train_feat_koppengeiger_sp.parquet"
-)
+db_train_feat_koppengeiger_sp <- snakemake@output[["db_train_feat_koppengeiger_sp"]]
 arrow::write_parquet(
   df_train_feat_koppengeiger_sp,
   db_train_feat_koppengeiger_sp
-)
-
-################################################################################
-qs2::qs_save(
-  db_train_feat_koppengeiger_sp,
-  snakemake@output[["db_train_feat_koppengeiger_sp"]]
 )

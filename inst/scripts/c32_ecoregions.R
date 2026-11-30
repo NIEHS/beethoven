@@ -28,13 +28,5 @@ df_train_feat_ecoregions_sp <- amadeus::calculate_ecoregion(
 
 ################################################################################
 # Save data as .parquet file.
-db_train_feat_ecoregions_sp <- paste0(
-  "output/train/feat/db_train_feat_ecoregions_sp.parquet"
-)
+db_train_feat_ecoregions_sp <- snakemake@output[["db_train_feat_ecoregions_sp"]]
 arrow::write_parquet(df_train_feat_ecoregions_sp, db_train_feat_ecoregions_sp)
-
-################################################################################
-qs2::qs_save(
-  db_train_feat_ecoregions_sp,
-  snakemake@output[["db_train_feat_ecoregions_sp"]]
-)
