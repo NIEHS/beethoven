@@ -11,7 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/model/meta/list_meta_xgb_model.qs"
+        "output/train/obs/db_train_obs_aqs_sptmpl.parquet"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

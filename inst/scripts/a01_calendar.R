@@ -1,9 +1,5 @@
 ################################################################################
-# Derive all time-related objects from initial date range definition.
-# --1 chr_init_dates
-# --2 int_init_years
-# --3 list_init_dates
-# --4 list_init_datesj
+# Derive calendar dates, years, and date chunks from the configured date range.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -11,15 +7,14 @@ library(amadeus)
 
 ################################################################################
 # Import configured variables and inputs.
-chr_datestart <- snakemake@params[["start"]]
-chr_dateend <- snakemake@params[["end"]]
+chr_config_datestart <- snakemake@params[["chr_config_datestart"]]
+chr_config_dateend <- snakemake@params[["chr_config_dateend"]]
 
 ################################################################################
-# Full date range as dates.
-chr_init_dates <- amadeus::generate_date_sequence(
-  date_start = chr_datestart,
-  date_end = chr_dateend,
-  sub_hyphen = FALSE
+# Full date range as character.
+chr_init_dates <- amadeus::sequence_dates(
+  c(chr_config_datestart, chr_config_dateend),
+  hyphen = TRUE
 )
 
 ################################################################################
@@ -30,16 +25,17 @@ int_init_years <- unique(lubridate::year(chr_init_dates))
 # Chunks of 100 sequential dates for parallelization. Chunks include only dates
 # within the same year to adhere to {amadeus::download_modis} requirements.
 list_init_dates <- beethoven::split_dates(
-  dates = c(chr_init_dates[1], chr_init_dates[length(chr_init_dates)]),
+  dates = beethoven::fl_dates(chr_init_dates),
   n = 100,
   year = TRUE
 )
 
 ################################################################################
 # Chunks of 100 sequential dates in Julian format (YYYYJJJ)
-list_init_datesj <- lapply(list_init_dates, function(x) {
-  format(as.Date(x), "%Y%j")
-})
+list_init_datesj <- lapply(
+  list_init_dates,
+  function(x) format(as.Date(x), "%Y%j")
+)
 
 ################################################################################
 qs2::qs_save(chr_init_dates, snakemake@output[["chr_init_dates"]])
