@@ -29,14 +29,16 @@ rule prepare_train_obs_aqs:
 # --- GEOS -----------------------------------------------------------------------------
 rule prepare_train_feat_geos:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
-        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs"
 
     output:
         db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs"
 
     params:
-        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_batchhours=config["int_config_batchhours"]
 
     conda:
         "beethoven"
