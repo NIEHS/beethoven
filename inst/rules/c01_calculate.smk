@@ -49,7 +49,8 @@ rule prepare_train_feat_geos:
 # --- HRRR -----------------------------------------------------------------------------
 rule prepare_train_feat_hrrr:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 
     output:

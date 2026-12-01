@@ -2,7 +2,7 @@
 # --- Grid -----------------------------------------------------------------------------
 rule prepare_grid_sites:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
+        chr_init_index_tmpl="output/init/chr_init_index_tmpl.qs",
         list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
 
     output:
