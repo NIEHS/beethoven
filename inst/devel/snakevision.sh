@@ -24,33 +24,54 @@ snakemake "${dag_target}" \
 from pathlib import Path
 
 import dagviz
+import networkx as nx
 from dagviz.render import render
 from dagviz.style.metro import svg_renderer
 from snakevision import SnakeVision
 
 # Edit these colors to customize the pipeline stages.
 stage_colors = {
-    "initiate_": "#CC79A7",  # Purple
-    "download_": "#0072B2",  # Blue
-    "prepare_": "#009E73",   # Green
-    "fit_": "#E69F00",       # Orange
-    "predict_": "#D55E00",   # Vermilion
+    "initiate_": "#CC79A7",       # Purple
+    "download_": "#0072B2",       # Blue
+    "prepare_train_": "#009E73",  # Green
+    "prepare_grid_": "#56B4E9",   # Sky blue
+    "prepare_": "#666666",        # Gray (other preparation, including CV)
+    "fit_": "#E69F00",            # Orange
+    "predict_": "#D55E00",        # Vermilion
 }
 default_color = "#777777"
+# Match the longest prefix first so train/grid take precedence over prepare_.
+stage_prefixes = sorted(stage_colors, key=len, reverse=True)
 
 with Path("man/figures/pipeline_rulegraph.dot").open(encoding="utf-8") as source:
     workflow = SnakeVision(source, skip=["all"])
 
-plot = dagviz.make_abstract_plot(workflow.dag)
+# Display initialization first, retaining the default order for other rules.
+# Topological sorting still requires every dependency to precede its consumer.
+display_priority = {
+    rule: rank for rank, rule in enumerate(nx.topological_sort(workflow.dag))
+}
+display_priority.update({"initiate_calendar": -2, "initiate_batch": -1})
+display_order = list(
+    nx.lexicographical_topological_sort(
+        workflow.dag, key=lambda rule: display_priority[rule]
+    )
+)
+
+plot = dagviz.make_abstract_plot(workflow.dag, order=display_order)
 palette = [default_color] * plot.colors
 
 # Each node has a color index shared by its connections. Assign every index
 # before rendering so the node and connection colors remain consistent.
 for row in plot.rows:
-    prefix = row.label.partition("_")[0] + "_"
+    color = next(
+        (stage_colors[prefix] for prefix in stage_prefixes
+         if row.label.startswith(prefix)),
+        default_color,
+    )
     for column in row:
         if column.is_node:
-            palette[column.color] = stage_colors.get(prefix, default_color)
+            palette[column.color] = color
 
 
 def stage_renderer(colors, shift=0):
