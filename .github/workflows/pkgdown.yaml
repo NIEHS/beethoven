@@ -40,7 +40,7 @@ jobs:
 
       - name: install remote packages
         run: |
-          Rscript -e 'remotes::install_github(sprintf("NIEHS/%s", c("amadeus", "chopin")), upgrade = FALSE)'
+          Rscript -e 'remotes::install_github(sprintf("NIEHS/%s", c("amadeus@mm-1120", "chopin")), upgrade = FALSE)'
         shell: bash
   
       - name: Build site
