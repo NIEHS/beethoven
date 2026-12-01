@@ -1,26 +1,31 @@
 ################################################################################
-# Download HMS data (.shp files) for all dates.
+# Download Population data (GeoTIFF files).
 
 ################################################################################
 # Load libraries and source local functions.
 library(amadeus)
-source("R/amadeus.R")
 
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
 
 ################################################################################
-mirai::daemons(100)
-list_dl_hms <- download_hms_map(
-  directory_to_save = file.path(chr_config_dir, "hms"),
-  date = beethoven::fl_dates(chr_init_dates),
+# Import NASA EarthData Token.
+chr_nasa_earthdata_token <- readLines(
+  "input/.hidden/chr_nasa_earthdata_token.txt"
+)
+
+################################################################################
+list_dl_population <- amadeus::download_population(
+  data_resolution = "30 second",
+  data_format = "GeoTIFF",
+  year = "2020",
+  nasa_earth_data_token = chr_nasa_earthdata_token,
+  directory_to_save = file.path(chr_config_dir, "population"),
   acknowledgement = TRUE,
   hash = FALSE,
   remove_zip = FALSE
 )
-mirai::daemons(0)
 
 ################################################################################
-qs2::qs_save(list_dl_hms, snakemake@output[["list_dl_hms"]])
+qs2::qs_save(list_dl_population, snakemake@output[["list_dl_population"]])
