@@ -16,6 +16,9 @@ _targets/
 # Snakemake metadata.
 .snakemake/
 
+# Python environment.
+.env/
+
 # Spark files and logs.
 spark-warehouse/
 
