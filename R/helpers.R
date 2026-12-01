@@ -47,6 +47,10 @@ dry <- function(file = "inst/devel/dry.sh") {
   system(paste0("sh ", file))
 }
 
+snakevision <- function(file = "inst/devel/snakevision.sh") {
+  system(paste0("bash ", file))
+}
+
 clean <- function(pattern = NULL) {
   system(paste0("rm slurm/*"))
 }
