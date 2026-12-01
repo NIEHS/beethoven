@@ -50,15 +50,7 @@ list_train_feat_geos_sptmpl <- lapply(
   function(i) {
     chr_batch_hours <- list_init_index_tmpl[[i]]
     chr_batch_dates <- unique(substr(chr_batch_hours, 1L, 10L))
-    message(
-      "Processing GEOS batch ",
-      i,
-      "/",
-      length(list_init_index_tmpl),
-      " (",
-      chr_batch_ids[i],
-      ")..."
-    )
+    message("Processing GEOS batch ", i, "/", length(list_init_index_tmpl))
     list_batch_geos <- lapply(
       list_iter_geos,
       function(x) {

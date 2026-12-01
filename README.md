@@ -25,10 +25,6 @@ The default `rule all` currently targets `output/train/feat/db_train_feat_sptmpl
 
 The download tier retrieves AQS, GEOS-CF, HRRR, HMS, GMTED, Koppen-Geiger, ecoregions, gRoads, and population data. The training calculation tier uses hourly AQS observations, ten selected GEOS-CF variables, twenty HRRR variables, daily HMS smoke polygons, all five static sources, and derived spacetime covariates. The `amadeusdb` package performs SedonaDB extraction and joins, writing Parquet datasets with paths saved in `.qs` manifests. HRRR and static extraction use `amadeus` and write their results with `arrow`; four static sources pass a single Parquet path directly between rules. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each repeat at grid sites.
 
-The diagram below shows the broader ensemble design. The current fitting rules use Spark XGBoost for both base and meta learners.
-
-![`beethoven` workflow](man/figures/pipeline-outline.png)
-
 ## Directory structure
 
 The project combines R package functions with Snakemake rules and stage-specific scripts. The compact outline shows the current workflow files and main package directories. Pipeline configuration, rules, scripts, and containers are excluded from the built R package by `.Rbuildignore`; run the workflow from a repository checkout.
