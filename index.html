@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">beethoven</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,9 +60,9 @@
 <h2 id="workflow">Workflow<a class="anchor" aria-label="anchor" href="#workflow"></a>
 </h2>
 <p><code>beethoven</code> develops an ensemble air quality modeling workflow: download source data, calculate covariates at monitoring sites and prediction locations, fit base and meta learners, and generate predictions.</p>
-<p>The root <code>Snakefile</code> loads <code>config/config.yaml</code> and the rules in <code>inst/rules/</code>; those rules dispatch R scripts from <code>inst/scripts/</code> through Apptainer containers or the named <code>beethoven</code> Conda environment.</p>
-<p>The default <code>rule all</code> targets <code>output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs</code>, the path manifest for meta-learner predictions at grid sites. Its dependencies include data preparation, base and meta spatial CV and fitting, grid covariate preparation, and both grid prediction steps.</p>
-<p>The calculation tier uses hourly AQS observations, previously downloaded GEOS-CF files, and daily HMS smoke polygons. The <code>amadeusdb</code> package performs SedonaDB extraction and joins, writing Parquet data with paths saved in <code>.qs</code> files. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each repeat at grid sites.</p>
+<p>The root <code>Snakefile</code> loads <code>config/config.yaml</code> and the rules in <code>inst/rules/</code>; the current rules dispatch R scripts from <code>inst/scripts/</code> through the named <code>beethoven</code> Conda environment.</p>
+<p>The default <code>rule all</code> currently targets <code>output/train/feat/db_train_feat_sptmpl.qs</code>, the manifest for the merged training features. Its dependencies run initialization, all nine download rules, AQS monitoring-site preparation, and hourly, daily, static, and derived covariate calculations before the training merge. Later stages run when explicitly requested: <code>fit_meta</code> fits the ensemble through the meta learner, and <code>predict_grid_meta</code> targets grid prediction. Static covariate preparation for the grid remains pending.</p>
+<p>The download tier retrieves AQS, GEOS-CF, HRRR, HMS, GMTED, Koppen-Geiger, ecoregions, gRoads, and population data. The training calculation tier uses hourly AQS observations, ten selected GEOS-CF variables, twenty HRRR variables, daily HMS smoke polygons, all five static sources, and derived spacetime covariates. The <code>amadeusdb</code> package performs SedonaDB extraction and joins, writing Parquet datasets with paths saved in <code>.qs</code> manifests. HRRR and static extraction use <code>amadeus</code> and write their results with <code>arrow</code>; four static sources pass a single Parquet path directly between rules. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each repeat at grid sites.</p>
 <p>The diagram below shows the broader ensemble design. The current fitting rules use Spark XGBoost for both base and meta learners.</p>
 <div class="float">
 <img src="reference/figures/pipeline-outline.png" alt="beethoven workflow"><div class="figcaption">
@@ -87,7 +87,7 @@
 │   ├── devel/                       # Spark development examples
 │   ├── rules/
 │   │   ├── a01_initiate.smk         # Initialize dates and years
-│   │   ├── b01_download.smk         # Download hourly AQS and HMS
+│   │   ├── b01_download.smk         # Download hourly, daily, and static sources
 │   │   ├── c01_calculate.smk        # Calculate monitoring-site covariates
 │   │   ├── d01_model.smk            # Spatial CV and Spark models
 │   │   ├── e01_grid.smk             # Prepare grid and covariates
@@ -95,11 +95,24 @@
 │   └── scripts/
 │       ├── a01_initiate.R           # Generate dates and chunks
 │       ├── b01_aqs.R                # Download hourly AQS observations
-│       ├── b02_narr.R               # Retained NARR download script
-│       ├── b03_hms.R                # Download HMS smoke polygons
+│       ├── b02_geos.R               # Download hourly GEOS-CF collections
+│       ├── b03_hrrr.R               # Download hourly HRRR f00/f01 surface files
+│       ├── b10_hms.R                # Download daily HMS smoke polygons
+│       ├── b30_gmted.R              # Download seven GMTED elevation statistics
+│       ├── b31_koppengeiger.R       # Download Koppen-Geiger climate classes
+│       ├── b32_ecoregions.R         # Download EPA Level III ecoregion shapefiles
+│       ├── b33_groads.R             # Download Americas roads geodatabase
+│       ├── b34_population.R         # Download 2020 population-density GeoTIFF
 │       ├── c01_aqs.R                # Prepare hourly monitoring-site observations
 │       ├── c02_geos.R               # Extract and join GEOS-CF Parquet batches
-│       ├── c03_hms.R                # Write HMS Parquet batches
+│       ├── c03_hrrr.R               # Extract HRRR variables and join groups of five
+│       ├── c10_hms.R                # Write daily HMS Parquet batches
+│       ├── c30_gmted.R              # Extract GMTED statistics across buffers
+│       ├── c31_koppengeiger.R       # Calculate spatial climate-class covariates
+│       ├── c32_ecoregions.R         # Calculate spatial ecoregion covariates
+│       ├── c33_groads.R             # Calculate and merge roads covariates by buffer
+│       ├── c34_population.R         # Calculate and merge population by buffer
+│       ├── c40_spacetime.R          # Derive monitoring-site spacetime covariates
 │       ├── c99_merge.R              # Merge features to Parquet
 │       ├── d01_cvbase.R             # Generate base spatial CV indices
 │       ├── d02_base.R               # Fit Spark XGBoost base learners
@@ -107,7 +120,9 @@
 │       ├── d04_meta.R               # Fit Spark XGBoost meta learners
 │       ├── e01_grid.R               # Generate H3 grid polygons
 │       ├── e02_geos.R               # Extract and join grid GEOS-CF Parquet batches
-│       ├── e03_hms.R                # Extract grid HMS covariates
+│       ├── e03_hrrr.R               # Extract and join grid HRRR variables
+│       ├── e10_hms.R                # Extract daily grid HMS covariates
+│       ├── e40_spacetime.R          # Derive grid spacetime covariates
 │       ├── e99_merge.R              # Merge grid covariates to Parquet
 │       ├── f01_base.R               # Predict saved base models at grid sites
 │       └── f02_meta.R               # Predict saved meta models at grid sites
@@ -120,6 +135,62 @@
 <div class="section level2">
 <h2 id="naming-and-output-policy">Naming and output policy<a class="anchor" aria-label="anchor" href="#naming-and-output-policy"></a>
 </h2>
+<p>Script letters identify workflow tiers: <code>a</code> initialization, <code>b</code> downloads, <code>c</code> monitoring-site calculations, <code>d</code> modelling, <code>e</code> grid preparation, and <code>f</code> prediction. Within the <code>b</code>, <code>c</code>, and <code>e</code> tiers, numeric ranges group scripts as follows:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>Script numbers</th>
+<th>Group</th>
+<th>Examples</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>00–09</code></td>
+<td>Hourly data and hourly index preparation</td>
+<td>
+<code>b01_aqs.R</code>, <code>c02_geos.R</code>, <code>c03_hrrr.R</code>, <code>e01_grid.R</code>
+</td>
+</tr>
+<tr>
+<td><code>10–19</code></td>
+<td>Daily data</td>
+<td>
+<code>b10_hms.R</code>, <code>c10_hms.R</code>, <code>e10_hms.R</code>
+</td>
+</tr>
+<tr>
+<td><code>20–29</code></td>
+<td>Annual data</td>
+<td>Planned: NLCD (<code>20</code>), NEI (<code>21</code>), and TRI (<code>22</code>).</td>
+</tr>
+<tr>
+<td><code>30–39</code></td>
+<td>Static data</td>
+<td>
+<code>b30_gmted.R</code>, <code>b31_koppengeiger.R</code>, <code>b32_ecoregions.R</code>, <code>b33_groads.R</code>, <code>b34_population.R</code>
+</td>
+</tr>
+<tr>
+<td><code>40–49</code></td>
+<td>Derived covariates</td>
+<td>
+<code>c40_spacetime.R</code>, <code>e40_spacetime.R</code>
+</td>
+</tr>
+<tr>
+<td><code>99</code></td>
+<td>Merge</td>
+<td>
+<code>c99_merge.R</code>, <code>e99_merge.R</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>Keep each source’s number consistent across tiers where it is used: GEOS is <code>02</code>, HRRR is <code>03</code>, HMS is <code>10</code>, GMTED through population use <code>30–34</code>, and spacetime is <code>40</code>. The planned annual tier will expand NLCD and NEI to yearly values and include annual TRI data; annual rules are not yet implemented. Population currently uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts. Snakemake sections use labelled dashed comment separators padded to 88 characters.</p>
 <p>Workflow data artifacts use this order:</p>
 <pre class="text"><code>&lt;representation&gt;_&lt;domain&gt;_&lt;role&gt;[_&lt;source-or-learner&gt;][_&lt;method&gt;]_&lt;extent&gt;</code></pre>
 <ul>
@@ -137,7 +208,9 @@
 <code>representation</code>: <code>sf</code>, <code>df</code>, <code>dt</code>, and <code>mat</code> identify in-memory structures; <code>tbl</code> identifies a lazy table. <code>db</code> identifies a path or vector of paths to an on-disk dataset. <code>chr</code>, <code>int</code>, and <code>list</code> identify metadata or collections. Intermediate objects may add descriptive qualifiers before the extent.</li>
 </ul>
 <p><code>grid</code> identifies the locations; <code>pred</code> identifies model-generated values. Covariates at grid sites use <code>grid_feat</code>, and predictions at those sites use <code>grid_pred</code>. Keep the R artifact name, Snakemake input/output key, and serialized filename stem identical. When a script converts representations, change only the representation prefix, for example <code>dt_grid_index_sptmpl</code> written to <code>db_grid_index_sptmpl.parquet</code>.</p>
-<p>A <code>db_*.qs</code> file contains Parquet paths, not the dataset itself. Prediction manifests sit alongside a <code>data/</code> subdirectory; Spark overwrites only <code>data/</code>. Model metadata retain <code>list_base_xgb_model</code> and <code>list_meta_xgb_model</code>, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain <code>rset_NNN_fold_NN.ubj</code>. Prediction columns retain <code>base_NNN</code> and <code>meta_NNN</code> in both training and grid datasets so saved models receive the expected features.</p>
+<p>Static covariate artifacts use <code>_sp</code>: <code>db_train_feat_&lt;source&gt;_sp</code>, with corresponding <code>df_</code>, <code>dt_</code>, or <code>list_</code> names for in-memory data and collections. The fixed 2020 population snapshot is spatial under this convention. The combined training dataset remains <code>db_train_feat_sptmpl</code> because its rows represent site-time observations, with static values repeated across matching times. GMTED’s internal cache files retain the shorter <code>gmted_&lt;code&gt;_&lt;radius&gt;.parquet</code> names; its manifest and rule keys use the full convention.</p>
+<p>A <code>db_*.parquet</code> file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file as their rule output and pass its path directly to the training merge. A <code>db_*.qs</code> file stores a path or vector of paths to a Parquet dataset; GMTED retains this manifest because <code>join_variables()</code> returns the generated file paths. Consumers use <code>snakemake@input[[...]]</code> directly for Parquet outputs and <code><a href="https://rdrr.io/pkg/qs2/man/qs_read.html" class="external-link">qs2::qs_read()</a></code> for path manifests.</p>
+<p>Prediction manifests sit alongside a <code>data/</code> subdirectory; Spark overwrites only <code>data/</code>. Model metadata retain <code>list_base_xgb_model</code> and <code>list_meta_xgb_model</code>, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain <code>rset_NNN_fold_NN.ubj</code>. Prediction columns retain <code>base_NNN</code> and <code>meta_NNN</code> in both training and grid datasets so saved models receive the expected features.</p>
 <p>CV artifacts use <code>list_&lt;learner&gt;_cv_idx</code> and <code>list_base_params_static</code>; evaluation artifacts use <code>dt_&lt;learner&gt;_xgb_eval</code>. Initialization and download metadata retain their <code>*_init_*</code> and <code>list_dl_*</code> names because they are shared across domains.</p>
 <pre class="text"><code>output/
 ├── init/                       # Dates, years, and date chunks
@@ -145,9 +218,17 @@
 ├── train/
 │   ├── sites/                  # sf_train_sites_sp.qs
 │   ├── obs/                    # db_train_obs_aqs_sptmpl.parquet
-│   ├── feat/                   # db_train_feat[_&lt;source&gt;]_sptmpl.qs
+│   ├── feat/                   # Spatiotemporal manifests and spatial source files
+│   │   ├── db_train_feat_gmted_sp.qs
+│   │   ├── db_train_feat_koppengeiger_sp.parquet
+│   │   ├── db_train_feat_ecoregions_sp.parquet
+│   │   ├── db_train_feat_groads_sp.parquet
+│   │   ├── db_train_feat_population_sp.parquet
 │   │   ├── geos/               # GEOS batches and join/ data
+│   │   ├── hrrr/               # HRRR variable Parquet files and join/ data
 │   │   ├── hms/                # HMS batches
+│   │   ├── gmted/              # Statistic/buffer cache files and join/ data
+│   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined training Parquet data
 │   └── pred/
 │       ├── base/oof/           # db_train_pred_base_oof_sptmpl.qs and data/
@@ -157,7 +238,9 @@
 │   ├── index/                  # db_grid_index_sptmpl.parquet
 │   ├── feat/                   # db_grid_feat[_&lt;source&gt;]_sptmpl.qs
 │   │   ├── geos/               # GEOS batches and join/ data
+│   │   ├── hrrr/               # HRRR variable Parquet files and join/ data
 │   │   ├── hms/                # HMS batches
+│   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined grid Parquet data
 │   └── pred/
 │       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
@@ -165,7 +248,7 @@
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
 ├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
 └── eval/{base,meta}/           # Evaluation tables</code></pre>
-<p>Use <code>prepare_&lt;domain&gt;_&lt;role&gt;[_&lt;source&gt;]</code> for data-preparation rules, <code>prepare_&lt;learner&gt;_cv</code> for CV, <code>fit_&lt;learner&gt;</code> for fitting, and <code>predict_grid_&lt;learner&gt;</code> for grid prediction. The script prefixes <code>a</code> through <code>f</code> continue to identify workflow stages. The workspace <code>devel.R</code> uses the same artifact names and a corresponding layout under <code>../test/</code> for its separate fitting outputs. Archived workflows and standalone historical experiments are outside this naming policy.</p>
+<p>Use <code>prepare_&lt;domain&gt;_&lt;role&gt;[_&lt;source&gt;]</code> for data-preparation rules, <code>prepare_&lt;learner&gt;_cv</code> for CV, <code>fit_&lt;learner&gt;</code> for fitting, and <code>predict_grid_&lt;learner&gt;</code> for grid prediction. The script prefixes <code>a</code> through <code>f</code> continue to identify workflow stages. The workspace <code>devel.R</code> contains interactive development checks and is not a pipeline stage. Archived workflows and standalone historical experiments are outside this naming policy.</p>
 </div>
 <div class="section level2">
 <h2 id="pipeline">Pipeline<a class="anchor" aria-label="anchor" href="#pipeline"></a>
@@ -194,9 +277,17 @@
 <td>download</td>
 <td><code>b</code></td>
 <td>
-<code>download_aqs</code>, <code>download_hms</code>
+<code>download_aqs</code>, <code>download_geos</code>, <code>download_hrrr</code>, <code>download_hms</code>
 </td>
 <td>Download manifests under <code>output/download/</code>.</td>
+</tr>
+<tr>
+<td>download</td>
+<td><code>b</code></td>
+<td>
+<code>download_gmted</code>, <code>download_koppengeiger</code>, <code>download_ecoregions</code>, <code>download_groads</code>, <code>download_population</code>
+</td>
+<td>Static-source download manifests under <code>output/download/</code>.</td>
 </tr>
 <tr>
 <td>train</td>
@@ -208,9 +299,30 @@
 <td>train</td>
 <td><code>c</code></td>
 <td>
-<code>prepare_train_feat_geos</code>, <code>prepare_train_feat_hms</code>
+<code>prepare_train_feat_geos</code>, <code>prepare_train_feat_hrrr</code>, <code>prepare_train_feat_hms</code>
 </td>
 <td>Source covariates and path manifests under <code>output/train/feat/</code>.</td>
+</tr>
+<tr>
+<td>train</td>
+<td><code>c</code></td>
+<td><code>prepare_train_feat_gmted</code></td>
+<td>
+<code>output/train/feat/db_train_feat_gmted_sp.qs</code>, referencing the joined spatial data under <code>gmted/join/</code>.</td>
+</tr>
+<tr>
+<td>train</td>
+<td><code>c</code></td>
+<td>
+<code>prepare_train_feat_koppengeiger</code>, <code>prepare_train_feat_ecoregions</code>, <code>prepare_train_feat_groads</code>, <code>prepare_train_feat_population</code>
+</td>
+<td>One <code>db_train_feat_&lt;source&gt;_sp.parquet</code> file per source under <code>output/train/feat/</code>.</td>
+</tr>
+<tr>
+<td>train</td>
+<td><code>c</code></td>
+<td><code>prepare_train_feat_spacetime</code></td>
+<td>Derived hourly covariates under <code>output/train/feat/spacetime/</code> and their path manifest.</td>
 </tr>
 <tr>
 <td>train</td>
@@ -245,9 +357,15 @@
 <td>grid</td>
 <td><code>e</code></td>
 <td>
-<code>prepare_grid_feat_geos</code>, <code>prepare_grid_feat_hms</code>
+<code>prepare_grid_feat_geos</code>, <code>prepare_grid_feat_hrrr</code>, <code>prepare_grid_feat_hms</code>
 </td>
 <td>Source covariates and path manifests under <code>output/grid/feat/</code>.</td>
+</tr>
+<tr>
+<td>grid</td>
+<td><code>e</code></td>
+<td><code>prepare_grid_feat_spacetime</code></td>
+<td>Derived hourly covariates under <code>output/grid/feat/spacetime/</code> and their path manifest.</td>
 </tr>
 <tr>
 <td>grid</td>
@@ -268,13 +386,141 @@
 <td><code>f</code></td>
 <td><code>predict_grid_meta</code></td>
 <td>
-<code>output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs</code>, the default endpoint.</td>
+<code>output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs</code>, when explicitly targeted.</td>
 </tr>
 </tbody>
 </table>
-<p>Initialization supplies dates and years to the download and preparation rules. Both GEOS scripts select the first ten configured variables, use batches of up to 240 files, and join variables by <code>site_id</code>, <code>time</code>, and <code>level</code>. HMS uses batches of up to 50 files. The feature merges pass GEOS as hourly data and HMS as daily data to <code>amadeusdb::join_covariates()</code>.</p>
-<p>GEOS-CF files must already exist: there is no GEOS download rule. <code>input/.hidden/chr_group_store.txt</code> supplies the storage root, with data beneath <code>input/geos/&lt;asset&gt;/</code>. Both domains load the Conda environment’s <code>libgdal.so.39</code> before extraction. Rules declare the <code>.qs</code> path manifests; referenced batch Parquet and native model files are written by the scripts without separate output declarations.</p>
-<p><code>b02_narr.R</code> remains without a corresponding download or calculation rule. Grid generation uses the North Carolina county example bundled with <code>sf</code>, storing H3 cell IDs as <code>site_id</code> at the configured resolution. It still declares and reads the merged training-feature manifest, although grid construction does not use its contents. The naming migration preserves that dependency and the existing computational behavior.</p>
+<p>Initialization supplies dates and years to the download and preparation rules. AQS preparation declares and reads all nine download manifests, so it currently waits for the four hourly/daily sources and all five static downloads before producing the training sites. Training covariate rules depend on those sites; grid preparation follows model fitting. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.</p>
+<p>The static download scripts use the following selections and subdirectories beneath <code>chr_config_dir</code>:</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr>
+<th>Script</th>
+<th>Source selection</th>
+<th>Subdirectory</th>
+<th>Extracted format</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>b30_gmted.R</code></td>
+<td>Seven statistics at <code>7.5 arc-seconds</code>
+</td>
+<td><code>gmted/</code></td>
+<td>Arc/Info grids in <code>*_grd</code> directories</td>
+</tr>
+<tr>
+<td><code>b31_koppengeiger.R</code></td>
+<td>
+<code>Present</code>, <code>0.0083</code> degrees</td>
+<td><code>koppengeiger/</code></td>
+<td>GeoTIFF rasters</td>
+</tr>
+<tr>
+<td><code>b32_ecoregions.R</code></td>
+<td>EPA Level III US ecoregions</td>
+<td><code>ecoregions/</code></td>
+<td>Shapefiles</td>
+</tr>
+<tr>
+<td><code>b33_groads.R</code></td>
+<td>
+<code>Americas</code>, <code>Geodatabase</code>
+</td>
+<td><code>groads/</code></td>
+<td>
+<code>.gdb</code> geodatabase</td>
+</tr>
+<tr>
+<td><code>b34_population.R</code></td>
+<td>2020 population density, <code>30 second</code>, <code>GeoTIFF</code>
+</td>
+<td><code>population/</code></td>
+<td>GeoTIFF raster</td>
+</tr>
+</tbody>
+</table>
+<p>All five scripts retain their ZIP archives (<code>remove_zip = FALSE</code>), extract the downloaded data, and save download summaries as <code>output/download/list_dl_&lt;source&gt;.qs</code> with <code>hash = FALSE</code>. The <code>amadeus</code> downloaders place archives in each source’s <code>zip_files/</code> directory and extracted data in <code>data_files/</code>. GEOS-CF, gRoads, and population read their NASA Earthdata token from <code>input/.hidden/chr_nasa_earthdata_token.txt</code>, relative to the repository working directory.</p>
+<p>The <code>c30_gmted.R</code> through <code>c34_population.R</code> scripts calculate static covariates at the monitoring sites. Their outputs enter the <code>static</code> list in <code>c99_merge.R</code>, matching observations by <code>site_id</code>.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>Script</th>
+<th>Calculation</th>
+<th>Rule output under <code>output/train/feat/</code>
+</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>c30_gmted.R</code></td>
+<td>Seven elevation statistics at each configured buffer radius</td>
+<td><code>db_train_feat_gmted_sp.qs</code></td>
+</tr>
+<tr>
+<td><code>c31_koppengeiger.R</code></td>
+<td>Climate-class indicators at site locations</td>
+<td><code>db_train_feat_koppengeiger_sp.parquet</code></td>
+</tr>
+<tr>
+<td><code>c32_ecoregions.R</code></td>
+<td>Ecoregion covariates at site locations</td>
+<td><code>db_train_feat_ecoregions_sp.parquet</code></td>
+</tr>
+<tr>
+<td><code>c33_groads.R</code></td>
+<td>Roads covariates at each configured buffer radius</td>
+<td><code>db_train_feat_groads_sp.parquet</code></td>
+</tr>
+<tr>
+<td><code>c34_population.R</code></td>
+<td>Population density from the fixed 2020 raster at each configured buffer radius</td>
+<td><code>db_train_feat_population_sp.parquet</code></td>
+</tr>
+</tbody>
+</table>
+<p>GMTED writes a cache file for each statistic/radius combination, reuses existing files, and joins the selected files by <code>site_id</code> into <code>output/train/feat/gmted/join/</code>. gRoads and population combine their radius-specific tables with <code><a href="reference/reduce_merge.html">beethoven::reduce_merge()</a></code> using <code>all.x = TRUE</code> and <code>all.y = TRUE</code>. Koppen-Geiger, ecoregions, and gRoads remove the descriptive metadata column before saving. The four single-file writers use their declared <code>snakemake@output</code> paths and do not create additional <code>.qs</code> manifests.</p>
+<p>Static calculation rules and merge inputs for the grid remain pending. The grid tier must supply the corresponding static predictors before predicting models trained with those features.</p>
+<p><code>b02_geos.R</code> downloads GEOS-CF into <code>&lt;chr_config_dir&gt;/geos/&lt;collection&gt;/</code>. Both extraction scripts read those same collection directories, which contain <code>.nc4</code> files directly, without a <code>data_files</code> subdirectory. Filenames follow <code>GEOS-CF.v01.rpl.&lt;collection&gt;.&lt;YYYYMMDD&gt;_&lt;HHMM&gt;z.nc4</code>; the hourly-average collections use timestamps from <code>0030</code> through <code>2330</code>.</p>
+<p>Training and grid extraction retain the same ten GEOS-CF variables:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr>
+<th>Collection</th>
+<th>Active variables</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>aqc_tavg_1hr_g1440x721_v1</code></td>
+<td>
+<code>CO</code>, <code>NO2</code>
+</td>
+</tr>
+<tr>
+<td><code>chm_tavg_1hr_g1440x721_v1</code></td>
+<td>
+<code>PM25_RH35_GCC</code>, <code>PM25bc_RH35_GCC</code>, <code>PM25du_RH35_GCC</code>, <code>PM25ni_RH35_GCC</code>, <code>PM25oc_RH35_GCC</code>, <code>PM25soa_RH35_GCC</code>, <code>PM25ss_RH35_GCC</code>, <code>PM25su_RH35_GCC</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>This selection retains total PM2.5, seven component diagnostics, and two combustion-related gases. Other candidates remain commented in the extraction scripts. Reducing the active set from 52 to 10 reduces extraction and join work; downloads still retrieve the complete files for both collections.</p>
+<p>Both GEOS extraction scripts use batches of up to 240 files and full outer joins by <code>site_id</code>, <code>time</code>, and <code>level</code>. Training joins groups of at most ten variables into temporary Parquet datasets, joins those into persistent <code>geos/join/</code> output, and removes the temporary directory after success. Grid extraction instead joins all ten variables for one 240-hour window at a time, writing each window under <code>output/grid/feat/geos/join/&lt;start&gt;_&lt;end&gt;/</code>. The grid manifest collects paths from every window. <code>sedona_geos()</code> discovers source files before skipping existing variable/time batches; the input collection directories and source files are still required. Changing the input directory alone does not invalidate cached batches. Only the ten active variables feed the joins.</p>
+<p>GEOS and HMS scripts in both domains load the Conda environment’s <code>libgdal.so.39</code> before extraction. HMS uses batches of up to 50 files. Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data and HMS as daily data to <code>amadeusdb::join_covariates()</code>. The training merge also passes GMTED, Koppen-Geiger, ecoregions, gRoads, and population as static inputs; the grid merge still uses <code>static = NULL</code>. Rules declare the four single-file static Parquet outputs directly. For datasets handed off through <code>.qs</code> manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations.</p>
+<p>The HRRR download rule calls <code>b03_hrrr.R</code> for CONUS <code>2d surface</code> files, covering all 24 hourly cycles and forecast hours <code>f00</code> and <code>f01</code>. Files are saved beneath <code>&lt;chr_config_dir&gt;/hrrr/conus/</code>. Both <code>c03_hrrr.R</code> and <code>e03_hrrr.R</code> extract nineteen <code>f00</code> variables and one-hour total precipitation from <code>f01</code>, using <code>radius = 0</code>. They pass the full metadata <code>layer_name</code> strings to <code>process_hrrr()</code> and set <code>GDAL_DATA</code> and <code>GRIB_RESOURCE_DIR</code> to the named Conda environment’s GDAL data directory. Each variable is written to a Parquet file spanning the configured dates; existing variable files are reused.</p>
+<p>Training HRRR joins groups of at most five variables into temporary Parquet datasets, then joins those groups into <code>output/train/feat/hrrr/join/</code>. Grid HRRR currently joins the complete variable list directly into <code>output/grid/feat/hrrr/join/</code>. Both use <code>site_id</code> and <code>time</code> as join keys and save the resulting paths in their source manifests.</p>
+<p>The final grid feature merge follows the GEOS 240-hour windows. It slices the grid index, HRRR, spacetime, and daily HMS inputs before joining each window, then writes the results under <code>output/grid/feat/merge/&lt;start&gt;_&lt;end&gt;/</code>. <code>GRID_MERGE_MEMORY_LIMIT</code> defaults to <code>64gb</code>; execution partitions use <code>SLURM_CPUS_PER_TASK</code>, with a fallback of <code>4</code>.</p>
+<p>Grid generation uses the North Carolina county example bundled with <code>sf</code>, storing H3 cell IDs as <code>site_id</code> at the configured resolution. It declares and reads the meta-model metadata, although grid construction does not use its contents; this dependency places grid preparation after meta-model fitting.</p>
 </div>
 <div class="section level2">
 <h2 id="spark-modelling">Spark modelling<a class="anchor" aria-label="anchor" href="#spark-modelling"></a>
@@ -299,8 +545,7 @@
 <tr>
 <td><code>SPARK_CORES_MAX</code></td>
 <td>
-<code>64</code> by default; both fitting scripts set <code>128</code>
-</td>
+<code>64</code> by default and in both fitting scripts</td>
 <td>Maximum cores requested for the Spark application.</td>
 </tr>
 <tr>
@@ -311,19 +556,22 @@
 <tr>
 <td><code>SPARK_EXECUTOR_MEMORY</code></td>
 <td>
-<code>2g</code> by default; base script sets <code>8g</code>, meta script sets <code>4g</code>
+<code>2g</code> by default; both fitting scripts set <code>4g</code>
 </td>
 <td>Memory per executor.</td>
 </tr>
 <tr>
 <td><code>SPARK_SHUFFLE_PARTITIONS</code></td>
-<td><code>32</code></td>
+<td>
+<code>32</code> by default; both fitting scripts set <code>128</code>
+</td>
 <td>Spark SQL shuffle partitions.</td>
 </tr>
 <tr>
 <td><code>XGB_NUM_WORKERS</code></td>
-<td>Maximum cores divided by executor cores, rounded down, with a minimum of 1</td>
-<td>XGBoost workers; defaults to 64 with the fitting scripts’ 128 cores and 2 cores per executor.</td>
+<td>Maximum cores divided by executor cores, rounded down, with a minimum of 1; both fitting scripts set <code>32</code>
+</td>
+<td>XGBoost workers.</td>
 </tr>
 <tr>
 <td><code>XGB_NTHREAD</code></td>
@@ -337,7 +585,9 @@
 </tr>
 <tr>
 <td><code>XGB_NUM_ROUND</code></td>
-<td><code>50</code></td>
+<td>
+<code>50</code> by default; both fitting scripts set <code>100</code>
+</td>
 <td>Boosting rounds per fold fit.</td>
 </tr>
 <tr>
@@ -352,6 +602,7 @@
 </tr>
 </tbody>
 </table>
+<p>Both prediction scripts currently set <code>SPARK_CORES_MAX = 128</code> and <code>SPARK_EXECUTOR_MEMORY = "8g"</code>; these differ from the fitting settings above.</p>
 <p><code><a href="reference/spark_environment.html">spark_environment()</a></code> reads the settings into a list used explicitly by <code><a href="reference/fit_xgb_spark.html">fit_xgb_spark()</a></code>. Worker and thread overrides are applied to the estimator. Validation requires executor cores not to exceed maximum cores, threads per worker not to exceed executor cores, and workers times threads not to exceed maximum cores. The objective is <code>reg:squarederror</code>, evaluation metric is <code>rmse</code>, tree method is <code>hist</code>, maximum depth is 8, learning rate is 0.1, and row/column sampling fractions are 0.8. The stored <code>normalize</code> and <code>metric</code> fields in the common parameter list are not passed into this helper.</p>
 </div>
 <div class="section level2">
@@ -379,18 +630,18 @@
 <tr>
 <td><code>chr_config_dir</code></td>
 <td><code>beethoven/beethoven/input/</code></td>
-<td>AQS/HMS download directory, resolved relative to <code>$HOME</code> by the rules. GEOS-CF uses the separate shared-storage path described above.</td>
+<td>Shared download root for all nine sources, resolved relative to <code>$HOME</code> by the rules. GEOS extraction reads its collection subdirectories beneath this root.</td>
 </tr>
 <tr>
 <td><code>int_config_radii</code></td>
 <td>
 <code>1000</code>, <code>5000</code>, <code>10000</code>
 </td>
-<td>Configured buffer radii in meters; not consumed by the current rules. HMS monitoring-site calculation explicitly passes <code>radius = 0</code>.</td>
+<td>Buffer radii in meters used by training GMTED, gRoads, and population calculations. HMS monitoring-site calculation explicitly passes <code>radius = 0</code>.</td>
 </tr>
 <tr>
 <td><code>int_grid_res</code></td>
-<td><code>5</code></td>
+<td><code>6</code></td>
 <td>H3 resolution for grid preparation.</td>
 </tr>
 <tr>
@@ -405,33 +656,12 @@
 </tr>
 </tbody>
 </table>
-<p><code>run.sh</code> enables both <code>--use-apptainer</code> and <code>--use-conda</code>. Snakemake dispatches scripts through the environment declared by each rule:</p>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr>
-<th>Execution environment</th>
-<th>Rules</th>
-</tr></thead>
-<tbody>
-<tr>
-<td><code>inst/container/sif/container_covariates.sif</code></td>
-<td>
-<code>initiate</code>, <code>download_aqs</code>, and <code>download_hms</code>.</td>
-</tr>
-<tr>
-<td>Named Conda environment <code>beethoven</code>
-</td>
-<td>All <code>prepare_*</code>, <code>fit_*</code>, and <code>predict_grid_*</code> rules.</td>
-</tr>
-</tbody>
-</table>
-<p>The Conda rules name an existing environment rather than a YAML file for automatic creation. <code>inst/conda/beethoven.yml</code> records R 4.6, Java 17, native geospatial libraries, and build tools, with notes for manual R package installation. The scripts require the corresponding R packages, including <code>amadeus</code>, <code>amadeusdb</code>, <code>beethoven</code>, <code>sedonadb</code>, <code>arrow</code>, <code>qs2</code>, <code>spatialsample</code>, <code>sparklyr</code>, and <code>DBI</code>. HMS downloading also requires mirai; grid generation requires <code>h3jsr</code>.</p>
+<p><code>run.sh</code> enables both <code>--use-apptainer</code> and <code>--use-conda</code>. All current script rules declare the named Conda environment <code>beethoven</code>; none selects a container image.</p>
+<p>The Conda rules name an existing environment rather than a YAML file for automatic creation. <code>inst/conda/beethoven.yml</code> records R 4.6, Java 17, native geospatial libraries, and build tools, with notes for manual R package installation. The scripts require the corresponding R packages, including <code>amadeus</code>, <code>amadeusdb</code>, <code>beethoven</code>, <code>sedonadb</code>, <code>arrow</code>, <code>qs2</code>, <code>spatialsample</code>, <code>sparklyr</code>, and <code>DBI</code>. GEOS-CF, HRRR, HMS, and GMTED downloading, plus HRRR extraction, also require <code>mirai</code>; grid generation requires <code>h3jsr</code>.</p>
 <p>The container definitions and build scripts remain under <code>inst/container/def/</code> and <code>inst/container/sh/</code>. Both main definitions install <code>beethoven</code> from <code>NIEHS/beethoven@mm-1013</code>, <code>sparklyr</code>, Spark, and <code>arrow</code>. The covariates definition installs <code>amadeus</code> from <code>NIEHS/amadeus@mm-aqs-1019</code> for hourly AQS support. The models image includes CUDA support; current Spark fitting specifies the CPU.</p>
 <p><code>run.sh</code> requests one SLURM allocation on the <code>geo</code> partition with 20 CPUs and 250 GB of memory. Logs are written to <code>slurm/beethoven_&lt;jobid&gt;.out</code> and <code>.err</code>. The Snakemake core limit comes from the first script argument, then <code>SLURM_CPUS_PER_TASK</code>, then a fallback of <code>1</code>. The launcher does not request GPUs or pass <code>--nv</code>. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.</p>
-<p>The HMS download script starts 100 local mirai workers; the unused NARR download script starts 50. Both source the download helpers in <code>R/amadeus.R</code>. No current calculation or grid script calls <code>calculate_narr_mirai()</code> or <code>calculate_hms_map()</code>: the GEOS/HMS extraction scripts use <code>amadeusdb</code> and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. The download rules declare no thread resources corresponding to those local pools, so their sizes must be accounted for separately from Snakemake’s core limit. Inputs, outputs, runtime state, logs, Spark warehouse files, and container images are ignored by Git.</p>
+<p>GEOS-CF, HRRR, and HMS downloads each start 33 local mirai workers and call their respective <code>amadeus</code> download functions directly. The three pools can total 99 workers if their rules run concurrently, in addition to AQS and the parent processes. Each script sets <code>rate_limit = 2 / int_ndaemons</code>; the current <code>amadeus</code> runner multiplies this interval by the daemon count, giving each worker a nominal two-second request interval. The combined nominal rate is therefore 16.5 requests per second per pool, subject to transfer duration and throttle bursts.</p>
+<p>GMTED starts seven local mirai workers, one per requested statistic, with the downloader’s default rate limit. The other four static download scripts do not start worker pools. Each HRRR extraction script starts 100 mirai workers and stops them before joining its variable files. The GEOS/HMS extraction scripts use <code>amadeusdb</code> and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. The download and HRRR extraction rules declare no thread resources corresponding to those local pools, so Snakemake’s core limit does not directly cap their child-process counts. Inputs, outputs, runtime state, logs, Spark warehouse files, and container images are ignored by Git.</p>
 </div>
 <div class="section level2">
 <h2 id="contribution">Contribution<a class="anchor" aria-label="anchor" href="#contribution"></a>

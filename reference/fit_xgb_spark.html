@@ -15,7 +15,7 @@ in R."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">beethoven</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,6 +64,7 @@ in R.</p>
 <span>  <span class="va">yvar</span>,</span>
 <span>  <span class="va">dvar</span>,</span>
 <span>  stage <span class="op">=</span> <span class="st">"base"</span>,</span>
+<span>  params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -139,6 +140,18 @@ using <code>sprintf("%s_%03d", stage, r)</code> for repeat <code>r</code>. Use <
 <code>"meta"</code> to distinguish the two learner stages.</p></dd>
 
 
+<dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>
+<dd><p>Named list of numeric XGBoost hyperparameter overrides.
+Supported names and defaults are <code>num_round</code> (<code>XGB_NUM_ROUND</code>, or 50),
+<code>max_depth</code> (8), <code>eta</code> (0.1), <code>min_child_weight</code> (1), <code>gamma</code> (0),
+<code>subsample</code> (0.8), <code>colsample_bytree</code> (0.8), <code>lambda</code> (1), <code>alpha</code> (0),
+and <code>max_bin</code> (256). An explicit <code>num_round</code> overrides the environment.
+Values must be finite, nonnegative scalars; <code>num_round</code>, <code>max_depth</code>,
+and <code>max_bin</code> must be integers, with minima 1, 0, and 2 respectively.
+<code>eta</code> must be at most 1; sampling fractions must be in (0, 1].
+Unknown or duplicate names are rejected before connecting to Spark.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Reserved for future use. Currently ignored.</p></dd>
 
@@ -164,9 +177,10 @@ variable supplies JAR paths through <code>sparklyr.shell.jars</code>; otherwise 
 Maven coordinate from <code><a href="spark_environment.html">spark_environment()</a></code> is used. See that helper for
 resource limits, boosting rounds, seed, warehouse path, and row-limit
 settings. A positive row limit uses SQL <code>LIMIT</code> without an ordering clause.</p>
-<p>Models use CPU histogram training with squared-error loss, maximum depth 8,
-learning rate 0.1, and row and column sampling fractions of 0.8. Feature
-vectors are made dense so zero values remain explicit. Each fold's native
+<p>Models use CPU histogram training with squared-error loss. Unless overridden
+by <code>params</code>, maximum depth is 8, learning rate is 0.1, and row and column
+sampling fractions are 0.8. Feature vectors are made dense so zero values
+remain explicit. Each fold's native
 booster is saved immediately after fitting, before held-out prediction.
 The Spark connection is disconnected on exit, including on error.</p>
 <p>Within each repeat, held-out predictions are row-bound across folds. Repeats

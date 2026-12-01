@@ -22,6 +22,7 @@ fit_xgb_spark(
   yvar,
   dvar,
   stage = "base",
+  params = list(),
   ...
 )
 ```
@@ -98,6 +99,19 @@ fit_xgb_spark(
   `sprintf("%s_%03d", stage, r)` for repeat `r`. Use `"base"` or
   `"meta"` to distinguish the two learner stages.
 
+- params:
+
+  Named list of numeric XGBoost hyperparameter overrides. Supported
+  names and defaults are `num_round` (`XGB_NUM_ROUND`, or 50),
+  `max_depth` (8), `eta` (0.1), `min_child_weight` (1), `gamma` (0),
+  `subsample` (0.8), `colsample_bytree` (0.8), `lambda` (1), `alpha`
+  (0), and `max_bin` (256). An explicit `num_round` overrides the
+  environment. Values must be finite, nonnegative scalars; `num_round`,
+  `max_depth`, and `max_bin` must be integers, with minima 1, 0, and 2
+  respectively. `eta` must be at most 1; sampling fractions must be in
+  (0, 1\]. Unknown or duplicate names are rejected before connecting to
+  Spark.
+
 - ...:
 
   Reserved for future use. Currently ignored.
@@ -131,12 +145,12 @@ is used. See that helper for resource limits, boosting rounds, seed,
 warehouse path, and row-limit settings. A positive row limit uses SQL
 `LIMIT` without an ordering clause.
 
-Models use CPU histogram training with squared-error loss, maximum depth
-8, learning rate 0.1, and row and column sampling fractions of 0.8.
-Feature vectors are made dense so zero values remain explicit. Each
-fold's native booster is saved immediately after fitting, before
-held-out prediction. The Spark connection is disconnected on exit,
-including on error.
+Models use CPU histogram training with squared-error loss. Unless
+overridden by `params`, maximum depth is 8, learning rate is 0.1, and
+row and column sampling fractions are 0.8. Feature vectors are made
+dense so zero values remain explicit. Each fold's native booster is
+saved immediately after fitting, before held-out prediction. The Spark
+connection is disconnected on exit, including on error.
 
 Within each repeat, held-out predictions are row-bound across folds.
 Repeats are then left-joined by `site_id` and `time`, retaining
