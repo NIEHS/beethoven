@@ -314,24 +314,33 @@ fit_xgb_spark <- function(
   params <- utils::modifyList(default_params, params, keep.null = TRUE)
   for (name in names(params)) {
     checkmate::assert_number(
-      params[[name]], lower = 0, finite = TRUE,
+      params[[name]],
+      lower = 0,
+      finite = TRUE,
       .var.name = paste0("params$", name)
     )
   }
   minimums <- c(num_round = 1L, max_depth = 0L, max_bin = 2L)
   for (name in names(minimums)) {
     params[[name]] <- checkmate::assert_int(
-      params[[name]], lower = minimums[[name]], upper = .Machine$integer.max,
-      tol = 0, coerce = TRUE, .var.name = paste0("params$", name)
+      params[[name]],
+      lower = minimums[[name]],
+      upper = .Machine$integer.max,
+      tol = 0,
+      coerce = TRUE,
+      .var.name = paste0("params$", name)
     )
   }
   checkmate::assert_number(params$eta, lower = 0, upper = 1)
   for (name in c("subsample", "colsample_bytree")) {
     checkmate::assert_number(
-      params[[name]], upper = 1, .var.name = paste0("params$", name)
+      params[[name]],
+      upper = 1,
+      .var.name = paste0("params$", name)
     )
     checkmate::assert_true(
-      params[[name]] > 0, .var.name = paste0("params$", name, " > 0")
+      params[[name]] > 0,
+      .var.name = paste0("params$", name, " > 0")
     )
   }
   config_base <- sparklyr::spark_config()
@@ -469,9 +478,13 @@ fit_xgb_spark <- function(
     config$int_nthreads,
     " threads and ",
     params$num_round,
-    " boosting rounds (eta=", params$eta,
-    ", depth=", params$max_depth,
-    ", min_child_weight=", params$min_child_weight, ")..."
+    " boosting rounds (eta=",
+    params$eta,
+    ", depth=",
+    params$max_depth,
+    ", min_child_weight=",
+    params$min_child_weight,
+    ")..."
   )
   # ----------------------------------------------------------------------------
   # Create prediction directory if does not exist.
@@ -852,12 +865,25 @@ assemble_xgb_features <- function(
   # Query `dt_feat_merge_sptmpl` table for response and predictor variables.
   db_feat_merge_alias <- sparklyr::sdf_sql(sc, chr_feat_model_sql)
   # ----------------------------------------------------------------------------
-  # Assemble the Spark feature vector.
-  tbl_feat_merge_ftvec <- db_feat_merge_alias |>
-    sparklyr::ft_vector_assembler(
-      input_cols = chr_feat_merge_xalias,
-      output_col = "features"
-    ) |>
+  # Create the Spark feature assembler.
+  ml_feat_merge_assembler <- sparklyr::ft_vector_assembler(
+    sc,
+    input_cols = chr_feat_merge_xalias,
+    output_col = "features"
+  )
+  # ----------------------------------------------------------------------------
+  # Retain rows with missing predictors, representing missing values as NaN.
+  sparklyr::invoke(
+    sparklyr::spark_jobj(ml_feat_merge_assembler),
+    "setHandleInvalid",
+    "keep"
+  )
+  # ----------------------------------------------------------------------------
+  # Assemble the Spark feature vector and select the required columns.
+  tbl_feat_merge_ftvec <- sparklyr::ml_transform(
+    ml_feat_merge_assembler,
+    db_feat_merge_alias
+  ) |>
     dplyr::select(tidyselect::all_of(
       c(
         "site_id",

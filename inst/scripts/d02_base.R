@@ -12,11 +12,11 @@ source("R/spark.R")
 
 ################################################################################
 # Import configured variables and inputs.
+db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[["db_train_feat_sptmpl"]])
 list_base_params_static <- qs2::qs_read(snakemake@input[[
   "list_base_params_static"
 ]])
 list_base_cv_idx <- qs2::qs_read(snakemake@input[["list_base_cv_idx"]])
-db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[["db_train_feat_sptmpl"]])
 
 ################################################################################
 # Set Spark cluster environmental variables.
