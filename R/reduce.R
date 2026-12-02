@@ -26,38 +26,30 @@
 #' }
 #' @importFrom data.table as.data.table merge.data.table
 #' @export
-reduce_merge <-
-  function(
-    list_in,
-    by = c("site_id", "time"),
-    all.x = TRUE,
-    all.y = FALSE
-  ) {
-    list_check <- sapply(list_in, nrow)
-    list_checkdiff <- diff(list_check)
-    if (any(list_checkdiff > 0)) {
-      all.y <- TRUE
-    }
-    for (i in seq_along(list_in)) {
-      list_in[[i]] <- data.table::as.data.table(list_in[[i]])
-    }
-
-    Reduce(
-      function(x, y) {
-        if (is.null(by)) {
-          by <- intersect(names(x), names(y))
-        }
-        data.table::merge.data.table(
-          x,
-          y,
-          by = by,
-          all.x = all.x,
-          all.y = all.y
-        )
-      },
-      list_in
-    )
+reduce_merge <- function(
+  list_in,
+  by = c("site_id", "time"),
+  all.x = TRUE,
+  all.y = FALSE
+) {
+  # ----------------------------------------------------------------------------
+  list_check <- sapply(list_in, nrow)
+  list_checkdiff <- diff(list_check)
+  # ----------------------------------------------------------------------------
+  all.y <- if (any(list_checkdiff > 0)) TRUE else all.y
+  # ----------------------------------------------------------------------------
+  for (i in seq_along(list_in)) {
+    list_in[[i]] <- data.table::as.data.table(list_in[[i]])
   }
+  # ----------------------------------------------------------------------------
+  Reduce(
+    function(x, y) {
+      by <- if (is.null(by)) intersect(names(x), names(y)) else by
+      data.table::merge.data.table(x, y, by = by, all.x = all.x, all.y = all.y)
+    },
+    list_in
+  )
+}
 
 ################################################################################
 #' Combine dynamically branched sublists based on common column names
@@ -70,33 +62,36 @@ reduce_merge <-
 #' @return a list object, with data frames combined by common column names.
 #' @keywords Utility
 #' @export
-reduce_list <- function(df_list) {
+reduce_list <- function(list) {
+  # ----------------------------------------------------------------------------
   # Create a named list to group data frames by their column names
   grouped_dfs <- list()
-
+  # ----------------------------------------------------------------------------
   # Iterate over each data frame in the list
-  for (df in df_list) {
+  for (df in list) {
     # Get the column names of the current data frame
     col_names <- paste(sort(colnames(df)), collapse = ",")
-
+    # --------------------------------------------------------------------------
     # Check if this set of column names already exists in the grouped list
     if (!col_names %in% names(grouped_dfs)) {
       grouped_dfs[[col_names]] <- list()
     }
-
+    # --------------------------------------------------------------------------
     # Append the current data frame to the list for its column names
     grouped_dfs[[col_names]] <- append(grouped_dfs[[col_names]], list(df))
   }
-
+  # ----------------------------------------------------------------------------
   # Combine data frames with the same column names
-  combined_list <- lapply(grouped_dfs, function(dfs) {
-    do.call(rbind, dfs)
-  })
-
+  combined_list <- lapply(
+    grouped_dfs,
+    function(dfs) {
+      do.call(rbind, dfs)
+    }
+  )
+  # ----------------------------------------------------------------------------
   # Assign numeric names to the combined list
   names(combined_list) <- seq_along(combined_list)
-
-  return(combined_list)
+  combined_list
 }
 
 ################################################################################
