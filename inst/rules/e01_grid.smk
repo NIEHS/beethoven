@@ -4,7 +4,7 @@ rule prepare_grid_sites:
     input:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
+        list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs")
 
     output:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
@@ -24,7 +24,8 @@ rule prepare_grid_feat_geos:
     input:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_geos="output/download/list_dl_geos.qs"
 
     output:
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs"
@@ -43,7 +44,8 @@ rule prepare_grid_feat_hrrr:
     input:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_hrrr="output/download/list_dl_hrrr.qs"
 
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
@@ -63,7 +65,8 @@ rule prepare_grid_feat_hms:
     input:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_hms="output/download/list_dl_hms.qs"
 
     output:
         db_grid_feat_hms_sptmpl="output/grid/feat/db_grid_feat_hms_sptmpl.qs"
@@ -84,7 +87,8 @@ rule prepare_grid_feat_hms:
 # --- GMTED ----------------------------------------------------------------------------
 rule prepare_grid_feat_gmted:
     input:
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
         db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.qs"
@@ -102,7 +106,8 @@ rule prepare_grid_feat_gmted:
 # --- Koppen-Geiger --------------------------------------------------------------------
 rule prepare_grid_feat_koppengeiger:
     input:
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs"
 
     output:
         db_grid_feat_koppengeiger_sp="output/grid/feat/db_grid_feat_koppengeiger_sp.parquet"
@@ -119,7 +124,8 @@ rule prepare_grid_feat_koppengeiger:
 # --- Ecoregions -----------------------------------------------------------------------
 rule prepare_grid_feat_ecoregions:
     input:
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_ecoregions="output/download/list_dl_ecoregions.qs"
 
     output:
         db_grid_feat_ecoregions_sp="output/grid/feat/db_grid_feat_ecoregions_sp.parquet"
@@ -136,7 +142,8 @@ rule prepare_grid_feat_ecoregions:
 # --- gROADS ---------------------------------------------------------------------------
 rule prepare_grid_feat_groads:
     input:
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_groads="output/download/list_dl_groads.qs"
 
     output:
         db_grid_feat_groads_sp="output/grid/feat/db_grid_feat_groads_sp.parquet"
@@ -154,7 +161,8 @@ rule prepare_grid_feat_groads:
 # --- Population -----------------------------------------------------------------------
 rule prepare_grid_feat_population:
     input:
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_population="output/download/list_dl_population.qs"
 
     output:
         db_grid_feat_population_sp="output/grid/feat/db_grid_feat_population_sp.parquet"

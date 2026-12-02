@@ -6,14 +6,14 @@ rule prepare_train_obs_aqs:
         list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         list_dl_aqs="output/download/list_dl_aqs.qs",
-        list_dl_geos="output/download/list_dl_geos.qs",
-        list_dl_hrrr="output/download/list_dl_hrrr.qs",
-        list_dl_hms="output/download/list_dl_hms.qs",
-        list_dl_gmted="output/download/list_dl_gmted.qs",
-        list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs",
-        list_dl_ecoregions="output/download/list_dl_ecoregions.qs",
-        list_dl_groads="output/download/list_dl_groads.qs",
-        list_dl_population="output/download/list_dl_population.qs",
+        list_dl_geos=ancient("output/download/list_dl_geos.qs"),
+        list_dl_hrrr=ancient("output/download/list_dl_hrrr.qs"),
+        list_dl_hms=ancient("output/download/list_dl_hms.qs"),
+        list_dl_gmted=ancient("output/download/list_dl_gmted.qs"),
+        list_dl_koppengeiger=ancient("output/download/list_dl_koppengeiger.qs"),
+        list_dl_ecoregions=ancient("output/download/list_dl_ecoregions.qs"),
+        list_dl_groads=ancient("output/download/list_dl_groads.qs"),
+        list_dl_population=ancient("output/download/list_dl_population.qs"),
 
     output:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
@@ -33,7 +33,8 @@ rule prepare_train_feat_geos:
     input:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs"
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_geos="output/download/list_dl_geos.qs"
 
     output:
         db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs"
@@ -53,6 +54,7 @@ rule prepare_train_feat_hrrr:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_hrrr="output/download/list_dl_hrrr.qs"
 
     output:
         db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs"
@@ -73,6 +75,7 @@ rule prepare_train_feat_hms:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_hms="output/download/list_dl_hms.qs"
 
     output:
         db_train_feat_hms_sptmpl="output/train/feat/db_train_feat_hms_sptmpl.qs"
@@ -94,6 +97,7 @@ rule prepare_train_feat_hms:
 rule prepare_train_feat_gmted:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
         db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs"
@@ -112,6 +116,7 @@ rule prepare_train_feat_gmted:
 rule prepare_train_feat_koppengeiger:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs"
 
     output:
         db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.parquet"
@@ -129,6 +134,7 @@ rule prepare_train_feat_koppengeiger:
 rule prepare_train_feat_ecoregions:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_ecoregions="output/download/list_dl_ecoregions.qs"
 
     output:
         db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.parquet"
@@ -146,6 +152,7 @@ rule prepare_train_feat_ecoregions:
 rule prepare_train_feat_groads:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_groads="output/download/list_dl_groads.qs"
 
     output:
         db_train_feat_groads_sp="output/train/feat/db_train_feat_groads_sp.parquet"
@@ -164,6 +171,7 @@ rule prepare_train_feat_groads:
 rule prepare_train_feat_population:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        list_dl_population="output/download/list_dl_population.qs"
 
     output:
         db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.parquet"
