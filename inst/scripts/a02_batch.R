@@ -49,6 +49,17 @@ list_init_stamp_tmpl <- lapply(
 )
 
 ################################################################################
+# Name batches using their inclusive start and exclusive end stamps.
+chr_init_stamp_tmpl <- vapply(
+  list_init_stamp_tmpl,
+  function(x) {
+    paste(x[["start"]], x[["end"]], sep = "_")
+  },
+  FUN.VALUE = character(1)
+)
+
+################################################################################
 qs2::qs_save(chr_init_index_tmpl, snakemake@output[["chr_init_index_tmpl"]])
 qs2::qs_save(list_init_index_tmpl, snakemake@output[["list_init_index_tmpl"]])
 qs2::qs_save(list_init_stamp_tmpl, snakemake@output[["list_init_stamp_tmpl"]])
+qs2::qs_save(chr_init_stamp_tmpl, snakemake@output[["chr_init_stamp_tmpl"]])

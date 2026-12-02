@@ -8,7 +8,8 @@ library(amadeusdb)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
+list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
+chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
@@ -20,18 +21,27 @@ dyn.load(
 )
 
 ################################################################################
-db_train_feat_hms_sptmpl <- amadeusdb::sedona_hms(
-  date = as.character(beethoven::fl_dates(chr_init_dates)),
-  input = file.path(chr_config_dir, "hms", "data_files"),
-  output = "output/train/feat/hms/",
-  locs = sf_train_sites_sp,
-  locs_id = "site_id",
-  radius = 0,
-  batch = 50L
+# Calculate daily HMS covariates within each initialized time batch.
+list_train_feat_hms_sptmpl <- lapply(
+  seq_along(list_init_index_tmpl),
+  function(i) {
+    chr_batch_dates <- unique(substr(list_init_index_tmpl[[i]], 1L, 10L))
+    message("Processing HMS batch ", i, "/", length(list_init_index_tmpl))
+    amadeusdb::sedona_hms(
+      date = as.character(beethoven::fl_dates(chr_batch_dates)),
+      input = file.path(chr_config_dir, "hms", "data_files"),
+      output = "output/train/feat/hms/",
+      locs = sf_train_sites_sp,
+      locs_id = "site_id",
+      radius = 0,
+      batch = length(chr_batch_dates)
+    )
+  }
 )
+names(list_train_feat_hms_sptmpl) <- chr_init_stamp_tmpl
 
 ################################################################################
 qs2::qs_save(
-  db_train_feat_hms_sptmpl,
+  list_train_feat_hms_sptmpl,
   snakemake@output[["db_train_feat_hms_sptmpl"]]
 )

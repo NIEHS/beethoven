@@ -24,7 +24,8 @@ rule initiate_batch:
     output:
         chr_init_index_tmpl="output/init/chr_init_index_tmpl.qs",
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs"
+        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs"
 
     params:
         int_config_batchhours=config["int_config_batchhours"]

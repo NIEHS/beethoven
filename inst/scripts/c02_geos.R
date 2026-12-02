@@ -9,7 +9,7 @@ library(amadeusdb)
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
 list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-list_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["list_init_stamp_tmpl"]])
+chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
@@ -32,16 +32,6 @@ df_iter_chm <- data.frame(
 )
 df_iter_geos <- rbind(df_iter_aqc, df_iter_chm)
 list_iter_geos <- split(df_iter_geos, seq_len(nrow(df_iter_geos)))
-
-################################################################################
-# Name batches using their inclusive start and exclusive end stamps.
-chr_batch_ids <- vapply(
-  list_init_stamp_tmpl,
-  function(x) {
-    paste(x[["start"]], x[["end"]], sep = "_")
-  },
-  FUN.VALUE = character(1)
-)
 
 ################################################################################
 # Extract and join GEOS variables within each initialized time batch.
@@ -71,13 +61,13 @@ list_train_feat_geos_sptmpl <- lapply(
       input = list_batch_geos,
       output = file.path(
         "output/train/feat/geos/join",
-        chr_batch_ids[i]
+        chr_init_stamp_tmpl[i]
       ),
       by = c("site_id", "time", "level")
     )
   }
 )
-names(list_train_feat_geos_sptmpl) <- chr_batch_ids
+names(list_train_feat_geos_sptmpl) <- chr_init_stamp_tmpl
 
 ################################################################################
 # Save the named list of joined Parquet paths for downstream batch merging.

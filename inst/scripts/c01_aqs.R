@@ -9,6 +9,8 @@ library(amadeus)
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
 chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
+list_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["list_init_stamp_tmpl"]])
+chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
 
 ################################################################################
 # Import download lists.
@@ -59,8 +61,41 @@ dt_train_obs_aqs_sptmpl[,
 ]
 
 ################################################################################
+# Separate AQS observations across initialized time batches.
+list_train_obs_aqs_sptmpl <- lapply(
+  seq_along(list_init_stamp_tmpl),
+  function(i) {
+    chr_parquet <- file.path(
+      "output/train/feat/aqs",
+      paste0("aqs_", chr_init_stamp_tmpl[i], ".parquet")
+    )
+    if (file.exists(chr_parquet)) {
+      message("Skipping AQS batch: ", chr_init_stamp_tmpl[i])
+    } else {
+      message(
+        "Calculating AQS batch ",
+        i,
+        "/",
+        length(list_init_stamp_tmpl)
+      )
+      time_bounds <- as.POSIXct(
+        list_init_stamp_tmpl[[i]][c("start", "end")],
+        format = "%Y%m%d%H%M",
+        tz = "UTC"
+      )
+      arrow::write_parquet(
+        dt_train_obs_aqs_sptmpl[time >= time_bounds[1] & time < time_bounds[2]],
+        chr_parquet
+      )
+    }
+    chr_parquet
+  }
+)
+names(list_train_obs_aqs_sptmpl) <- chr_init_stamp_tmpl
+
+################################################################################
 qs2::qs_save(sf_train_sites_sp, snakemake@output[["sf_train_sites_sp"]])
-arrow::write_parquet(
-  data.table::data.table(dt_train_obs_aqs_sptmpl),
+qs2::qs_save(
+  list_train_obs_aqs_sptmpl,
   snakemake@output[["db_train_obs_aqs_sptmpl"]]
 )

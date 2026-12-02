@@ -8,7 +8,10 @@ library(amadeusdb)
 
 ################################################################################
 # Import configured variables and inputs.
-db_train_obs_aqs_sptmpl <- snakemake@input[["db_train_obs_aqs_sptmpl"]]
+chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+db_train_obs_aqs_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_obs_aqs_sptmpl"
+]])
 db_train_feat_geos_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_geos_sptmpl"
 ]])
@@ -38,26 +41,37 @@ db_train_feat_population_sp <- snakemake@input[[
 ]]
 
 ################################################################################
-db_train_feat_sptmpl <- amadeusdb::join_covariates(
-  input = db_train_obs_aqs_sptmpl,
-  output = "output/train/feat/merge/",
-  hourly = list(
-    geos = db_train_feat_geos_sptmpl,
-    hrrr = db_train_feat_hrrr_sptmpl,
-    spacetime = db_train_feat_spacetime_sptmpl
+# Merge corresponding hourly, daily, and static inputs one batch at a time.
+db_train_feat_sptmpl <- unlist(
+  lapply(
+    chr_init_stamp_tmpl,
+    function(b) {
+      message("Merging training batch: ", b)
+      amadeusdb::join_covariates(
+        input = db_train_obs_aqs_sptmpl[[b]],
+        output = file.path("output/train/feat/merge", b),
+        hourly = list(
+          geos = db_train_feat_geos_sptmpl[[b]],
+          hrrr = db_train_feat_hrrr_sptmpl[[b]],
+          spacetime = db_train_feat_spacetime_sptmpl[[b]]
+        ),
+        daily = list(
+          hms = db_train_feat_hms_sptmpl[[b]]
+        ),
+        static = list(
+          gmted = db_train_feat_gmted_sp,
+          koppengeiger = db_train_feat_koppengeiger_sp,
+          ecoregions = db_train_feat_ecoregions_sp,
+          groads = db_train_feat_groads_sp,
+          population = db_train_feat_population_sp
+        ),
+        locs_id = "site_id",
+        prefix = FALSE,
+        na_omit = FALSE
+      )
+    }
   ),
-  daily = list(
-    hms = db_train_feat_hms_sptmpl
-  ),
-  static = list(
-    gmted = db_train_feat_gmted_sp,
-    koppengeiger = db_train_feat_koppengeiger_sp,
-    ecoregions = db_train_feat_ecoregions_sp,
-    groads = db_train_feat_groads_sp,
-    population = db_train_feat_population_sp
-  ),
-  locs_id = "site_id",
-  prefix = FALSE
+  use.names = FALSE
 )
 
 ################################################################################
