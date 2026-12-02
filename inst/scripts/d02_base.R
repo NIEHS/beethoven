@@ -36,6 +36,27 @@ chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
 chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
+# Define and sample hyperparameter search grid; split to list.
+df_base_params_grid <- expand.grid(
+  max_depth = c(3L, 5L, 8L),
+  min_child_weight = c(1, 10, 50),
+  eta = c(0.03, 0.1, 0.2),
+  num_round = c(100L, 300L, 1000L),
+  subsample = c(0.6, 0.8, 1),
+  colsample_bytree = c(0.4, 0.6, 0.8),
+  lambda = c(1, 10, 100)
+)
+df_base_params_grid <- df_base_params_grid |>
+  dplyr::filter(
+    (eta == 0.03 & num_round %in% c(300L, 1000L)) |
+      (eta == 0.1 & num_round %in% c(100L, 300L, 1000L)) |
+      (eta == 0.2 & num_round %in% c(100L, 300L))
+  )
+df_base_params_grid <- df_base_params_grid[
+  sample(nrow(df_base_params_grid), length(list_base_cv_idx)),
+]
+
+################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.
 list_base_xgb_fit <- fit_xgb_spark(
   master = chr_spark_master,
@@ -45,11 +66,12 @@ list_base_xgb_fit <- fit_xgb_spark(
   input = db_train_feat_sptmpl,
   pred = "output/train/pred/base/oof/data/",
   model = "output/model/base/",
-  rset = list_base_cv_idx,
+  rset = rep(list_base_cv_idx[1], nrow(df_base_params_grid)),
   xvar = list_base_params_static$xvar,
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,
-  stage = "base"
+  stage = "base",
+  params = df_base_params_grid
 )
 
 ################################################################################

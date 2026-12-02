@@ -225,15 +225,19 @@ spark_environment <- function(
 #' @param stage character(1). Prefix for prediction columns, which are named
 #'   using `sprintf("%s_%03d", stage, r)` for repeat `r`. Use `"base"` or
 #'   `"meta"` to distinguish the two learner stages.
-#' @param params Named list of numeric XGBoost hyperparameter overrides.
-#'   Supported names and defaults are `num_round` (`XGB_NUM_ROUND`, or 50),
-#'   `max_depth` (8), `eta` (0.1), `min_child_weight` (1), `gamma` (0),
-#'   `subsample` (0.8), `colsample_bytree` (0.8), `lambda` (1), `alpha` (0),
-#'   and `max_bin` (256). An explicit `num_round` overrides the environment.
-#'   Values must be finite, nonnegative scalars; `num_round`, `max_depth`,
-#'   and `max_bin` must be integers, with minima 1, 0, and 2 respectively.
+#' @param params Numeric data frame with one row per entry in `rset` and
+#'   exactly seven columns: `num_round`, `max_depth`, `eta`,
+#'   `min_child_weight`, `subsample`, `colsample_bytree`, and `lambda`.
+#'   If omitted, defaults are repeated for every learner: `num_round`
+#'   (`XGB_NUM_ROUND`, or 50), `max_depth` (8), `eta` (0.1),
+#'   `min_child_weight` (1), `subsample` (0.8), `colsample_bytree` (0.8),
+#'   and `lambda` (1). An explicit `num_round` overrides the environment.
+#'   Each row is used for every fold of its corresponding learner. Values
+#'   must be finite and nonnegative, with no missing values. `num_round`
+#'   and `max_depth` must be integers, with minima 1 and 0 respectively.
 #'   `eta` must be at most 1; sampling fractions must be in (0, 1].
-#'   Unknown or duplicate names are rejected before connecting to Spark.
+#'   Invalid grids are rejected before connecting to Spark. Lists are not
+#'   accepted. `gamma`, `alpha`, and `max_bin` are fixed at 0, 0, and 256.
 #' @param ... Reserved for future use. Currently ignored.
 #' @details
 #' Requires the sparklyr and DBI packages, a working Spark installation, and
@@ -290,39 +294,48 @@ fit_xgb_spark <- function(
   yvar,
   dvar,
   stage = "base",
-  params = list(),
+  params = data.frame(),
   ...
 ) {
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
   # Validate model settings before opening a Spark connection.
-  default_params <- list(
+  df_params_default <- data.frame(
     num_round = config$int_nround,
     max_depth = 8L,
     eta = 0.1,
     min_child_weight = 1,
-    gamma = 0,
     subsample = 0.8,
     colsample_bytree = 0.8,
-    lambda = 1,
-    alpha = 0,
-    max_bin = 256L
+    lambda = 1
   )
-  checkmate::assert_list(params, names = "unique")
-  checkmate::assert_subset(names(params), choices = names(default_params))
-  params <- utils::modifyList(default_params, params, keep.null = TRUE)
+  if (missing(params)) {
+    params <- df_params_default[rep(1L, length(rset)), , drop = FALSE]
+  }
+  checkmate::assert_data_frame(
+    params,
+    nrows = length(rset),
+    min.rows = 1L,
+    any.missing = FALSE,
+    col.names = "unique"
+  )
+  checkmate::assert_names(
+    names(params),
+    permutation.of = names(default_params)
+  )
   for (name in names(params)) {
-    checkmate::assert_number(
+    checkmate::assert_numeric(
       params[[name]],
       lower = 0,
       finite = TRUE,
+      any.missing = FALSE,
       .var.name = paste0("params$", name)
     )
   }
-  minimums <- c(num_round = 1L, max_depth = 0L, max_bin = 2L)
+  minimums <- c(num_round = 1L, max_depth = 0L)
   for (name in names(minimums)) {
-    params[[name]] <- checkmate::assert_int(
+    params[[name]] <- checkmate::assert_integerish(
       params[[name]],
       lower = minimums[[name]],
       upper = .Machine$integer.max,
@@ -331,15 +344,15 @@ fit_xgb_spark <- function(
       .var.name = paste0("params$", name)
     )
   }
-  checkmate::assert_number(params$eta, lower = 0, upper = 1)
+  checkmate::assert_numeric(params$eta, lower = 0, upper = 1)
   for (name in c("subsample", "colsample_bytree")) {
-    checkmate::assert_number(
+    checkmate::assert_numeric(
       params[[name]],
       upper = 1,
       .var.name = paste0("params$", name)
     )
     checkmate::assert_true(
-      params[[name]] > 0,
+      all(params[[name]] > 0),
       .var.name = paste0("params$", name, " > 0")
     )
   }
@@ -451,17 +464,10 @@ fit_xgb_spark <- function(
     sparklyr::invoke("setDevice", "cpu") |>
     sparklyr::invoke("setNumWorkers", config$int_nworkers) |>
     sparklyr::invoke("setNthread", config$int_nthreads) |>
-    sparklyr::invoke("setNumRound", params$num_round) |>
     sparklyr::invoke("setSeed", config$int_seed) |>
-    sparklyr::invoke("setMaxDepth", params$max_depth) |>
-    sparklyr::invoke("setEta", params$eta) |>
-    sparklyr::invoke("setMinChildWeight", params$min_child_weight) |>
-    sparklyr::invoke("setGamma", params$gamma) |>
-    sparklyr::invoke("setSubsample", params$subsample) |>
-    sparklyr::invoke("setColsampleBytree", params$colsample_bytree) |>
-    sparklyr::invoke("setLambda", params$lambda) |>
-    sparklyr::invoke("setAlpha", params$alpha) |>
-    sparklyr::invoke("setMaxBins", params$max_bin) |>
+    sparklyr::invoke("setGamma", 0) |>
+    sparklyr::invoke("setAlpha", 0) |>
+    sparklyr::invoke("setMaxBins", 256L) |>
     sparklyr::invoke("setForceRepartition", TRUE)
   # ----------------------------------------------------------------------------
   # Initiate lists for storing all predictions and performance metrics.
@@ -476,15 +482,7 @@ fit_xgb_spark <- function(
     config$int_nworkers,
     " workers, ",
     config$int_nthreads,
-    " threads and ",
-    params$num_round,
-    " boosting rounds (eta=",
-    params$eta,
-    ", depth=",
-    params$max_depth,
-    ", min_child_weight=",
-    params$min_child_weight,
-    ")..."
+    " threads..."
   )
   # ----------------------------------------------------------------------------
   # Create prediction directory if does not exist.
@@ -527,6 +525,30 @@ fit_xgb_spark <- function(
   # ----------------------------------------------------------------------------
   for (r in seq_along(rset)) {
     folds <- rset[[r]]
+    # --------------------------------------------------------------------------
+    # Set learner-specific hyperparameters for all of its folds.
+    df_params_r <- params[r, , drop = FALSE]
+    sprk_estimator <- sprk_estimator |>
+      sparklyr::invoke("setMaxDepth", df_params_r$max_depth) |>
+      sparklyr::invoke("setEta", df_params_r$eta) |>
+      sparklyr::invoke("setMinChildWeight", df_params_r$min_child_weight) |>
+      sparklyr::invoke("setNumRound", df_params_r$num_round) |>
+      sparklyr::invoke("setSubsample", df_params_r$subsample) |>
+      sparklyr::invoke("setColsampleBytree", df_params_r$colsample_bytree) |>
+      sparklyr::invoke("setLambda", df_params_r$lambda)
+    message(
+      "Model ",
+      r,
+      ": ",
+      df_params_r$num_round,
+      " boosting rounds (eta=",
+      df_params_r$eta,
+      ", depth=",
+      df_params_r$max_depth,
+      ", min_child_weight=",
+      df_params_r$min_child_weight,
+      ")..."
+    )
     # --------------------------------------------------------------------------
     # Initiate lists for storing fold predictions and performance metrics.
     list_base_xgb_eval[[r]] <- list()
@@ -634,7 +656,9 @@ fit_xgb_spark <- function(
       # Retain model evaluation statistics.
       list_base_xgb_eval[[r]][[f]] <- data.frame(
         dt_base_xgb_eval,
-        time = unname(time_base_xgb_model[["elapsed"]])
+        df_params_r,
+        time = unname(time_base_xgb_model[["elapsed"]]),
+        row.names = NULL
       )
       # ------------------------------------------------------------------------
       # Filter to model predictions and original identification values.
