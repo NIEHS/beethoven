@@ -17,7 +17,7 @@ fit_xgb_spark(
   yvar,
   dvar,
   stage = "base",
-  params = list(),
+  params = data.frame(),
   ...
 )
 }
@@ -65,15 +65,19 @@ typically site identifiers and time columns.}
 using \code{sprintf("\%s_\%03d", stage, r)} for repeat \code{r}. Use \code{"base"} or
 \code{"meta"} to distinguish the two learner stages.}
 
-\item{params}{Named list of numeric XGBoost hyperparameter overrides.
-Supported names and defaults are \code{num_round} (\code{XGB_NUM_ROUND}, or 50),
-\code{max_depth} (8), \code{eta} (0.1), \code{min_child_weight} (1), \code{gamma} (0),
-\code{subsample} (0.8), \code{colsample_bytree} (0.8), \code{lambda} (1), \code{alpha} (0),
-and \code{max_bin} (256). An explicit \code{num_round} overrides the environment.
-Values must be finite, nonnegative scalars; \code{num_round}, \code{max_depth},
-and \code{max_bin} must be integers, with minima 1, 0, and 2 respectively.
+\item{params}{Numeric data frame with one row per entry in \code{rset} and
+exactly seven columns: \code{num_round}, \code{max_depth}, \code{eta},
+\code{min_child_weight}, \code{subsample}, \code{colsample_bytree}, and \code{lambda}.
+If omitted, defaults are repeated for every learner: \code{num_round}
+(\code{XGB_NUM_ROUND}, or 50), \code{max_depth} (8), \code{eta} (0.1),
+\code{min_child_weight} (1), \code{subsample} (0.8), \code{colsample_bytree} (0.8),
+and \code{lambda} (1). An explicit \code{num_round} overrides the environment.
+Each row is used for every fold of its corresponding learner. Values
+must be finite and nonnegative, with no missing values. \code{num_round}
+and \code{max_depth} must be integers, with minima 1 and 0 respectively.
 \code{eta} must be at most 1; sampling fractions must be in (0, 1].
-Unknown or duplicate names are rejected before connecting to Spark.}
+Invalid grids are rejected before connecting to Spark. Lists are not
+accepted. \code{gamma}, \code{alpha}, and \code{max_bin} are fixed at 0, 0, and 256.}
 
 \item{...}{Reserved for future use. Currently ignored.}
 }

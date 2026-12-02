@@ -1,4 +1,6 @@
-# nocov start
+################################################################################
+# Functions for generating and storing spatiotemporal covariates.
+
 ################################################################################
 #' Generate spatial and temporal covariates at sf locations
 #'
@@ -489,4 +491,3 @@ spacetime_expressions <- function() {
 }
 
 ################################################################################
-# nocov end

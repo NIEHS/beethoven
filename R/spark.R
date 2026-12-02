@@ -1,4 +1,6 @@
-# nocov start
+################################################################################
+# Functions for fitting Spark-enabled XGBoost models.
+
 ################################################################################
 #' Read a logical flag from an environment variable
 #'
@@ -1145,4 +1147,4 @@ predict_xgb_spark <- function(
   list.files(pred, recursive = TRUE, full.names = TRUE, pattern = "\\.parquet$")
 }
 
-# nocov end
+################################################################################

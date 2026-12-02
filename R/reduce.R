@@ -1,4 +1,7 @@
 ################################################################################
+# Functions for merging and joining lists of data.frames.
+
+################################################################################
 #' Reduce and merge a list of data tables
 #' @description
 #' This function takes a list of data tables and merges them together
@@ -95,3 +98,5 @@ reduce_list <- function(df_list) {
 
   return(combined_list)
 }
+
+################################################################################
