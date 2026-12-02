@@ -44,7 +44,8 @@ beethoven/
 │   └── config.yaml                  # Dates, paths, grid resolution
 ├── inst/
 │   ├── conda/
-│   │   └── beethoven.yml            # Geospatial and Spark environment
+│   │   ├── beethoven.yml            # Pinned direct Conda dependencies
+│   │   └── requirements.txt         # Exact Conda builds and R package inventory
 │   ├── devel/                       # Spark development examples
 │   ├── rules/
 │   │   ├── a01_initiate.smk         # Initialize dates and years
@@ -288,9 +289,21 @@ Both prediction scripts currently set `SPARK_CORES_MAX = 128` and `SPARK_EXECUTO
 
 `run.sh` enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
 
-The Conda rules name an existing environment rather than a YAML file for automatic creation. `inst/conda/beethoven.yml` records R 4.6, Java 17, native geospatial libraries, and build tools, with notes for manual R package installation. The scripts require the corresponding R packages, including `amadeus`, `amadeusdb`, `beethoven`, `sedonadb`, `arrow`, `qs2`, `spatialsample`, `sparklyr`, and `DBI`. GEOS-CF, HRRR, HMS, and GMTED downloading, plus HRRR extraction, also require `mirai`; grid generation requires `h3jsr`.
+The Conda rules name an existing environment rather than a YAML file for automatic creation. [inst/conda/beethoven.yml](inst/conda/beethoven.yml) pins direct dependency versions and builds from the installed `linux-64` environment as of December 2, 2026: R 4.6.1, Python 3.15.0, OpenJDK 17.0.18, GDAL 3.13.3, GEOS 3.14.1, PROJ 9.9.0, and the build tools. The GDAL plugins include NetCDF, HDF4, HDF5, and GRIB; HRRR requires GRIB support. The YAML also isolates the environment's R library through `R_LIBS`, `R_LIBS_USER`, and `R_LIBS_SITE`.
 
-The container definitions and build scripts remain under `inst/container/def/` and `inst/container/sh/`. Both main definitions install `beethoven` from `NIEHS/beethoven@mm-1013`, `sparklyr`, Spark, and `arrow`. The covariates definition installs `amadeus` from `NIEHS/amadeus@mm-aqs-1019` for hourly AQS support. The models image includes CUDA support; current Spark fitting specifies the CPU.
+[inst/conda/requirements.txt](inst/conda/requirements.txt) records all 158 installed Conda packages as exact archive URLs with MD5 hashes, plus a commented inventory of 275 R packages and three Conda-managed Python distributions. This is an installed-environment snapshot, not a list of the latest releases. To recreate the Conda packages in a separate environment from the repository root:
+
+```bash
+conda create -n beethoven-restored --file inst/conda/requirements.txt
+conda env config vars set -n beethoven-restored R_LIBS="" R_LIBS_USER=NULL R_LIBS_SITE=NULL
+conda activate beethoven-restored
+```
+
+Conda ignores the commented R inventory; the 261 R packages not bundled with `r-base` need separate installation. The recorded versions include `amadeus` 2.1.3 at revision `282c90d92fa8ce3cd3bb59a2ea03b6846ff32c9b`, `amadeusdb` 0.0.11 at revision `59f94f143910cfc055eb99be169f479f262a9d51`, `sedonadb` 0.4.1.9000, `arrow` 25.0.1, `duckdb` 2.0.0, `mirai` 2.7.3, and `sparklyr` 1.9.6. Use each recorded Git revision, including any source subdirectory, instead of its mutable branch name. The snapshot includes development tools as well as pipeline dependencies; the external Spark installation and Snakemake launcher are outside its scope.
+
+Two restoration limitations remain in the installed environment: `infer` requires the absent `patchwork` package, and installed `beethoven` 0.6.0 came from local source without a recorded Git revision. The checkout's `DESCRIPTION` reports 0.6.2; the snapshot does not substitute that version for the installed package. The local 0.6.0 source cannot be reconstructed exactly from its metadata. This refresh inspected package metadata only; installation and runtime compatibility were not tested.
+
+Container definitions and build scripts remain under `inst/container/def/` and `inst/container/sh/`. The development definition, `container_dev.def`, consumes the snapshot and rebuilds R packages with `restore_r.py`; that script adds `patchwork` 1.3.2 but requires a supported pinned source for the local `beethoven` entry before a fresh rebuild can complete. Its separate Spark installer pins Spark 4.2.0, Scala 2.13, Java 21.0.1, and XGBoost 3.4.0; these are separate from the Conda OpenJDK 17 pin. Editing the snapshot does not update an existing SIF image. The older covariates and models definitions still use their own branch-based package installations; the models definition includes CUDA support, while current Spark fitting specifies the CPU.
 
 `run.sh` requests one SLURM allocation on the `geo` partition with 20 CPUs and 250 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
 
