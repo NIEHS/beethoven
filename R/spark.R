@@ -322,7 +322,7 @@ fit_xgb_spark <- function(
   )
   checkmate::assert_names(
     names(params),
-    permutation.of = names(default_params)
+    permutation.of = names(df_params_default)
   )
   for (name in names(params)) {
     checkmate::assert_numeric(
