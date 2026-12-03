@@ -26,8 +26,7 @@ Sys.setenv(
   SPARK_EXECUTOR_MEMORY = "4g",
   SPARK_SHUFFLE_PARTITIONS = "128",
   XGB_NUM_WORKERS = "32",
-  XGB_NTHREAD = "2",
-  XGB_NUM_ROUND = "100"
+  XGB_NTHREAD = "2"
 )
 
 ################################################################################

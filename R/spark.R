@@ -209,7 +209,8 @@ spark_environment <- function(
 #'   response, and numeric predictor columns.
 #' @param pred character(1). Directory for the combined out-of-fold prediction
 #'   dataset, written with overwrite mode. It must be accessible to Spark and
-#'   the local R process for returned file discovery.
+#'   the local R process for returned file discovery. Per-learner predictions
+#'   are retained beside this directory, with `_by_model` appended to its name.
 #' @param model character(1). Directory for native booster files named
 #'   `rset_NNN_fold_NN.ubj`. It is created if needed and must be accessible to
 #'   the Spark driver and later prediction jobs. Keep it separate from `pred`
@@ -379,6 +380,7 @@ fit_xgb_spark <- function(
   )
   config_base[["spark.sql.parquet.compression.codec"]] <- "zstd"
   config_base[["spark.task.cpus"]] <- as.character(config$int_nthreads)
+  config_base[["sparklyr.shell.driver-memory"]] <- "8g"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
   message("Connecting to Spark...")
@@ -489,6 +491,8 @@ fit_xgb_spark <- function(
   # ----------------------------------------------------------------------------
   # Create prediction directory if does not exist.
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
+  # Keep intermediate predictions outside the final overwrite destination.
+  chr_pred_models <- paste0(normalizePath(pred, mustWork = TRUE), "_by_model")
   # ----------------------------------------------------------------------------
   # Extract file names in output before parquet file writing.
   chr_pred1 <- list.files(
@@ -555,6 +559,7 @@ fit_xgb_spark <- function(
     # Initiate lists for storing fold predictions and performance metrics.
     list_base_xgb_eval[[r]] <- list()
     list_base_xgb_fold <- list()
+    list_base_xgb_fold_cache <- list()
     for (f in seq_along(folds)) {
       # ------------------------------------------------------------------------
       # Manual split into train and test sets based on spatial cv indices.
@@ -673,15 +678,46 @@ fit_xgb_spark <- function(
           !!sprintf("%s_%03d", stage, r) := tidyselect::all_of("prediction")
         )
       # ------------------------------------------------------------------------
-      # Retain this fold's cached predictions for combination after fitting.
+      # Retain predictions and their original cache handles for this learner.
       list_base_xgb_fold[[f]] <- tbl_base_xgb_pred
+      list_base_xgb_fold_cache[[f]] <- sprk_base_xgb_pred
       # ------------------------------------------------------------------------
       # Drop training and testing data from Spark.
       unpersist(list(tbl_feat_merge_train, tbl_feat_merge_test))
     }
     # --------------------------------------------------------------------------
-    # Row-bind the folds within this resampling set in Spark.
-    list_base_xgb_pred[[r]] <- sparklyr::sdf_bind_rows(list_base_xgb_fold)
+    # Write this learner's folds without registering another temporary view.
+    tbl_base_xgb_pred <- Reduce(dplyr::union_all, list_base_xgb_fold)
+    chr_pred_r <- file.path(chr_pred_models, sprintf("rset_%03d", r))
+    sparklyr::spark_write_parquet(
+      tbl_base_xgb_pred,
+      path = chr_pred_r,
+      mode = "overwrite"
+    )
+    # --------------------------------------------------------------------------
+    # Read the saved predictions to cut their model-computation history.
+    list_base_xgb_pred[[r]] <- sparklyr::spark_read_parquet(
+      sc,
+      name = sprintf("beethoven_xgb_oof_%03d", r),
+      path = chr_pred_r,
+      memory = FALSE
+    )
+    # --------------------------------------------------------------------------
+    # Release fold caches and views only after predictions have been saved.
+    unpersist(list_base_xgb_fold_cache)
+    for (chr_view in c(
+      sprintf("beethoven_xgb_predcache_%03d_%02d", r, seq_along(folds)),
+      sprintf("beethoven_xgb_preds_%03d_%02d", r, seq_along(folds))
+    )) {
+      DBI::dbExecute(sc, paste("DROP VIEW IF EXISTS", chr_view))
+    }
+    rm(
+      list_base_xgb_fold,
+      list_base_xgb_fold_cache,
+      tbl_base_xgb_pred,
+      sprk_base_xgb_pred,
+      sprk_base_xgb_test
+    )
   }
   message("All models fit; combining predictions.")
   # ----------------------------------------------------------------------------
