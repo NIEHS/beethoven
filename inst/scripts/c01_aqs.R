@@ -4,6 +4,7 @@
 ################################################################################
 # Load libraries and source local functions.
 library(amadeus)
+source("R/process.R")
 
 ################################################################################
 # Import configured variables and inputs.
@@ -80,7 +81,6 @@ df_train_aqs_qualifierlookup <- df_train_aqs_qualifiers |>
 ################################################################################
 # Import spatiotemporal AQS monitoring locations with monitored data values
 # across defined time period.
-source("R/process.R")
 dt_train_raw_aqs_sptmpl <- process_aqs2(
   path = file.path(chr_config_dir, "aqs", "data_files"),
   date = beethoven::fl_dates(chr_init_dates),
@@ -124,7 +124,7 @@ df_train_qc_aqs_sptmpl <- dt_train_raw_aqs_sptmpl |>
       is.na(Units.of.Measure) |
         Units.of.Measure != "Micrograms/cubic meter (LC)" ~ "unexpected_units",
       # ------------------------------------------------------------------------
-      # Missing or non
+      # Missing method type or a method other than FRM/FEM.
       is.na(Method.Type) |
         !(Method.Type %in% c("FRM", "FEM")) ~ "other_method_type",
       # ------------------------------------------------------------------------
@@ -135,7 +135,7 @@ df_train_qc_aqs_sptmpl <- dt_train_raw_aqs_sptmpl |>
       Sample.Measurement < min |
         Sample.Measurement > max ~ "outside_method_range",
       # ------------------------------------------------------------------------
-      # Missing or unknown qualifier.
+      # Nonblank qualifier absent from the EPA lookup table.
       !is.na(qualifier) & is.na(qualifier_type) ~ "unknown_qualifier",
       # ------------------------------------------------------------------------
       # Null data qualifier.
@@ -169,6 +169,39 @@ dt_train_obs_aqs_sptmpl <- df_train_qc_aqs_sptmpl |>
   dplyr::select(site_id, lon, lat, time, Sample.Measurement)
 
 ################################################################################
+# Retain QC-passing observations, including POC for monitor selection.
+df_train_keep_aqs_sptmpl <- df_train_qc_aqs_sptmpl |>
+  dplyr::filter(qc_action == "keep")
+
+################################################################################
+# Select one POC per site across the full configured study period.
+# Prefer the most distinct QC-passing hours; break ties using the lowest POC.
+# This maximizes retained hourly coverage but does not identify the EPA primary.
+df_train_poc_aqs <- df_train_keep_aqs_sptmpl |>
+  dplyr::group_by(site_id, POC) |>
+  dplyr::summarise(
+    n_hours = dplyr::n_distinct(time),
+    .groups = "drop"
+  ) |>
+  dplyr::arrange(site_id, dplyr::desc(n_hours), POC) |>
+  dplyr::distinct(site_id, .keep_all = TRUE)
+
+################################################################################
+# Retain QC-passing observations matching each site's selected POC.
+# Hours available only from other POCs are discarded.
+# Remove exact duplicates across the selected output columns.
+dt_train_obs_aqs_sptmpl <- df_train_keep_aqs_sptmpl |>
+  dplyr::semi_join(df_train_poc_aqs, by = c("site_id", "POC")) |>
+  dplyr::select(site_id, lon, lat, time, Sample.Measurement) |>
+  dplyr::distinct()
+
+################################################################################
+# Require one observation per site_id and UTC time after exact deduplication.
+stopifnot(
+  anyDuplicated(dt_train_obs_aqs_sptmpl, by = c("site_id", "time")) == 0L
+)
+
+################################################################################
 # Unique AQS monitoring locations across defined time period.
 # !!! Drops time and the monitored data values - location unique  !!!
 # !!! identifiers and latitude/longitude coordinates only.        !!!
@@ -180,6 +213,7 @@ sf_train_sites_sp <- sf::st_as_sf(
 
 ################################################################################
 # Separate AQS observations across initialized time batches.
+# Existing batches are reused; regenerate them after changing QC or POC filters.
 list_train_obs_aqs_sptmpl <- lapply(
   seq_along(list_init_stamp_tmpl),
   function(i) {
