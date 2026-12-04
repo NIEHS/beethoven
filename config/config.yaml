@@ -34,14 +34,14 @@ int_config_radii:
 
 ###############################################################################
 # Number of base learner models.
-int_base_iter: 25
+int_base_iter: 5
 
 ###############################################################################
 # Number of meta learner models.
-int_meta_iter: 10
+int_meta_iter: 3
 
 ###############################################################################
 # Uber H3 grid resolution for prediction grid resolution. Resolution 8 is
 # roughly equal to 1km x 1km grid, having hexagonal area of 0.737 km^2.
 # Set to lower resolution (6; ~36.129 km^2) for development work.
-int_grid_res: 6
+int_grid_res: 8
