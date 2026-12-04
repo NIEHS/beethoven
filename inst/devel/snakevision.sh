@@ -60,6 +60,8 @@ display_order = list(
 
 plot = dagviz.make_abstract_plot(workflow.dag, order=display_order)
 palette = [default_color] * plot.colors
+# Use the full graph width so labels stay aligned as lower rows get narrower.
+label_column = max(column.column for row in plot.rows for column in row) + 1
 
 # Each node has a color index shared by its connections. Assign every index
 # before rendering so the node and connection colors remain consistent.
@@ -77,6 +79,12 @@ for row in plot.rows:
 def stage_renderer(colors, shift=0):
     style = svg_renderer()(colors, shift)
     style.colors = palette
+    place_label = style.place_label
+
+    def place_aligned_label(nodepos, at, label):
+        place_label(nodepos, (label_column, at[1]), label)
+
+    style.place_label = place_aligned_label
     return style
 
 
