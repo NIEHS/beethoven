@@ -11,6 +11,7 @@ rule prepare_grid_sites:
         db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs"
 
     params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
         int_grid_res=lambda wildcards: config["int_grid_res"]
 
     conda:
