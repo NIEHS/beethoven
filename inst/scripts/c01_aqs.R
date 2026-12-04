@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(amadeus)
-source("R/process.R")
 
 ################################################################################
 # Import configured variables and inputs.
@@ -81,7 +80,7 @@ df_train_aqs_qualifierlookup <- df_train_aqs_qualifiers |>
 ################################################################################
 # Import spatiotemporal AQS monitoring locations with monitored data values
 # across defined time period.
-dt_train_raw_aqs_sptmpl <- process_aqs2(
+dt_train_raw_aqs_sptmpl <- amadeus::process_aqs(
   path = file.path(chr_config_dir, "aqs", "data_files"),
   date = beethoven::fl_dates(chr_init_dates),
   mode = "available-data",
