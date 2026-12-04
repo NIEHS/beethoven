@@ -1,0 +1,20 @@
+name: Set up local Spark
+description: Install and cache the Spark and XGBoost versions used by the tests.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/spark/spark-4.2.0-bin-hadoop3
+          ~/.cache/beethoven-spark
+        key: spark-${{ runner.os }}-4.2.0-hadoop3-java21-xgboost-3.4.0
+
+    - name: Install Spark and resolve XGBoost
+      run: Rscript .github/workflows/setup-spark.R
+      shell: bash

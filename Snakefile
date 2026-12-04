@@ -11,7 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/model/meta/list_meta_xgb_model.qs"
+        "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

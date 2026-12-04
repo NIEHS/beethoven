@@ -12,6 +12,7 @@ name: test-coverage-local
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
 
@@ -26,9 +27,12 @@ jobs:
         with:
           extra-packages: |
             any::covr
+            any::sparklyr
             any::DT
             any::htmltools
           needs: coverage
+
+      - uses: ./.github/actions/setup-spark
 
       - name: Cache C++ and R dependencies
         uses: actions/cache@v4
@@ -49,7 +53,7 @@ jobs:
         if: always()
         run: |
           echo "Looking for testthat.Rout files..."
-          find ${{ runner.temp }} -type f -name 'testthat.Rout' | while read file; do
+          find ${{ runner.temp }} -type f -name 'testthat.Rout*' | while read file; do
             echo "::group::Contents of $file"
             cat "$file"
             echo "::endgroup::"
@@ -61,7 +65,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-outputs
-          path: ${{ runner.temp }}/package/**/testthat.Rout*
+          path: |
+            ${{ runner.temp }}/package/**/testthat.Rout*
+            ${{ runner.temp }}/spark-*.log
 
       - name: Get Values
         id: get-values

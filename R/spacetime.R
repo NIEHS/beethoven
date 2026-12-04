@@ -1,4 +1,6 @@
-# nocov start
+################################################################################
+# Functions for generating and storing spatiotemporal covariates.
+
 ################################################################################
 #' Generate spatial and temporal covariates at sf locations
 #'
@@ -88,16 +90,12 @@ calculate_spacetime <- function(
   checkmate::assert_choice(locs_id, names(locs))
   ids <- locs[[locs_id]]
   checkmate::assert_atomic_vector(ids, any.missing = FALSE, unique = TRUE)
-  if (is.factor(ids)) {
-    ids <- as.character(ids)
-  }
+  ids <- if (is.factor(ids)) as.character(ids) else ids
   geometry <- sf::st_geometry(locs)
   types <- as.character(sf::st_geometry_type(geometry))
   checkmate::assert_false(any(sf::st_is_empty(geometry)))
   checkmate::assert_subset(types, c("POINT", "POLYGON", "MULTIPOLYGON"))
-  if (any(types != "POINT")) {
-    geometry <- sf::st_centroid(geometry)
-  }
+  geometry <- if (any(types != "POINT")) sf::st_centroid(geometry) else geometry
   coordinates <- sf::st_coordinates(sf::st_transform(geometry, 4326))
   checkmate::assert_numeric(
     coordinates[, "X"],
@@ -489,4 +487,3 @@ spacetime_expressions <- function() {
 }
 
 ################################################################################
-# nocov end

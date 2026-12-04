@@ -1,4 +1,7 @@
 ################################################################################
+# Functions for generating, splitting, and indexing time sequences.
+
+################################################################################
 #' Split a date range into subranges
 #' @description
 #' Split a date range into subranges of equal length as a list.

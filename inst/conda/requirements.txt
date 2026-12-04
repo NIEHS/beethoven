@@ -1,15 +1,16 @@
 # Beethoven environment package snapshot
-# Captured: 2026-11-17 (America/New_York)
+# Captured: 2026-12-02 (America/New_York)
 # Environment: beethoven (~/.conda/envs/beethoven)
 # Platform: linux-64; R 4.6.1; Python 3.15.0
 #
-# Inventory: 157 conda packages, including all installed conda dependencies;
-# 274 R packages (14 supplied by r-base, 260 installed separately);
+# Inventory: 158 conda packages, including all installed conda dependencies;
+# 275 R packages (14 supplied by r-base, 261 installed separately);
 # 3 Python distributions, all supplied by conda; no pip-only installations.
-# Sources: conda list --explicit --md5, conda-meta records/history/state,
-# installed.packages() and installed R DESCRIPTION files, and pip metadata.
-# R was inspected with R_LIBS="", R_LIBS_USER=NULL, R_LIBS_SITE=NULL;
-# its only active library was $CONDA_PREFIX/lib/R/library.
+# Sources: installed conda-meta records/history/state, installed R DESCRIPTION
+# files with Meta/package.rds, and Python distribution metadata.
+# R library: $CONDA_PREFIX/lib/R/library. Environment state sets
+# R_LIBS="", R_LIBS_USER=NULL, and R_LIBS_SITE=NULL.
+# This refresh inspected metadata only; no packages or pipeline jobs were run.
 #
 # FORMAT AND RESTORATION
 # This is a conda explicit specification with a commented R/Python inventory.
@@ -37,15 +38,17 @@
 # installation or the Snakemake launcher) is outside this snapshot.
 #
 # AUDIT NOTES
-# All installed conda package dependencies satisfy their recorded constraints.
 # Missing required R dependency: infer=1.1.0 imports patchwork, which is not
 # installed in this environment. No installed version can be pinned for it.
-# All other required R package dependencies satisfy their version constraints.
-# Installed beethoven is 0.5.3 from Git revision
-# 5b7b9ad9468d2111b67b265344b22e8b13f80828 (mm-1013); the working tree
-# DESCRIPTION reports 0.6.0. This snapshot records the installed version.
+# All other required R dependencies satisfy their recorded version constraints.
+# Installed beethoven is 0.6.0 from local source (RemotePkgRef: local::.),
+# without a recorded Git revision. The working tree DESCRIPTION reports 0.6.2.
+# This snapshot records the installed version; it cannot identify that local
+# source exactly. The container restore_r.py script requires a supported
+# pinned source for this entry before a fresh image rebuild can complete.
+# Package installation, runtime compatibility, and restoration were not tested.
 #
-# CONDA PACKAGES (157)
+# CONDA PACKAGES (158)
 @EXPLICIT
 
 # Conda: _openmp_mutex=4.5=20_gnu (dependency)
@@ -84,9 +87,9 @@ https://conda.anaconda.org/conda-forge/linux-64/c-ares-1.34.8-hebe6cf0_2.conda#3
 #   Depends: gcc 15.*
 https://conda.anaconda.org/conda-forge/linux-64/c-compiler-2.0.0-ha29393d_0.conda#b08763a8d93f2ba35bbf956dab90950b
 
-# Conda: ca-certificates=2026.10.18=hbd8a1cb_0 (dependency)
+# Conda: ca-certificates=2026.11.20=hbd8a1cb_0 (dependency)
 #   Depends: __unix
-https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.10.18-hbd8a1cb_0.conda#f9f6a9cf041f31438b034dac016e6429
+https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda#05f63e1cbcb57e737619f989a2b8c8b3
 
 # Conda: cairo=1.18.6=h3c89d7e_0 (dependency)
 #   Depends: __glibc >=2.17,<3.0.a0; fontconfig >=2.18.3,<3.0a0; fonts-conda-ecosystem; icu >=78.3,<79.0a0; libexpat >=2.8.1,<3.0a0; libfreetype >=2.14.3; libfreetype6 >=2.14.3; libgcc >=15; libglib >=2.90.0,<3.0a0; libpng >=1.6.58,<1.7.0a0; libstdcxx >=15; libxcb >=1.17.0,<2.0a0; libzlib >=1.3.2,<2.0a0; pixman >=0.46.4,<1.0a0; xorg-libice >=1.1.2,<2.0a0; xorg-libsm >=1.2.6,<2.0a0; xorg-libx11 >=1.8.13,<2.0a0; xorg-libxext >=1.3.7,<2.0a0; xorg-libxrender >=0.9.12,<0.10.0a0
@@ -319,6 +322,10 @@ https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-16.2.0-h69a702a_7.cond
 #   Depends: libgcc >=15; libstdcxx >=15; __glibc >=2.17,<3.0.a0; libspatialite >=5.1.0,<5.2.0a0; muparser >=2.3.5,<2.4.0a0; json-c >=0.18,<0.19.0a0; blosc >=1.21.6,<2.0a0; proj >=9.9.0,<9.10.0a0; libcurl >=8.22.0,<9.0a0; openssl >=3.5.9,<4.0a0; libzlib >=1.3.2,<2.0a0; zstd >=1.5.7,<1.6.0a0; liblzma >=5.8.3,<6.0a0; libjpeg-turbo >=3.2.0,<4.0a0; libexpat >=2.8.5,<3.0a0; libiconv >=1.18,<2.0a0; libpng >=1.6.59,<1.7.0a0; libarchive >=3.8.9,<3.9.0a0; xerces-c >=3.3.0,<3.4.0a0; libsqlite >=3.53.4,<4.0a0; libdeflate >=1.25,<1.26.0a0; libjxl >=0.12.0,<0.13.0a0; geos >=3.14.1,<3.14.2.0a0; lz4-c >=1.10.0,<1.11.0a0; libxml2; libxml2-16 >=2.15.4; libkml >=1.3.0,<1.4.0a0; giflib >=6.1.3,<6.2.0a0; libwebp-base >=1.6.0,<2.0a0; lerc >=4.2.0,<5.0a0; pcre2 >=10.47,<10.48.0a0
 #   Constrains (if installed): libgdal 3.13.3.*
 https://conda.anaconda.org/conda-forge/linux-64/libgdal-core-3.13.3-h7fa801c_3.conda#743a1213d87af795605c2c4a2440800a
+
+# Conda: libgdal-grib=3.13.3=hda5cf21_3 (requested: libgdal-grib=3.13.3)
+#   Depends: libgdal-core ==3.13.3 h7fa801c_3; libgcc >=15; libstdcxx >=15; __glibc >=2.17,<3.0.a0; libspatialite >=5.1.0,<5.2.0a0; muparser >=2.3.5,<2.4.0a0; json-c >=0.18,<0.19.0a0; blosc >=1.21.6,<2.0a0; proj >=9.9.0,<9.10.0a0; libcurl >=8.22.0,<9.0a0; openssl >=3.5.9,<4.0a0; libzlib >=1.3.2,<2.0a0; zstd >=1.5.7,<1.6.0a0; liblzma >=5.8.3,<6.0a0; libjpeg-turbo >=3.2.0,<4.0a0; libexpat >=2.8.5,<3.0a0; libiconv >=1.18,<2.0a0; libpng >=1.6.59,<1.7.0a0; libarchive >=3.8.9,<3.9.0a0; xerces-c >=3.3.0,<3.4.0a0; libsqlite >=3.53.4,<4.0a0; libdeflate >=1.25,<1.26.0a0; libjxl >=0.12.0,<0.13.0a0; geos >=3.14.1,<3.14.2.0a0; lz4-c >=1.10.0,<1.11.0a0; libxml2; libxml2-16 >=2.15.4; libkml >=1.3.0,<1.4.0a0; giflib >=6.1.3,<6.2.0a0; libwebp-base >=1.6.0,<2.0a0; lerc >=4.2.0,<5.0a0; pcre2 >=10.47,<10.48.0a0; libaec >=1.1.5,<2.0a0
+https://conda.anaconda.org/conda-forge/linux-64/libgdal-grib-3.13.3-hda5cf21_3.conda#a622df0a85b878ad0bfb4c23c811ecf0
 
 # Conda: libgdal-hdf4=3.13.3=hb736611_3 (requested: libgdal-hdf4)
 #   Depends: libgdal-core ==3.13.3 h7fa801c_3; libgcc >=15; libstdcxx >=15; __glibc >=2.17,<3.0.a0; libspatialite >=5.1.0,<5.2.0a0; muparser >=2.3.5,<2.4.0a0; json-c >=0.18,<0.19.0a0; blosc >=1.21.6,<2.0a0; proj >=9.9.0,<9.10.0a0; libcurl >=8.22.0,<9.0a0; openssl >=3.5.9,<4.0a0; libzlib >=1.3.2,<2.0a0; zstd >=1.5.7,<1.6.0a0; liblzma >=5.8.3,<6.0a0; libjpeg-turbo >=3.2.0,<4.0a0; libexpat >=2.8.5,<3.0a0; libiconv >=1.18,<2.0a0; libpng >=1.6.59,<1.7.0a0; libarchive >=3.8.9,<3.9.0a0; xerces-c >=3.3.0,<3.4.0a0; libsqlite >=3.53.4,<4.0a0; libdeflate >=1.25,<1.26.0a0; libjxl >=0.12.0,<0.13.0a0; geos >=3.14.1,<3.14.2.0a0; lz4-c >=1.10.0,<1.11.0a0; libxml2; libxml2-16 >=2.15.4; libkml >=1.3.0,<1.4.0a0; giflib >=6.1.3,<6.2.0a0; libwebp-base >=1.6.0,<2.0a0; lerc >=4.2.0,<5.0a0; pcre2 >=10.47,<10.48.0a0; libaec >=1.1.5,<2.0a0; hdf4 >=4.2.15,<4.2.16.0a0
@@ -704,13 +711,15 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 # Python: numpy==2.5.4 (conda: numpy)
 # Python: pip==26.2.1 (conda: pip)
 
-# R PACKAGES (274; alphabetically ordered, case-insensitive)
+# R PACKAGES (275; alphabetically ordered, case-insensitive)
 # Entries use R: Package=Version as inventory notation, not a conda/pip requirement.
 # Management identifies the packages already supplied by the r-base archive.
 # RemoteSha is preserved for nonstandard sources; use that exact revision
 # when reinstalling, along with RemoteSubdir where present, rather than HEAD
 # or the mutable branch/tag in RemoteRef. CRAN entries are pinned by Version.
-# An absent dependency/source field means it was absent in installed metadata.
+# Local installations without a RemoteSha have no recoverable source pin.
+# An absent dependency/source field means it was absent in installed metadata;
+# standard CRAN Remote* fields are omitted because Version identifies the source.
 
 # R: abind=1.4-8
 #   Management: R (install separately)
@@ -720,34 +729,34 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Depends: R (>= 1.5.0)
 #   Imports: methods, utils
 
-# R: amadeus=2.1.0
+# R: amadeus=2.1.3
 #   Management: R (install separately)
 #   RemoteType: github
 #   RemoteHost: api.github.com
 #   RemoteUsername: NIEHS
 #   RemoteRepo: amadeus
-#   RemoteRef: HEAD
-#   RemoteSha: 0f1a41c59c6e037d6921eb90fca14cbbd46e85aa
-#   RemotePkgRef: NIEHS/amadeus
-#   Built: R 4.6.1; ; 2026-11-16 13:43:35 UTC; unix
+#   RemoteRef: mm-1120
+#   RemoteSha: 282c90d92fa8ce3cd3bb59a2ea03b6846ff32c9b
+#   RemotePkgRef: NIEHS/amadeus@mm-1120
+#   Built: R 4.6.1; ; 2026-11-30 20:11:03 UTC; unix
 #   NeedsCompilation: no
 #   Depends: R (>= 4.2.0)
-#   Imports: checkmate, dplyr, sf, sftime, stats, terra (>= 1.8-42), methods, data.table, httr2, exactextractr, utils, stringi, stars, tidyr, rlang, archive, collapse, Rdpack, xml2
-#   Suggests: covr, devtools, doRNG, FNN, furrr, ggplot2, hydrogeofetch, knitr, lwgeom, maps, mirai, rmarkdown, spelling, stringr, targets, testthat (>= 3.0.0), tigris, withr
+#   Imports: archive, checkmate, collapse, data.table, dplyr, exactextractr, httr2, methods, mirai (>= 2.4.0), mori, Rdpack, rlang, sf, sftime, stars, stats, stringi, terra (>= 1.8-42), tidyr, utils, xml2
+#   Suggests: covr, devtools, doRNG, FNN, furrr, ggplot2, hydrogeofetch, knitr, lwgeom, maps, rmarkdown, spelling, stringr, targets, testthat (>= 3.0.0), tigris, withr
 
-# R: amadeusdb=0.0.8
+# R: amadeusdb=0.0.11
 #   Management: R (install separately)
 #   RemoteType: github
 #   RemoteHost: api.github.com
 #   RemoteUsername: mitchellmanware
 #   RemoteRepo: amadeusdb
-#   RemoteRef: mm-1116
-#   RemoteSha: 625f991a0e1135515389a22aaf5ffdeee179cf63
-#   RemotePkgRef: mitchellmanware/amadeusdb@mm-1116
-#   Built: R 4.6.1; ; 2026-11-16 13:24:32 UTC; unix
+#   RemoteRef: HEAD
+#   RemoteSha: 59f94f143910cfc055eb99be169f479f262a9d51
+#   RemotePkgRef: mitchellmanware/amadeusdb
+#   Built: R 4.6.1; ; 2026-12-02 13:52:36 UTC; unix
 #   NeedsCompilation: no
 #   Depends: R (>= 4.2.0)
-#   Imports: amadeus, checkmate, glue, methods, ncdf4, sedonadb, sf, stats, tidyselect
+#   Imports: amadeus (>= 2.1.0), checkmate, glue, methods, ncdf4, sedonadb, sf, stats, tidyselect
 #   Suggests: dplyr, terra, testthat (>= 3.0.0)
 
 # R: anticlust=0.8.18
@@ -828,20 +837,15 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Imports: backports (>= 1.1.0)
 #   Suggests: base64enc, checkmate, knitr, microbenchmark, openssl, rmarkdown, testthat
 
-# R: beethoven=0.5.3
+# R: beethoven=0.6.0
 #   Management: R (install separately)
-#   RemoteType: github
-#   RemoteHost: api.github.com
-#   RemoteUsername: NIEHS
-#   RemoteRepo: beethoven
-#   RemoteRef: mm-1013
-#   RemoteSha: 5b7b9ad9468d2111b67b265344b22e8b13f80828
-#   RemotePkgRef: NIEHS/beethoven@mm-1013
-#   Built: R 4.6.1; ; 2026-10-19 13:17:36 UTC; unix
+#   RemoteType: local
+#   RemotePkgRef: local::.
+#   Built: R 4.6.1; ; 2026-11-17 19:01:00 UTC; unix
 #   NeedsCompilation: no
 #   Depends: R (>= 4.2.0)
-#   Imports: dplyr, sf, stats, terra, methods, data.table, targets, tune (>= 1.2.1), rlang, parsnip, rsample, spatialsample, tidyr, tidyselect, yardstick, workflows, recipes, missRanger, qs2, stringi, tibble, collapse, tigris, graphics, scatterplot3d, parallelly, magrittr, lubridate, purrr, finetune, butcher, amadeus, chopin
-#   Suggests: testthat (>= 3.0.0), covr, withr, bonsai, brulee, glmnet, lightgbm, scoringRules, vetiver, tarchetypes, tidymodels, knitr, rmarkdown, stars, sftime, lwgeom, FNN, ggplot2, doRNG, furrr, quarto, torch, kernlab, arrow
+#   Imports: checkmate, dplyr, sf, stats, terra, methods, data.table, tune (>= 1.2.1), rlang, parsnip, rsample, spatialsample, tidyr, tidyselect, yardstick, workflows, recipes, missRanger, qs2, stringi, tibble, collapse, tigris, graphics, scatterplot3d, parallelly, lubridate, purrr, finetune, butcher, amadeus, chopin, Rdpack
+#   Suggests: testthat (>= 3.0.0), covr, withr, bonsai, brulee, glmnet, lightgbm, scoringRules, vetiver, tarchetypes, tidymodels, knitr, rmarkdown, stars, sftime, lwgeom, FNN, ggplot2, doRNG, furrr, quarto, torch, kernlab, arrow, DBI, duckdb (>= 2.0.0), sparklyr
 #   SystemRequirements: NetCDF4, CUDA (>= 10.0)
 
 # R: bit=4.6.0
@@ -1941,6 +1945,14 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   NeedsCompilation: no
 #   Imports: cli, glue, rlang (>= 1.1.0), tibble, vctrs
 #   Suggests: covr, testthat (>= 3.0.0)
+
+# R: mori=0.2.2
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; x86_64-conda-linux-gnu; 2026-11-23 16:00:55 UTC; unix
+#   NeedsCompilation: yes
+#   Depends: R (>= 4.3)
+#   Suggests: mirai, testthat (>= 3.0.0)
 
 # R: nanoarrow=0.9.0
 #   Management: R (install separately)

@@ -1,53 +1,58 @@
 name: beethoven
 
+# Direct dependency versions/builds from the installed linux-64 environment,
+# captured 2026-12-02. requirements.txt pins the full transitive Conda stack.
 channels:
   - conda-forge
   - bioconda
   - defaults
 
 dependencies:
-  # ---- R runtime ----
-  - r-base=4.6.*
-  # Prefer conda-forge r-* packages once R 4.6 builds are published. At
-  # present, adding r-httr2/r-covr/r-sf/r-terra makes the R 4.6 solve
-  # unsatisfiable, so the bootstrap obtains their compiled PPM builds instead.
-  # ---- Manual R package installations after environment creation
-  # ---- pak, amadeus, beethoven@mm-1013, sparklyr, DBI, sedonadb,
-  # ---- tidymodels, arrow
+  # ---- R and Python runtimes ----
+  - r-base=4.6.1=h502d0c9_2
+  - python=3.15.0=h6e52b48_101_cp315
+  # R packages are installed separately. Their versions and available Git
+  # revisions are recorded in the commented R inventory in requirements.txt.
 
   # ---- Native geospatial/runtime libraries ----
-  - gdal
-  - libgdal-netcdf
-  - libgdal-hdf4
-  - libgdal-hdf5
-  - geos
-  - proj
-  - libsqlite
-  - libxml2
+  - gdal=3.13.3=np2py315h72c27ce_3
+  - libgdal-netcdf=3.13.3=hd0c1eb8_3
+  - libgdal-hdf4=3.13.3=hb736611_3
+  - libgdal-hdf5=3.13.3=h3ed37e9_3
+  - libgdal-grib=3.13.3=hda5cf21_3
+  - geos=3.14.1=h55b0958_0
+  - proj=9.9.0=h3767062_0
+  - libsqlite=3.54.1=h13e7031_0
+  - libxml2=2.15.4=h7df9aa5_1
   # R links to liblzma when compiling packages such as rpy2. The runtime
   # liblzma package lacks the unversioned liblzma.so linker file.
-  - liblzma-devel
-  - udunits2
-  - openjdk=17
+  - liblzma-devel=5.8.3=hb03c661_1
+  - udunits2=2.2.28=h40f5838_3
+  - openjdk=17.0.18=h1602c4f_18
 
   # ---- SedonaDB native build ----
-  - rust=1.97
-  - compilers
-  - make
-  - pkg-config
+  - rust=1.97.1=hc89c8c8_2
+  - compilers=2.0.0=ha770c72_0
+  - make=4.4.1=h1114479_4
+  - pkg-config=0.29.2=h1114479_1013
 
   # ---- Development tools ----
-  - git
-  - qpdf
+  - git=2.56.0=pl5440h3795e67_0
+  - qpdf=12.4.2=h7db8e16_1
 
-# After creating the environment, install R packages using compiled
-# repositories without changing the conda-managed R runtime:
+variables:
+  R_LIBS: ""
+  R_LIBS_USER: "NULL"
+  R_LIBS_SITE: "NULL"
+
+# From the repository root, create a separate environment with these direct
+# pins, or use requirements.txt to restore every Conda package/build exactly:
 #
-#   conda env create -f beethoven.yml
-#   conda activate beethoven
-#   export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH}"
-#   export PROJ_LIB="$CONDA_PREFIX/share/proj"
-#   ./scripts/bootstrap-conda-r.sh
+#   conda env create -n beethoven-restored -f inst/conda/beethoven.yml
 #
-# The bootstrap isolates R_LIBS_USER inside this environment. Do not mix
-# system-built sf/terra/SedonaDB libraries with the conda GDAL/GEOS runtime.
+# Install the R packages separately using the recorded versions/revisions.
+# The installed beethoven 0.6.0 is a local build without a recorded Git SHA;
+# see requirements.txt and README.md for the restoration limitations.
+#
+# Keep R packages in this environment's lib/R/library. Do not mix system-built
+# sf/terra/SedonaDB libraries with the conda GDAL/GEOS runtime.

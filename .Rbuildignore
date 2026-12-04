@@ -13,7 +13,9 @@
 ^output/
 R/amadeus.R
 R/reserved.R
-^tests/
+(^|/)metastore_db($|/)
+^tests/spark-[^/]+($|/)
+(^|/)spark-warehouse($|/)
 _pkgdown.yml
 ^LICENSE\.md$
 Snakefile

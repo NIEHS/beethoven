@@ -75,7 +75,7 @@ rule download_hms:
 # --- GMTED ----------------------------------------------------------------------------
 rule download_gmted:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs"
+        chr_init_dates=ancient("output/init/chr_init_dates.qs")
 
     output:
         list_dl_gmted="output/download/list_dl_gmted.qs"
@@ -92,7 +92,7 @@ rule download_gmted:
 # --- Koppen-Geiger --------------------------------------------------------------------
 rule download_koppengeiger:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs"
+        chr_init_dates=ancient("output/init/chr_init_dates.qs")
 
     output:
         list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs"
@@ -109,7 +109,7 @@ rule download_koppengeiger:
 # --- Ecoregions -----------------------------------------------------------------------
 rule download_ecoregions:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs"
+        chr_init_dates=ancient("output/init/chr_init_dates.qs")
 
     output:
         list_dl_ecoregions="output/download/list_dl_ecoregions.qs"
@@ -126,7 +126,7 @@ rule download_ecoregions:
 # --- gROADS ---------------------------------------------------------------------------
 rule download_groads:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs"
+        chr_init_dates=ancient("output/init/chr_init_dates.qs")
 
     output:
         list_dl_groads="output/download/list_dl_groads.qs"
@@ -143,7 +143,7 @@ rule download_groads:
 # --- Population -----------------------------------------------------------------------
 rule download_population:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs"
+        chr_init_dates=ancient("output/init/chr_init_dates.qs")
 
     output:
         list_dl_population="output/download/list_dl_population.qs"
