@@ -21,8 +21,6 @@ Group Project for the Spatiotemporal Exposures and Toxicology group with help fr
 
 The root `Snakefile` loads `config/config.yaml` and the rules in `inst/rules/`; the current rules dispatch R scripts from `inst/scripts/` through the named `beethoven` Conda environment.
 
-The default `rule all` targets `output/model/base/list_base_xgb_model.qs`. Its dependencies run calendar and batch initialization, all nine download rules, AQS monitoring-site preparation, covariate calculation and merging, spatial CV preparation, and base-model fitting. Later stages run when explicitly requested: `fit_meta` fits through the meta learner, and `predict_grid_meta` runs through grid preparation and ensemble prediction, including all five static grid covariates.
-
 The download tier retrieves AQS, GEOS-CF, HRRR, HMS, GMTED, Koppen-Geiger, ecoregions, gRoads, and population data. The calculation tiers use the active GEOS-CF and HRRR variables selected in their scripts, daily HMS smoke polygons, all five static sources, and derived spacetime covariates. Training uses QC-filtered hourly AQS observations; prediction uses H3 cell centers. The `amadeusdb` package performs SedonaDB extraction and joins, writing Parquet datasets with paths saved in `.qs` manifests. HRRR and static extraction use `amadeus` and write their results with `arrow`; four static sources pass a single Parquet path directly between rules. The modelling tier fits Spark XGBoost base and meta learners, saves native fold models, and generates out-of-fold training predictions. The prediction tier reloads those models and averages fold predictions within each learner at grid sites.
 
 <p align="center">
@@ -81,7 +79,7 @@ beethoven/
 │       ├── d02_base.R               # Fit Spark XGBoost base learners
 │       ├── d03_cvmeta.R             # Generate meta spatial CV indices
 │       ├── d04_meta.R               # Fit Spark XGBoost meta learners
-│       ├── e01_grid.R               # Generate H3 center points and index batches
+│       ├── e01_grid.R               # Sample CONUS H3 sites and write index batches
 │       ├── e02_geos.R               # Extract and join grid GEOS-CF Parquet batches
 │       ├── e03_hrrr.R               # Extract and join grid HRRR variables
 │       ├── e10_hms.R                # Extract daily grid HMS covariates
@@ -207,14 +205,14 @@ Use `prepare_<domain>_<role>[_<source>]` for data-preparation rules, `prepare_<l
 | train | `c` | `prepare_train_feat` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing `output/train/feat/merge/`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
-| grid | `e` | `prepare_grid_sites` | H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
+| grid | `e` | `prepare_grid_sites` | Sampled CONUS H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
 | grid | `e` | `prepare_grid_feat_geos`, `prepare_grid_feat_hrrr`, `prepare_grid_feat_hms` | Source covariates and path manifests under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_gmted` | `output/grid/feat/db_grid_feat_gmted_sp.qs`, referencing joined spatial data under `gmted/join/`. |
 | grid | `e` | `prepare_grid_feat_koppengeiger`, `prepare_grid_feat_ecoregions`, `prepare_grid_feat_groads`, `prepare_grid_feat_population` | One `db_grid_feat_<source>_sp.parquet` file per source under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_spacetime` | Derived hourly covariates under `output/grid/feat/spacetime/` and their path manifest. |
 | grid | `e` | `prepare_grid_feat` | `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing `output/grid/feat/merge/`. |
 | predict | `f` | `predict_grid_base` | `output/grid/pred/base/mean/db_grid_pred_base_mean_sptmpl.qs`. |
-| predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`, when explicitly targeted. |
+| predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`. |
 
 `initiate_calendar` supplies dates, years, and date chunks to the download rules. `initiate_batch` expands those dates to UTC hours and groups them using `int_config_batchhours`. It writes the full hourly index (`chr_init_index_tmpl`), grouped hours (`list_init_index_tmpl`), start/end boundaries (`list_init_stamp_tmpl`), and batch names (`chr_init_stamp_tmpl`). Batch names use `YYYYMMDDHHMM_YYYYMMDDHHMM`; the start is inclusive and the end is exclusive. The final batch can be shorter. AQS observations, grid indices, covariate extraction, and final merges share these batch definitions.
 
@@ -271,7 +269,15 @@ HRRR extraction writes one cache file per variable and initialized time batch un
 
 The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch and reuse existing Parquet files. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a final dataset manifest.
 
-Grid generation unions the North Carolina county example bundled with `sf`, obtains H3 cell IDs at the configured resolution, and stores each cell's center point with its ID as `site_id`. It expands the centers across each initialized hourly batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. It declares and reads the meta-model metadata, although grid construction does not use its contents; this dependency places grid preparation after meta-model fitting.
+Grid development now uses a CONUS sample in place of the North Carolina county example bundled with `sf`. The first CONUS run is still in progress; grid preparation and downstream prediction have not yet been validated end to end for this sample.
+
+`e01_grid.R` retrieves 2025 Census cartographic state boundaries with `tigris::states(cb = TRUE, resolution = "500k", year = 2025)`, retains the contiguous 48 states and District of Columbia, and validates and unions their geometry in WGS84 (EPSG:4326). The resulting generalized boundary is cached as `<chr_config_dir>/conus/sf_conus.gpkg` and reused on subsequent runs.
+
+The script generates all H3 cell IDs within that boundary at `int_grid_res` (currently resolution 8), removes duplicate and missing IDs, and samples up to 100,000 cells without replacement using the fixed R seed `20260904`. The sample size and seed are currently set in the script. Sampling occurs after `polygon_to_cells()` and before conversion to `sf` center points and hourly expansion. It reduces downstream processing but does not shorten the initial CONUS H3 enumeration.
+
+The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. They are saved as `output/grid/sites/sf_grid_sites_sp.qs` and expanded across each initialized hourly batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. The same sampled sites are reused across all time batches. Grid preparation declares and reads the meta-model metadata, although grid construction does not use its contents; this dependency places grid preparation after meta-model fitting.
+
+Changes to the boundary, resolution, or sampled sites require regenerating the contents of `output/grid/sites/`, `index/`, `feat/`, and `pred/`. This includes cached Parquet data as well as `.qs` manifests, because extraction scripts reuse existing cache files. Downloaded source data, training outputs, and fitted models can be retained when only prediction locations change.
 
 ## Spark modelling
 
@@ -311,14 +317,14 @@ Use [config/config.yaml](config/config.yaml) as the source of truth for run conf
 | Setting | Current value | Use |
 | --- | --- | --- |
 | `chr_config_daterange` | `2018-01-01` through `2019-12-31` | Inclusive dates for downloading and processing data. |
-| `chr_config_dir` | `beethoven/beethoven/input/` | Shared download root for all nine sources, resolved relative to `$HOME` by the rules. GEOS extraction reads its collection subdirectories beneath this root. |
+| `chr_config_dir` | `beethoven/beethoven/input/` | Shared source-data and boundary-cache root, resolved relative to `$HOME` by the rules. GEOS extraction reads its collection subdirectories beneath this root; the CONUS boundary is cached under `conus/`. |
 | `int_config_batchhours` | `240` | Consecutive UTC hours per shared time batch, with an inclusive start and exclusive end. |
 | `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters used by training and grid GMTED, gRoads, and population calculations. HMS calculation explicitly passes `radius = 0`. |
-| `int_grid_res` | `8` | H3 resolution for grid center points. |
+| `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
 
 `run.sh` enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
 
-Package installation and workflow execution have different dependency scopes. `DESCRIPTION` declares the R package dependencies, optional backends, and testing/documentation tools. The repository workflow additionally uses `amadeusdb`, `sedonadb`, `arrow`, `qs2`, `mirai`, `h3jsr`, `rsample`, `spatialsample`, and `lubridate`; the standalone plot scripts also use `FNN`, `ggplot2`, `tidyr`, and `ragg`. Some of these currently appear in `DESCRIPTION`, but installing the package's declared dependencies alone does not provision the complete workflow. Maintain the workflow environment when changing package dependency declarations. Spark fitting also requires Spark, Java, and compatible XGBoost4J-Spark JARs.
+Package installation and workflow execution have different dependency scopes. `DESCRIPTION` declares the R package dependencies, optional backends, and testing/documentation tools. The repository workflow additionally uses `amadeusdb`, `sedonadb`, `arrow`, `qs2`, `mirai`, `h3jsr`, `tigris`, `rsample`, `spatialsample`, and `lubridate`; the standalone plot scripts also use `FNN`, `ggplot2`, `tidyr`, and `ragg`. Some of these currently appear in `DESCRIPTION`, but installing the package's declared dependencies alone does not provision the complete workflow. Maintain the workflow environment when changing package dependency declarations. Spark fitting also requires Spark, Java, and compatible XGBoost4J-Spark JARs.
 
 The Conda rules name an existing environment rather than a YAML file for automatic creation. [inst/conda/beethoven.yml](inst/conda/beethoven.yml) pins direct dependency versions and builds from the installed `linux-64` environment as of December 2, 2026: R 4.6.1, Python 3.15.0, OpenJDK 17.0.18, GDAL 3.13.3, GEOS 3.14.1, PROJ 9.9.0, and the build tools. The GDAL plugins include NetCDF, HDF4, HDF5, and GRIB; HRRR requires GRIB support. The YAML also isolates the environment's R library through `R_LIBS`, `R_LIBS_USER`, and `R_LIBS_SITE`.
 
