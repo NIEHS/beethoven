@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(ggplot2)
-library(grDevices)
 
 ################################################################################
 # Import configured variables and inputs.
@@ -37,9 +36,6 @@ chr_meta_names <- grep(
   arrow::open_dataset(db_grid_pred_meta_mean_sptmpl)$schema$names,
   value = TRUE
 )
-chr_map_jet <- grDevices::colorRampPalette(
-  c("#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF0000", "#800000")
-)(256)
 
 ################################################################################
 # 2. Time-averaged grid predictions, aggregated in SedonaDB rather than in R.
@@ -120,9 +116,8 @@ plot_grid_meta_mean <- ggplot2::ggplot(sf_grid_pred_meta_mean_sp) +
     fontface = "bold",
     size = 4
   ) +
-  ggplot2::scale_fill_gradientn(
-    colours = chr_map_jet,
-    limits = num_grid_plot_limits,
+  ggplot2::scale_fill_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::coord_sf(datum = NA) +
@@ -156,9 +151,8 @@ plot_grid_meta_members <- ggplot2::ggplot(sf_grid_pred_meta_members_sp) +
     fill = NA,
     color = "black"
   ) +
-  ggplot2::scale_fill_gradientn(
-    colours = chr_map_jet,
-    limits = num_grid_plot_limits,
+  ggplot2::scale_fill_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::coord_sf(datum = NA) +

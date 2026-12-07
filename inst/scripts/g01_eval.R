@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(ggplot2)
-library(grDevices)
 
 ################################################################################
 # Import configured variables and inputs.
@@ -19,9 +18,6 @@ chr_meta_names <- unique(list_meta_xgb_model$index$prediction)
 int_plot_stride <- 97L
 int_plot_n <- 5000L
 int_plot_nn <- 30L
-chr_map_jet <- grDevices::colorRampPalette(
-  c("#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF0000", "#800000")
-)(256)
 
 ################################################################################
 # 1. OOF predictions versus observed training PM2.5, one panel per meta learner.
@@ -141,8 +137,8 @@ plot_meta_observed <- ggplot2::ggplot(
     ncol = 2,
     labeller = ggplot2::labeller(learner = chr_meta_labels)
   ) +
-  ggplot2::scale_colour_gradientn(
-    colours = chr_map_jet,
+  ggplot2::scale_colour_viridis_c(
+    option = "turbo",
     transform = "log10",
     name = "NN density"
   ) +

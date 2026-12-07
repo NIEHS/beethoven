@@ -19,9 +19,6 @@ chr_meta_names <- grep(
   arrow::open_dataset(db_grid_pred_meta_mean_sptmpl)$schema$names,
   value = TRUE
 )
-chr_map_jet <- grDevices::colorRampPalette(
-  c("#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF0000", "#800000")
-)(256)
 
 ################################################################################
 # Use the same ordered list of prediction sites and seed as g02_map.R.
@@ -88,8 +85,8 @@ plot_grid_meta_timeseries <- ggplot2::ggplot(
 ) +
   ggplot2::geom_line(linewidth = 0.25) +
   ggplot2::facet_wrap(ggplot2::vars(site_label), ncol = 1) +
-  ggplot2::scale_colour_gradientn(
-    colours = chr_map_jet,
+  ggplot2::scale_colour_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::scale_x_datetime(
