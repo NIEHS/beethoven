@@ -52,10 +52,12 @@ Spark model metadata. Features are made dense to preserve zero values.
 Prediction covers all input rows, regardless of \code{XGB_MAX_ROWS}.
 
 All indexed folds within each repeat contribute equally to its mean
-prediction. Repeat-specific tables are joined by \code{site_id}, \code{time}, \code{lon},
-and \code{lat}. The saved dataset contains these identifiers and one prediction
-column per repeat, such as \code{base_001} or \code{meta_001}. The Spark connection
-is disconnected on exit, including on error.
+prediction. Fold models append predictions to the same rows, and their
+mean is calculated row by row without caching the full grid, aggregating
+by identifiers, or joining repeat-specific tables. The saved dataset
+contains \code{site_id}, \code{time}, \code{lon}, \code{lat}, and one prediction column per
+repeat, such as \code{base_001} or \code{meta_001}. The Spark connection is
+disconnected on exit, including on error.
 }
 \seealso{
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, \code{\link[=assemble_xgb_features]{assemble_xgb_features()}}

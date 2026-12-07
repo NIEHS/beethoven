@@ -1019,10 +1019,12 @@ assemble_xgb_features <- function(
 #' Prediction covers all input rows, regardless of `XGB_MAX_ROWS`.
 #'
 #' All indexed folds within each repeat contribute equally to its mean
-#' prediction. Repeat-specific tables are joined by `site_id`, `time`, `lon`,
-#' and `lat`. The saved dataset contains these identifiers and one prediction
-#' column per repeat, such as `base_001` or `meta_001`. The Spark connection
-#' is disconnected on exit, including on error.
+#' prediction. Fold models append predictions to the same rows, and their
+#' mean is calculated row by row without caching the full grid, aggregating
+#' by identifiers, or joining repeat-specific tables. The saved dataset
+#' contains `site_id`, `time`, `lon`, `lat`, and one prediction column per
+#' repeat, such as `base_001` or `meta_001`. The Spark connection is
+#' disconnected on exit, including on error.
 #'
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
@@ -1084,7 +1086,7 @@ predict_xgb_spark <- function(
   )
   message("Spark connected; proceeding with prediction...")
   # ----------------------------------------------------------------------------
-  # Load .parquet file into Spark memory.
+  # Register Parquet input without caching the grid.
   chr_feat_merge_sptmpl <- "db_feat_merge_sptmpl"
   sparklyr::spark_read_parquet(
     sc,
@@ -1098,7 +1100,7 @@ predict_xgb_spark <- function(
   chr_feat_merge_xvar <- models$xvar
   # ----------------------------------------------------------------------------
   # Assemble prediction features without a response column.
-  tbl_feat_merge_assemble <- assemble_xgb_features(
+  tbl_grid_pred <- assemble_xgb_features(
     sc = sc,
     chr_feat_merge_sptmpl = chr_feat_merge_sptmpl,
     chr_feat_merge_xvar = chr_feat_merge_xvar,
@@ -1106,20 +1108,20 @@ predict_xgb_spark <- function(
     config = config
   )
   # ----------------------------------------------------------------------------
-  # Reuse the assembled grid across all fold models.
-  tbl_feat_merge_persist <- sparklyr::sdf_persist(
-    tbl_feat_merge_assemble,
-    storage.level = "MEMORY_AND_DISK",
-    name = "beethoven_xgb_grid_features"
-  )
-  sparklyr::invoke(sparklyr::spark_dataframe(tbl_feat_merge_persist), "count")
+  # Chain row-preserving transforms so each input partition can flow through
+  # all fold models to the output without a full-grid cache or shuffle.
   sprk_summary <- sparklyr::invoke_static(sc, "scala.Option", "empty")
-  list_grid_pred <- vector("list", length(list_model_index))
+  chr_grid_predictions <- character(length(list_model_index))
   # ----------------------------------------------------------------------------
   for (r in seq_along(list_model_index)) {
     dt_model_repeat <- list_model_index[[r]]
     chr_prediction <- dt_model_repeat$prediction[[1L]]
-    list_grid_fold <- vector("list", nrow(dt_model_repeat))
+    chr_grid_predictions[[r]] <- chr_prediction
+    int_folds <- nrow(dt_model_repeat)
+    chr_fold_predictions <- sprintf(
+      "beethoven_xgb_fold_%03d_%02d", r, seq_len(int_folds)
+    )
+    message("Preparing ", chr_prediction, " predictions (", int_folds, " folds)...")
     for (f in seq_len(nrow(dt_model_repeat))) {
       # ------------------------------------------------------------------------
       # Read the native booster and restore its Spark regression-model wrapper.
@@ -1143,40 +1145,33 @@ predict_xgb_spark <- function(
         sprk_summary
       ) |>
         sparklyr::invoke("setFeaturesCol", "features") |>
-        sparklyr::invoke("setPredictionCol", "prediction")
+        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]])
       # ------------------------------------------------------------------------
       # Keep predictions and identifiers together throughout averaging.
-      list_grid_fold[[f]] <- sparklyr::invoke(
+      tbl_grid_pred <- sparklyr::invoke(
         sprk_model,
         "transform",
-        sparklyr::spark_dataframe(tbl_feat_merge_persist)
+        sparklyr::spark_dataframe(tbl_grid_pred)
       ) |>
-        sparklyr::sdf_register() |>
-        dplyr::select(tidyselect::all_of(c(chr_ids, "prediction")))
+        sparklyr::sdf_register()
     }
     # --------------------------------------------------------------------------
-    # Average folds within this repeat, then materialize the result for joining.
-    list_grid_pred[[r]] <- sparklyr::sdf_bind_rows(list_grid_fold) |>
-      dplyr::group_by(dplyr::across(tidyselect::all_of(chr_ids))) |>
-      dplyr::summarise(
-        !!chr_prediction := mean(.data$prediction),
-        .groups = "drop"
-      ) |>
-      sparklyr::sdf_persist(
-        storage.level = "MEMORY_AND_DISK",
-        name = sprintf("beethoven_xgb_grid_repeat_%03d", r)
-      )
-    sparklyr::invoke(sparklyr::spark_dataframe(list_grid_pred[[r]]), "count")
+    # Average this row's fold predictions, then discard the temporary columns.
+    expr_fold_sum <- Reduce(
+      function(x, y) rlang::expr(!!x + !!y),
+      rlang::syms(chr_fold_predictions)
+    )
+    tbl_grid_pred <- tbl_grid_pred |>
+      dplyr::mutate(!!chr_prediction := (!!expr_fold_sum) / !!int_folds) |>
+      dplyr::select(-tidyselect::all_of(chr_fold_predictions))
   }
-  message("Predictions completed; writing .parquet file(s)...")
   # ----------------------------------------------------------------------------
-  # Join repeat-specific columns by identifiers rather than Spark row order.
-  tbl_grid_pred <- Reduce(
-    function(x, y) dplyr::left_join(x, y, by = chr_ids),
-    list_grid_pred
-  )
+  # Drop features only after all learners have predicted the same input rows.
+  tbl_grid_pred <- tbl_grid_pred |>
+    dplyr::select(tidyselect::all_of(c(chr_ids, chr_grid_predictions)))
   # ----------------------------------------------------------------------------
   # Persist full-grid predictions and return paths for the next workflow step.
+  message("Writing grid predictions to Parquet...")
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
   pred <- normalizePath(pred, mustWork = TRUE)
   sparklyr::spark_write_parquet(tbl_grid_pred, path = pred, mode = "overwrite")

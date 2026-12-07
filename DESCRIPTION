@@ -15,74 +15,47 @@ Description: Near Real Time air pollution model results and code produced by the
 Depends: R (>= 4.2.0)
 Imports:
   checkmate,
-  dplyr,
-  sf,
-  stats,
-  terra,
-  methods,
   data.table,
-  tune (>= 1.2.1),
+  dplyr,
   rlang,
-  parsnip,
-  rsample,
-  spatialsample,
-  tidyr,
-  tidyselect,
-  yardstick,
-  workflows,
-  recipes,
-  missRanger,
-  qs2,
-  stringi,
-  tibble,
-  collapse,
-  tigris,
-  graphics,
-  scatterplot3d,
-  parallelly,
-  lubridate,
-  purrr,
-  finetune,
-  butcher,
-  amadeus (>= 2.1.3),
-  chopin,
-  Rdpack
+  sf,
+  tidyselect
 Suggests:
-  testthat (>= 3.0.0),
-  covr,
-  withr,
-  bonsai,
-  brulee,
-  glmnet,
-  lightgbm,
-  scoringRules,
-  vetiver,
-  tarchetypes,
-  tidymodels,
-  knitr,
-  rmarkdown,
-  stars,
-  sftime,
-  lwgeom,
-  FNN,
-  ggplot2,
-  doRNG,
-  furrr,
-  quarto,
-  torch,
-  kernlab,
+  amadeus (>= 2.1.3),
+  amadeusdb,
   arrow,
+  covr,
   DBI,
   duckdb (>= 2.0.0),
-  sparklyr
+  FNN,
+  ggplot2,
+  grDevices,
+  h3jsr,
+  knitr,
+  lubridate,
+  mirai,
+  qs2,
+  ragg,
+  rmarkdown,
+  rsample,
+  sedonadb,
+  sparklyr,
+  spatialsample,
+  stats,
+  terra,
+  testthat (>= 3.0.0),
+  tidyr,
+  tigris,
+  withr
 Remotes:
-  ropensci/chopin,
-  NIEHS/amadeus@mm-1120
-SystemRequirements: NetCDF4, CUDA (>= 10.0)
+  NIEHS/amadeus@mm-1120,
+  mitchellmanware/amadeusdb@59f94f143910cfc055eb99be169f479f262a9d51
+Additional_repositories: https://r-multiverse.r-universe.dev
+SystemRequirements: NetCDF4; Apache Spark, Java and XGBoost4J-Spark
+  (for Spark modelling)
 Encoding: UTF-8
 VignetteBuilder: knitr, rmarkdown
 Roxygen: list(markdown = TRUE)
-RdMacros: Rdpack
 Config/Needs/website: tidyverse/tidytemplate
 Config/testhat/edition: 3
 License: MIT + file LICENSE

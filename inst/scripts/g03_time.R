@@ -2,6 +2,11 @@
 # Plot hourly ensemble predictions at three reproducible random H3 locations.
 
 ################################################################################
+# Load libraries and source local functions.
+library(ggplot2)
+library(grDevices)
+
+################################################################################
 # Import configured variables and inputs.
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
   snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]

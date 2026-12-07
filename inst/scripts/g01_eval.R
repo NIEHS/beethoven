@@ -2,6 +2,11 @@
 # Evaluate OOF meta predictions against observed training PM2.5.
 
 ################################################################################
+# Load libraries and source local functions.
+library(ggplot2)
+library(grDevices)
+
+################################################################################
 # Import configured variables and inputs.
 list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
 db_train_pred_meta_oof_sptmpl <- qs2::qs_read(

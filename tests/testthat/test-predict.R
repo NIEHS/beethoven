@@ -34,6 +34,16 @@ testthat::test_that("predict_xgb_spark", {
   chr_master <- chr_test_master
   chr_home <- chr_test_home
 
+  # Exercise a manifest spanning multiple files with interleaved site-hours.
+  df_grid_reordered <- arrow::read_parquet(chr_grid)
+  chr_grid_parts <- file.path(chr_test_dir, paste0("grid-", 1:3, ".parquet"))
+  for (i in seq_along(chr_grid_parts)) {
+    arrow::write_parquet(
+      df_grid_reordered[seq(i, nrow(df_grid_reordered), by = 3L), ],
+      chr_grid_parts[[i]]
+    )
+  }
+
   # Fit two folds per repeat; prediction must average both saved boosters.
   list_fit <- beethoven::fit_xgb_spark(
     master = chr_master,
@@ -60,7 +70,7 @@ testthat::test_that("predict_xgb_spark", {
     master = chr_master,
     home = chr_home,
     workspace = chr_workspace,
-    input = chr_grid,
+    input = chr_grid_parts,
     models = list_fit$model,
     pred = chr_pred
   )
@@ -97,7 +107,7 @@ testthat::test_that("predict_xgb_spark", {
   ))
   # Predict the complete grid despite XGB_MAX_ROWS being set to seven.
   testthat::expect_equal(nrow(df_pred), 2400L)
-  # Keep every grid observation unique across repeat joins.
+  # Keep every grid observation unique across files and learners.
   testthat::expect_identical(anyDuplicated(df_pred[c("site_id", "time")]), 0L)
   # Return no missing identifiers or predictions.
   testthat::expect_false(anyNA(df_pred))
@@ -105,9 +115,9 @@ testthat::test_that("predict_xgb_spark", {
   testthat::expect_identical(df_pred$site_id, df_grid$site_id)
   # Preserve each grid timestamp independently of display timezone.
   testthat::expect_identical(as.numeric(df_pred$time), as.numeric(df_grid$time))
-  # Preserve longitude alignment after joining repeats.
+  # Preserve longitude alignment across learners.
   testthat::expect_equal(df_pred$lon, df_grid$lon)
-  # Preserve latitude alignment after joining repeats.
+  # Preserve latitude alignment across learners.
   testthat::expect_equal(df_pred$lat, df_grid$lat)
   # Store the first repeat's predictions as doubles.
   testthat::expect_type(df_pred$base_001, "double")

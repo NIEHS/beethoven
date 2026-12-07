@@ -2,12 +2,33 @@
 # Map time-averaged grid predictions for the ensemble and each meta learner.
 
 ################################################################################
+# Load libraries and source local functions.
+library(ggplot2)
+library(grDevices)
+
+################################################################################
 # Import configured variables and inputs.
-sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]]) |>
-  sf::st_as_sf()
+sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
   snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
+
+################################################################################
+# Import state boundaries.
+sf_conus <- tigris::states(cb = TRUE, resolution = "500k", year = 2025) |>
+  dplyr::filter(
+    !NAME %in% c(setdiff(NAME, c(state.name, "District of Columbia"))),
+    !NAME %in% c("Alaska", "Hawaii")
+  )
+
+################################################################################
+# Transform to North America-centric projection for plots.
+sf_grid_sites_sp <- sf::st_transform(
+  sf::st_as_sf(sf_grid_sites_sp),
+  "EPSG:5070"
+)
+sf_conus <- sf::st_transform(sf_conus, "EPSG:5070")
+stopifnot(identical(sf::st_crs(sf_grid_sites_sp), sf::st_crs(sf_conus)))
 
 ################################################################################
 # Plot settings.
@@ -70,15 +91,26 @@ sf_grid_plot_sites_sp <- sf::st_sf(
   df_grid_plot_sites_sp,
   geometry = h3jsr::cell_to_point(df_grid_plot_sites_sp$site_id)
 )
+sf_grid_plot_sites_sp <- sf::st_transform(sf_grid_plot_sites_sp, "EPSG:5070")
 
 ################################################################################
 plot_grid_meta_mean <- ggplot2::ggplot(sf_grid_pred_meta_mean_sp) +
-  ggplot2::geom_sf(ggplot2::aes(fill = mean), colour = NA) +
+  ggplot2::geom_sf(
+    ggplot2::aes(fill = mean),
+    shape = 21,
+    size = 1,
+    stroke = 0
+  ) +
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = NA,
+    color = "black"
+  ) +
   ggplot2::geom_sf(
     data = sf_grid_plot_sites_sp,
     shape = 21,
     fill = "white",
-    size = 2
+    size = 5
   ) +
   ggplot2::geom_sf_text(
     data = sf_grid_plot_sites_sp,
@@ -112,8 +144,18 @@ ggplot2::ggsave(
 
 ################################################################################
 plot_grid_meta_members <- ggplot2::ggplot(sf_grid_pred_meta_members_sp) +
-  ggplot2::geom_sf(ggplot2::aes(fill = prediction), colour = NA) +
+  ggplot2::geom_sf(
+    ggplot2::aes(fill = prediction),
+    shape = 21,
+    size = 1,
+    stroke = 0
+  ) +
   ggplot2::facet_wrap(ggplot2::vars(learner), nrow = 5, ncol = 2) +
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = NA,
+    color = "black"
+  ) +
   ggplot2::scale_fill_gradientn(
     colours = chr_map_jet,
     limits = num_grid_plot_limits,

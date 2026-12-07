@@ -39,6 +39,27 @@ testthat::test_that("split_dates", {
   testthat::expect_equal(nchar(sd4[[1]][[1]]), 7)
 })
 
+################################################################################
+testthat::test_that("split_dates preserves calendar boundaries and types", {
+  testthat::expect_equal(
+    beethoven::split_dates(c("2020-02-28", "2020-03-01"), 2, year = FALSE),
+    list(
+      `1` = as.Date(c("2020-02-28", "2020-02-29")),
+      `2` = as.Date("2020-03-01")
+    )
+  )
+  testthat::expect_identical(
+    beethoven::split_dates(
+      c("2020-02-28", "2020-03-01"), 2, year = FALSE, julian = TRUE
+    ),
+    list(`1` = c("2020059", "2020060"), `2` = "2020061")
+  )
+  testthat::expect_identical(
+    beethoven::split_dates(c("2019-12-31", "2020-01-02"), 3, year = TRUE),
+    list(`1` = "2019-12-31", `2` = c("2020-01-01", "2020-01-02"))
+  )
+})
+
 
 ################################################################################
 testthat::test_that("fl_dates", {
