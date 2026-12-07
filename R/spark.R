@@ -1119,9 +1119,17 @@ predict_xgb_spark <- function(
     chr_grid_predictions[[r]] <- chr_prediction
     int_folds <- nrow(dt_model_repeat)
     chr_fold_predictions <- sprintf(
-      "beethoven_xgb_fold_%03d_%02d", r, seq_len(int_folds)
+      "beethoven_xgb_fold_%03d_%02d",
+      r,
+      seq_len(int_folds)
     )
-    message("Preparing ", chr_prediction, " predictions (", int_folds, " folds)...")
+    message(
+      "Preparing ",
+      chr_prediction,
+      " predictions (",
+      int_folds,
+      " folds)..."
+    )
     for (f in seq_len(nrow(dt_model_repeat))) {
       # ------------------------------------------------------------------------
       # Read the native booster and restore its Spark regression-model wrapper.
