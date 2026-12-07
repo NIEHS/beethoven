@@ -65,20 +65,20 @@ list_grid_feat_gmted_sp <- lapply(
       arrow::write_parquet(df_x, chr_parquet)
     }
     gc(verbose = FALSE)
-    chr_parquet
+    data.table::data.table(arrow::read_parquet(chr_parquet))
   }
 )
 
 ################################################################################
 # Join disparate variable-specific .parquet files into one database.
-db_grid_feat_gmted_sp <- amadeusdb::join_variables(
-  input = list_grid_feat_gmted_sp,
-  output = "output/grid/feat/gmted/join",
-  by = "site_id"
+dt_grid_feat_gmted_sp <- beethoven::reduce_merge(
+  list_in = list_grid_feat_gmted_sp,
+  by = "site_id",
+  all.x = TRUE,
+  all.y = TRUE
 )
 
 ################################################################################
-qs2::qs_save(
-  db_grid_feat_gmted_sp,
-  snakemake@output[["db_grid_feat_gmted_sp"]]
-)
+# Save data as .parquet file.
+db_grid_feat_gmted_sp <- snakemake@output[["db_grid_feat_gmted_sp"]]
+arrow::write_parquet(dt_grid_feat_gmted_sp, db_grid_feat_gmted_sp)

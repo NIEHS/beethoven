@@ -22,9 +22,9 @@ db_grid_feat_hms_sptmpl <- qs2::qs_read(snakemake@input[[
 db_grid_feat_spacetime_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_grid_feat_spacetime_sptmpl"
 ]])
-db_grid_feat_gmted_sp <- qs2::qs_read(snakemake@input[[
+db_grid_feat_gmted_sp <- snakemake@input[[
   "db_grid_feat_gmted_sp"
-]])
+]]
 db_grid_feat_koppengeiger_sp <- snakemake@input[[
   "db_grid_feat_koppengeiger_sp"
 ]]

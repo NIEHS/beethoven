@@ -3,17 +3,14 @@
 
 ################################################################################
 # Import configured variables and inputs.
+list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
 db_train_pred_meta_oof_sptmpl <- qs2::qs_read(
-  "output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs"
+  snakemake@input[["db_train_pred_meta_oof_sptmpl"]]
 )
 
 ################################################################################
 # Plot settings.
-chr_plot_dir <- "output/plots"
-# UTC date and time to the minute.
-chr_plot_timestamp <- format(Sys.time(), "%Y%m%dT%H%MZ", tz = "UTC")
-dir.create(chr_plot_dir, recursive = TRUE, showWarnings = FALSE)
-chr_meta_names <- sprintf("meta_%03d", seq_len(10))
+chr_meta_names <- unique(list_meta_xgb_model$index$prediction)
 int_plot_stride <- 97L
 int_plot_n <- 5000L
 int_plot_nn <- 30L
@@ -60,7 +57,7 @@ df_train_meta_eval <- dplyr::bind_rows(lapply(chr_meta_names, function(model) {
 }))
 
 ################################################################################
-# Use the same reproducible site-hour sample for all 10 scatter panels.
+# Use the same reproducible site-hour sample for all learner scatter panels.
 # First select every 97th hour, with a different offset per site, across the full
 # period; then randomly sample up to int_plot_n rows for plotting.
 # Spark Parquet timestamps use microseconds; 3,600,000,000 converts to hours.
@@ -162,10 +159,7 @@ plot_meta_observed <- ggplot2::ggplot(
   ggplot2::theme_minimal() +
   ggplot2::theme(strip.text = ggplot2::element_text(size = 8))
 ggplot2::ggsave(
-  filename = file.path(
-    chr_plot_dir,
-    paste0("g01_train_meta_oof_observed_", chr_plot_timestamp, ".png")
-  ),
+  filename = snakemake@output[["gg_train_meta_oof_observed"]],
   plot = plot_meta_observed,
   device = ragg::agg_png,
   width = 12,

@@ -92,7 +92,7 @@ rule prepare_grid_feat_gmted:
         list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
-        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.qs"
+        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
@@ -208,7 +208,7 @@ rule prepare_grid_feat:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs",
         db_grid_feat_hms_sptmpl="output/grid/feat/db_grid_feat_hms_sptmpl.qs",
         db_grid_feat_spacetime_sptmpl="output/grid/feat/db_grid_feat_spacetime_sptmpl.qs",
-        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.qs",
+        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet",
         db_grid_feat_koppengeiger_sp="output/grid/feat/db_grid_feat_koppengeiger_sp.parquet",
         db_grid_feat_ecoregions_sp="output/grid/feat/db_grid_feat_ecoregions_sp.parquet",
         db_grid_feat_groads_sp="output/grid/feat/db_grid_feat_groads_sp.parquet",

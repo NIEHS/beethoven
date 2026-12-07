@@ -4,8 +4,9 @@ doc/
 # Raw input files (e.g. .shp, .nc).
 input/
 
-# Intermediate and final output files (e.g. .qs, .parquet).
-output/
+# Intermediate and final output files, except their documentation.
+/output/*
+!/output/README.md
 
 # SLURM submission output.
 slurm/
