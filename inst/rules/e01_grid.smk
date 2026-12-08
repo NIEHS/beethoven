@@ -26,7 +26,8 @@ rule prepare_grid_feat_geos:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_geos="output/download/list_dl_geos.qs"
+        list_dl_geos="output/download/list_dl_geos.qs",
+        list_iter_geos="output/train/feat/list_iter_geos.qs"
 
     output:
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs"
@@ -46,7 +47,8 @@ rule prepare_grid_feat_hrrr:
         list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
         chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_hrrr="output/download/list_dl_hrrr.qs"
+        list_dl_hrrr="output/download/list_dl_hrrr.qs",
+        list_iter_hrrr="output/train/feat/list_iter_hrrr.qs"
 
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
@@ -89,7 +91,8 @@ rule prepare_grid_feat_hms:
 rule prepare_grid_feat_gmted:
     input:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_gmted="output/download/list_dl_gmted.qs"
+        list_dl_gmted="output/download/list_dl_gmted.qs",
+        list_iter_gmted="output/train/feat/list_iter_gmted.qs"
 
     output:
         db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet"

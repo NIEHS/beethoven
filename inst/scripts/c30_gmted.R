@@ -82,3 +82,4 @@ qs2::qs_save(
   db_train_feat_gmted_sp,
   snakemake@output[["db_train_feat_gmted_sp"]]
 )
+qs2::qs_save(list_iter_gmted, snakemake@output[["list_iter_gmted"]])

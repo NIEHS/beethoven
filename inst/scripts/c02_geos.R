@@ -75,3 +75,4 @@ qs2::qs_save(
   list_train_feat_geos_sptmpl,
   snakemake@output[["db_train_feat_geos_sptmpl"]]
 )
+qs2::qs_save(list_iter_geos, snakemake@output[["list_iter_geos"]])

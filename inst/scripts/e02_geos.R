@@ -11,6 +11,7 @@ chr_config_dir <- snakemake@params[["chr_config_dir"]]
 list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
 chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
+list_iter_geos <- qs2::qs_read(snakemake@input[["list_iter_geos"]])
 
 ################################################################################
 # Dynamic load of GDAL library to be used by SedonaDB.
@@ -19,19 +20,6 @@ dyn.load(
   local = FALSE,
   now = TRUE
 )
-
-################################################################################
-# Define GEOS variables and iteration list.
-df_iter_aqc <- data.frame(
-  asset = "aqc_tavg_1hr_g1440x721_v1",
-  variable = c("CO", "NO2")
-)
-df_iter_chm <- data.frame(
-  asset = "chm_tavg_1hr_g1440x721_v1",
-  variable = c("PM25_RH35_GCC")
-)
-df_iter_geos <- rbind(df_iter_aqc, df_iter_chm)
-list_iter_geos <- split(df_iter_geos, seq_len(nrow(df_iter_geos)))
 
 ################################################################################
 # Extract and join GEOS variables within each initialized time batch.
@@ -56,7 +44,7 @@ list_grid_feat_geos_sptmpl <- lapply(
         )
       }
     )
-    names(list_batch_geos) <- df_iter_geos$variable
+    names(list_batch_geos) <- vapply(list_iter_geos, `[[`, character(1), "variable")
     amadeusdb::join_variables(
       input = list_batch_geos,
       output = file.path(

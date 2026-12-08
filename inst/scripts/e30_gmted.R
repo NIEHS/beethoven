@@ -10,27 +10,7 @@ library(amadeus)
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
 int_config_radii <- snakemake@params[["int_config_radii"]]
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
-
-################################################################################
-# Define GMTED variables and iteration vector.
-df_iter_code_gmted <- data.frame(
-  variable = c(
-    "Breakline Emphasis",
-    "Systematic Subsample",
-    "Median Statistic",
-    "Minimum Statistic",
-    "Mean Statistic",
-    "Maximum Statistic",
-    "Standard Deviation Statistic"
-  ),
-  code = c("be", "ds", "md", "mi", "mn", "mx", "sd")
-)
-df_iter_radii_gmted <- expand.grid(
-  variable = df_iter_code_gmted$variable,
-  radius = int_config_radii
-)
-df_iter_gmted <- merge(df_iter_code_gmted, df_iter_radii_gmted, by = "variable")
-list_iter_gmted <- split(df_iter_gmted, seq_len(nrow(df_iter_gmted)))
+list_iter_gmted <- qs2::qs_read(snakemake@input[["list_iter_gmted"]])
 
 ################################################################################
 # Extract GMTED values at AQS locations.

@@ -12,6 +12,7 @@ chr_config_dir <- snakemake@params[["chr_config_dir"]]
 list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
 chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
+list_iter_hrrr <- qs2::qs_read(snakemake@input[["list_iter_hrrr"]])
 
 ################################################################################
 # Define explicit path to GDAL directory.
@@ -22,52 +23,8 @@ Sys.setenv(
 )
 
 ################################################################################
-# Define HRRR variables and iteration list.
+# Map the shared HRRR variables to metadata short names.
 df_hrrr_metadata <- amadeus:::metadata_hrrr(accumulation = 1L)
-df_iter_f00 <- data.frame(
-  forecast_hour = 0L,
-  variable = c(
-    # Near-surface temperature and humidity.
-    "2[m] HTGL=Specified height level above ground; Temperature [C]",
-    "2[m] HTGL=Specified height level above ground; Dew point temperature [C]",
-    "2[m] HTGL=Specified height level above ground; Relative humidity [%]",
-    "2[m] HTGL=Specified height level above ground; Specific humidity [kg/kg]",
-
-    # Wind components at 10 m and 80 m.
-    "10[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    "10[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
-    "80[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    "80[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
-
-    # Boundary layer and turbulent surface exchange.
-    "SFC=Ground or water surface; Planetary boundary layer height [m]",
-    "SFC=Ground or water surface; Sensible heat net flux [W/(m^2)]",
-    "SFC=Ground or water surface; Latent heat net flux [W/(m^2)]",
-    "SFC=Ground or water surface; Frictional velocity [m/s]",
-
-    # Surface pressure and skin temperature.
-    "SFC=Ground or water surface; Pressure [Pa]",
-    "SFC=Ground or water surface; Temperature [C]",
-
-    # Downward surface radiation.
-    "SFC=Ground or water surface; Downward short-wave radiation flux [W/(m^2)]",
-    "SFC=Ground or water surface; Downward long-wave radiation flux [W/(m^2)]",
-
-    # Atmospheric-column moisture and clouds.
-    "EATM=Entire atmosphere (considered as a single layer); Precipitable water [kg/(m^2)]",
-    "LCY=Low cloud level; Low cloud cover [%]",
-    "EATM=Entire Atmosphere; Total cloud cover [%]"
-  )
-)
-df_iter_f01 <- data.frame(
-  forecast_hour = 1L,
-  variable = c(
-    "SFC=Ground or water surface; 01 hr Total precipitation [kg/(m^2)]"
-  )
-)
-df_iter_hrrr <- rbind(df_iter_f00, df_iter_f01)
-stopifnot(all(df_iter_hrrr$variable %in% df_hrrr_metadata$layer_name))
-list_iter_hrrr <- split(df_iter_hrrr, seq_len(nrow(df_iter_hrrr)))
 
 ################################################################################
 # Extract and join HRRR variables within each initialized time batch.
@@ -127,7 +84,7 @@ list_grid_feat_hrrr_sptmpl <- lapply(
         chr_parquet
       }
     )
-    names(list_batch_hrrr) <- df_iter_hrrr$variable
+    names(list_batch_hrrr) <- vapply(list_iter_hrrr, `[[`, character(1), "variable")
     amadeusdb::join_variables(
       input = list_batch_hrrr,
       output = file.path(

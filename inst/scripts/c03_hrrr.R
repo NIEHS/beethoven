@@ -146,3 +146,4 @@ qs2::qs_save(
   list_train_feat_hrrr_sptmpl,
   snakemake@output[["db_train_feat_hrrr_sptmpl"]]
 )
+qs2::qs_save(list_iter_hrrr, snakemake@output[["list_iter_hrrr"]])

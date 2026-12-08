@@ -34,11 +34,11 @@ int_config_radii:
 
 ###############################################################################
 # Number of base learner models.
-int_base_iter: 5
+int_base_iter: 10
 
 ###############################################################################
 # Number of meta learner models.
-int_meta_iter: 3
+int_meta_iter: 5
 
 ###############################################################################
 # Uber H3 grid resolution for prediction grid resolution. Resolution 8 is

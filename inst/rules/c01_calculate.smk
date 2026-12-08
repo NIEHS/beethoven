@@ -37,7 +37,8 @@ rule prepare_train_feat_geos:
         list_dl_geos="output/download/list_dl_geos.qs"
 
     output:
-        db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs"
+        db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs",
+        list_iter_geos="output/train/feat/list_iter_geos.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -57,7 +58,8 @@ rule prepare_train_feat_hrrr:
         list_dl_hrrr="output/download/list_dl_hrrr.qs"
 
     output:
-        db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs"
+        db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",
+        list_iter_hrrr="output/train/feat/list_iter_hrrr.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -100,7 +102,8 @@ rule prepare_train_feat_gmted:
         list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
-        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs"
+        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs",
+        list_iter_gmted="output/train/feat/list_iter_gmted.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
