@@ -2,17 +2,14 @@ args <- commandArgs(trailingOnly = TRUE)
 runnertemp <- args[[1]]
 ghworkspace <- args[[2]]
 
-dir.create(
-  file.path(runnertemp, "package"),
-  showWarnings = FALSE,
-  recursive = TRUE
+cov <- covr::package_coverage(
+  quiet = FALSE,
+  clean = FALSE,
+  install_path = file.path(runnertemp, "package")
 )
-sink(paste0(runnertemp, "/package/testthat.Rout.res"))
-cov <- covr::package_coverage(quiet = FALSE)
-sink()
-covd <- covr::coverage_to_list(cov)$totalcoverage
+print(cov)
 write.table(
-  covd[length(covd)],
+  covr::percent_coverage(cov),
   file = file.path(ghworkspace, "local_cov.Rout"),
   row.names = FALSE,
   col.names = FALSE

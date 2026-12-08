@@ -1,0 +1,87 @@
+# Output artifacts
+
+[Back to the project README](../README.md)
+
+This guide describes files written beneath `output/`. Paths are relative to the repository root. See the [pipeline rules](../inst/rules/README.md) for producers and dependencies and the [script guide](../inst/scripts/README.md) for processing details.
+
+## Artifact naming
+
+Workflow data artifacts use this order:
+
+```text
+<representation>_<domain>_<role>[_<source-or-learner>][_<method>]_<extent>
+```
+
+- `domain`: `train` for monitoring-site data, including assessment sites; `grid` for prediction locations.
+- `role`: `sites` for locations, `index` for site-time rows before covariates, `obs` for observed outcomes, `feat` for covariates, and `pred` for model predictions.
+- `source-or-learner`: a source such as `aqs`, `geos`, or `hms`, or a learner stage such as `base` or `meta`. Omit the source for the merged feature dataset.
+- `method`: required for prediction datasets. `oof` means held-out predictions stacked across folds; `mean` means the equal-weight fold mean within each learner. Both retain separate prediction columns for the learners passed to Spark.
+- `extent`: `sp` for spatial, `tmpl` for temporal intermediates, and `sptmpl` for spatiotemporal data.
+- `representation`: `sf`, `df`, `dt`, and `mat` identify in-memory structures; `tbl` identifies a lazy table. `db` identifies a path or vector of paths to an on-disk dataset. `chr`, `int`, and `list` identify metadata or collections. Intermediate objects may add descriptive qualifiers before the extent.
+
+`grid` identifies the locations; `pred` identifies model-generated values. Covariates at grid sites use `grid_feat`, and predictions at those sites use `grid_pred`. Keep the top-level R artifact name, Snakemake input/output key, and serialized filename stem identical. Batch data files use shorter source-and-time names, while the manifest retains the full artifact name; for example, `db_grid_index_sptmpl.qs` references `index_<start>_<end>.parquet` files.
+
+Static covariate artifacts use `_sp`: `db_train_feat_<source>_sp` and `db_grid_feat_<source>_sp`, with corresponding `df_`, `dt_`, or `list_` names for in-memory data and collections. The fixed 2020 population snapshot is spatial under this convention. The combined datasets retain `_sptmpl` because their rows represent site-time observations or prediction locations, with static values repeated across matching times. GMTED's internal cache files retain the shorter `gmted_<code>_<radius>.parquet` names; its declared outputs and rule keys use the full convention.
+
+## Manifests and data files
+
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. AQS observations, grid indices, and hourly/daily source covariates use batch names matching `chr_init_stamp_tmpl`; training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+
+Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
+
+CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`; evaluation artifacts use `dt_<learner>_xgb_eval`. Initialization and download metadata retain their `*_init_*` and `list_dl_*` names because they are shared across domains.
+
+## Directory layout
+
+```text
+output/
+├── init/                       # Calendar dates, years, hourly batches, and boundaries
+├── download/                   # Download manifests; source files remain in input/
+├── train/
+│   ├── sites/                  # sf_train_sites_sp.qs
+│   ├── feat/                   # Spatiotemporal manifests and spatial source files
+│   │   ├── db_train_obs_aqs_sptmpl.qs
+│   │   ├── db_train_feat_gmted_sp.qs
+│   │   ├── db_train_feat_koppengeiger_sp.parquet
+│   │   ├── db_train_feat_ecoregions_sp.parquet
+│   │   ├── db_train_feat_groads_sp.parquet
+│   │   ├── db_train_feat_population_sp.parquet
+│   │   ├── aqs/                # aqs_<start>_<end>.parquet observations
+│   │   ├── geos/               # raw/ data and join/<start>_<end>/
+│   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
+│   │   ├── hms/                # HMS batches
+│   │   ├── gmted/              # Statistic/buffer cache files and join/ data
+│   │   ├── spacetime/          # Derived hourly spacetime data
+│   │   └── merge/              # Joined training Parquet data by time batch
+│   └── pred/
+│       ├── base/oof/           # Manifest, data/, and data_by_model/
+│       └── meta/oof/           # Manifest, data/, and data_by_model/
+├── grid/
+│   ├── sites/                  # sf_grid_sites_sp.qs
+│   ├── index/                  # db_grid_index_sptmpl.qs and index_<start>_<end>.parquet
+│   ├── feat/                   # Spatiotemporal manifests and spatial source files
+│   │   ├── db_grid_feat_gmted_sp.parquet
+│   │   ├── db_grid_feat_koppengeiger_sp.parquet
+│   │   ├── db_grid_feat_ecoregions_sp.parquet
+│   │   ├── db_grid_feat_groads_sp.parquet
+│   │   ├── db_grid_feat_population_sp.parquet
+│   │   ├── geos/               # raw/ data and join/<start>_<end>/
+│   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
+│   │   ├── hms/                # HMS batches
+│   │   ├── gmted/              # Statistic/buffer cache files
+│   │   ├── spacetime/          # Derived hourly spacetime data
+│   │   └── merge/              # Joined grid Parquet data by time batch
+│   └── pred/
+│       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
+│       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/
+├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
+├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
+├── eval/{base,meta}/           # Evaluation tables
+└── plots/                      # Four PNG outputs declared by g01_plot.smk
+```
+
+## Tracking and referenced data
+
+Only this README is tracked under `output/`; generated data and plots remain ignored by [.gitignore](../.gitignore). A QS path manifest does not contain the Parquet data itself. Its referenced files must remain available to downstream rules.
+
+For the four PNG filenames and their plotting behavior, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots).

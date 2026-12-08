@@ -11,6 +11,7 @@ name: R-CMD-check
 jobs:
   R-CMD-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -25,6 +26,7 @@ jobs:
         with:
           extra-packages: |
             any::rcmdcheck
+            any::sparklyr
             any::remotes
             any::units
             any::rmarkdown
@@ -38,9 +40,17 @@ jobs:
 
       - name: install remote packages
         run: |
-          Rscript -e 'remotes::install_github(sprintf("NIEHS/%s", c("amadeus", "chopin")), upgrade = FALSE)'
+          Rscript -e 'remotes::install_github(sprintf("NIEHS/%s", c("amadeus@mm-1120", "chopin")), upgrade = FALSE)'
         shell: bash
+
+      - uses: ./.github/actions/setup-spark
 
       - uses: r-lib/actions/check-r-package@v2
         with:
             error-on: '"error"'
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: spark-check-logs
+          path: ${{ runner.temp }}/spark-*.log

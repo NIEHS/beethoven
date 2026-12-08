@@ -1,0 +1,58 @@
+name: beethoven
+
+# Direct dependency versions/builds from the installed linux-64 environment,
+# captured 2026-12-02. requirements.txt pins the full transitive Conda stack.
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+
+dependencies:
+  # ---- R and Python runtimes ----
+  - r-base=4.6.1=h502d0c9_2
+  - python=3.15.0=h6e52b48_101_cp315
+  # R packages are installed separately. Their versions and available Git
+  # revisions are recorded in the commented R inventory in requirements.txt.
+
+  # ---- Native geospatial/runtime libraries ----
+  - gdal=3.13.3=np2py315h72c27ce_3
+  - libgdal-netcdf=3.13.3=hd0c1eb8_3
+  - libgdal-hdf4=3.13.3=hb736611_3
+  - libgdal-hdf5=3.13.3=h3ed37e9_3
+  - libgdal-grib=3.13.3=hda5cf21_3
+  - geos=3.14.1=h55b0958_0
+  - proj=9.9.0=h3767062_0
+  - libsqlite=3.54.1=h13e7031_0
+  - libxml2=2.15.4=h7df9aa5_1
+  # R links to liblzma when compiling packages such as rpy2. The runtime
+  # liblzma package lacks the unversioned liblzma.so linker file.
+  - liblzma-devel=5.8.3=hb03c661_1
+  - udunits2=2.2.28=h40f5838_3
+  - openjdk=17.0.18=h1602c4f_18
+
+  # ---- SedonaDB native build ----
+  - rust=1.97.1=hc89c8c8_2
+  - compilers=2.0.0=ha770c72_0
+  - make=4.4.1=h1114479_4
+  - pkg-config=0.29.2=h1114479_1013
+
+  # ---- Development tools ----
+  - git=2.56.0=pl5440h3795e67_0
+  - qpdf=12.4.2=h7db8e16_1
+
+variables:
+  R_LIBS: ""
+  R_LIBS_USER: "NULL"
+  R_LIBS_SITE: "NULL"
+
+# From the repository root, create a separate environment with these direct
+# pins, or use requirements.txt to restore every Conda package/build exactly:
+#
+#   conda env create -n beethoven-restored -f inst/conda/beethoven.yml
+#
+# Install the R packages separately using the recorded versions/revisions.
+# The installed beethoven 0.6.0 is a local build without a recorded Git SHA;
+# see requirements.txt and README.md for the restoration limitations.
+#
+# Keep R packages in this environment's lib/R/library. Do not mix system-built
+# sf/terra/SedonaDB libraries with the conda GDAL/GEOS runtime.
