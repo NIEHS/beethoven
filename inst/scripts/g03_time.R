@@ -2,21 +2,23 @@
 # Plot hourly ensemble predictions at three reproducible random H3 locations.
 
 ################################################################################
+# Load libraries and source local functions.
+library(ggplot2)
+library(grDevices)
+
+################################################################################
 # Import configured variables and inputs.
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-  "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+  snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
 
 ################################################################################
 # Plot settings.
-chr_plot_dir <- "output/plots"
-# UTC date and time to the minute.
-chr_plot_timestamp <- format(Sys.time(), "%Y%m%dT%H%MZ", tz = "UTC")
-dir.create(chr_plot_dir, recursive = TRUE, showWarnings = FALSE)
-chr_meta_names <- sprintf("meta_%03d", seq_len(10))
-chr_map_jet <- grDevices::colorRampPalette(
-  c("#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF0000", "#800000")
-)(256)
+chr_meta_names <- grep(
+  "^meta_[0-9]+$",
+  arrow::open_dataset(db_grid_pred_meta_mean_sptmpl)$schema$names,
+  value = TRUE
+)
 
 ################################################################################
 # Use the same ordered list of prediction sites and seed as g02_map.R.
@@ -83,8 +85,8 @@ plot_grid_meta_timeseries <- ggplot2::ggplot(
 ) +
   ggplot2::geom_line(linewidth = 0.25) +
   ggplot2::facet_wrap(ggplot2::vars(site_label), ncol = 1) +
-  ggplot2::scale_colour_gradientn(
-    colours = chr_map_jet,
+  ggplot2::scale_colour_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::scale_x_datetime(
@@ -96,14 +98,14 @@ plot_grid_meta_timeseries <- ggplot2::ggplot(
     title = "Hourly predicted PM2.5 at three random H3 locations",
     x = "Time (UTC)",
     y = expression(PM[2.5] ~ (mu * g / m^3)),
-    caption = "Each value is the mean of 10 meta predictions; missing hours break the line."
+    caption = sprintf(
+      "Each value is the mean of %s meta predictions; missing hours break the line.",
+      length(chr_meta_names)
+    )
   ) +
   ggplot2::theme_minimal()
 ggplot2::ggsave(
-  filename = file.path(
-    chr_plot_dir,
-    paste0("g03_grid_meta_timeseries_", chr_plot_timestamp, ".png")
-  ),
+  filename = snakemake@output[["gg_grid_meta_timeseries"]],
   plot = plot_grid_meta_timeseries,
   device = ragg::agg_png,
   width = 12,

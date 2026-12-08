@@ -2,23 +2,40 @@
 # Map time-averaged grid predictions for the ensemble and each meta learner.
 
 ################################################################################
+# Load libraries and source local functions.
+library(ggplot2)
+
+################################################################################
 # Import configured variables and inputs.
-sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs") |>
-  sf::st_as_sf()
+sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-  "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+  snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
 
 ################################################################################
+# Import state boundaries.
+sf_conus <- tigris::states(cb = TRUE, resolution = "500k", year = 2025) |>
+  dplyr::filter(
+    !NAME %in% c(setdiff(NAME, c(state.name, "District of Columbia"))),
+    !NAME %in% c("Alaska", "Hawaii")
+  )
+
+################################################################################
+# Transform to North America-centric projection for plots.
+sf_grid_sites_sp <- sf::st_transform(
+  sf::st_as_sf(sf_grid_sites_sp),
+  "EPSG:5070"
+)
+sf_conus <- sf::st_transform(sf_conus, "EPSG:5070")
+stopifnot(identical(sf::st_crs(sf_grid_sites_sp), sf::st_crs(sf_conus)))
+
+################################################################################
 # Plot settings.
-chr_plot_dir <- "output/plots"
-# Both maps share the UTC date and time to the minute for this script run.
-chr_plot_timestamp <- format(Sys.time(), "%Y%m%dT%H%MZ", tz = "UTC")
-dir.create(chr_plot_dir, recursive = TRUE, showWarnings = FALSE)
-chr_meta_names <- sprintf("meta_%03d", seq_len(10))
-chr_map_jet <- grDevices::colorRampPalette(
-  c("#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF0000", "#800000")
-)(256)
+chr_meta_names <- grep(
+  "^meta_[0-9]+$",
+  arrow::open_dataset(db_grid_pred_meta_mean_sptmpl)$schema$names,
+  value = TRUE
+)
 
 ################################################################################
 # 2. Time-averaged grid predictions, aggregated in SedonaDB rather than in R.
@@ -70,15 +87,26 @@ sf_grid_plot_sites_sp <- sf::st_sf(
   df_grid_plot_sites_sp,
   geometry = h3jsr::cell_to_point(df_grid_plot_sites_sp$site_id)
 )
+sf_grid_plot_sites_sp <- sf::st_transform(sf_grid_plot_sites_sp, "EPSG:5070")
 
 ################################################################################
 plot_grid_meta_mean <- ggplot2::ggplot(sf_grid_pred_meta_mean_sp) +
-  ggplot2::geom_sf(ggplot2::aes(fill = mean), colour = NA) +
+  ggplot2::geom_sf(
+    ggplot2::aes(fill = mean),
+    shape = 21,
+    size = 1,
+    stroke = 0
+  ) +
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = NA,
+    color = "black"
+  ) +
   ggplot2::geom_sf(
     data = sf_grid_plot_sites_sp,
     shape = 21,
     fill = "white",
-    size = 2
+    size = 5
   ) +
   ggplot2::geom_sf_text(
     data = sf_grid_plot_sites_sp,
@@ -88,9 +116,8 @@ plot_grid_meta_mean <- ggplot2::ggplot(sf_grid_pred_meta_mean_sp) +
     fontface = "bold",
     size = 4
   ) +
-  ggplot2::scale_fill_gradientn(
-    colours = chr_map_jet,
-    limits = num_grid_plot_limits,
+  ggplot2::scale_fill_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::coord_sf(datum = NA) +
@@ -100,10 +127,7 @@ plot_grid_meta_mean <- ggplot2::ggplot(sf_grid_pred_meta_mean_sp) +
   ggplot2::theme_void() +
   ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"))
 ggplot2::ggsave(
-  filename = file.path(
-    chr_plot_dir,
-    paste0("g02_grid_meta_mean_", chr_plot_timestamp, ".png")
-  ),
+  filename = snakemake@output[["gg_grid_meta_mean"]],
   plot = plot_grid_meta_mean,
   device = ragg::agg_png,
   width = 12,
@@ -115,11 +139,20 @@ ggplot2::ggsave(
 
 ################################################################################
 plot_grid_meta_members <- ggplot2::ggplot(sf_grid_pred_meta_members_sp) +
-  ggplot2::geom_sf(ggplot2::aes(fill = prediction), colour = NA) +
+  ggplot2::geom_sf(
+    ggplot2::aes(fill = prediction),
+    shape = 21,
+    size = 1,
+    stroke = 0
+  ) +
   ggplot2::facet_wrap(ggplot2::vars(learner), nrow = 5, ncol = 2) +
-  ggplot2::scale_fill_gradientn(
-    colours = chr_map_jet,
-    limits = num_grid_plot_limits,
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = NA,
+    color = "black"
+  ) +
+  ggplot2::scale_fill_viridis_c(
+    option = "turbo",
     name = expression(PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::coord_sf(datum = NA) +
@@ -129,10 +162,7 @@ plot_grid_meta_members <- ggplot2::ggplot(sf_grid_pred_meta_members_sp) +
   ggplot2::theme_void() +
   ggplot2::theme(strip.text = ggplot2::element_text(face = "bold"))
 ggplot2::ggsave(
-  filename = file.path(
-    chr_plot_dir,
-    paste0("g02_grid_meta_members_", chr_plot_timestamp, ".png")
-  ),
+  filename = snakemake@output[["gg_grid_meta_members"]],
   plot = plot_grid_meta_members,
   device = ragg::agg_png,
   width = 12,

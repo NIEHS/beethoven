@@ -1,4 +1,7 @@
 ################################################################################
+# Functions for generating, splitting, and indexing time sequences.
+
+################################################################################
 #' Split a date range into subranges
 #' @description
 #' Split a date range into subranges of equal length as a list.
@@ -17,10 +20,10 @@ split_dates <- function(
   julian = FALSE
 ) {
   ##### full list of dates
-  dates_full <- amadeus::generate_date_sequence(
-    dates[1],
-    dates[2],
-    sub_hyphen = FALSE
+  dates_full <- seq(
+    as.Date(dates[1], format = "%Y-%m-%d"),
+    as.Date(dates[2], format = "%Y-%m-%d"),
+    by = "day"
   )
 
   ##### include only dates from the same year in each sublist item

@@ -2,14 +2,16 @@
 # --- Grid -----------------------------------------------------------------------------
 rule prepare_grid_sites:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs")
 
     output:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.parquet"
+        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs"
 
     params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
         int_grid_res=lambda wildcards: config["int_grid_res"]
 
     conda:
@@ -21,8 +23,10 @@ rule prepare_grid_sites:
 # --- GEOS -----------------------------------------------------------------------------
 rule prepare_grid_feat_geos:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_geos="output/download/list_dl_geos.qs"
 
     output:
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs"
@@ -39,8 +43,10 @@ rule prepare_grid_feat_geos:
 # --- HRRR -----------------------------------------------------------------------------
 rule prepare_grid_feat_hrrr:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_hrrr="output/download/list_dl_hrrr.qs"
 
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
@@ -58,8 +64,10 @@ rule prepare_grid_feat_hrrr:
 # --- HMS ------------------------------------------------------------------------------
 rule prepare_grid_feat_hms:
     input:
-        chr_init_dates="output/init/chr_init_dates.qs",
-        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_hms="output/download/list_dl_hms.qs"
 
     output:
         db_grid_feat_hms_sptmpl="output/grid/feat/db_grid_feat_hms_sptmpl.qs"
@@ -78,16 +86,105 @@ rule prepare_grid_feat_hms:
 
 # --- Static ---------------------------------------------------------------------------
 # --- GMTED ----------------------------------------------------------------------------
+rule prepare_grid_feat_gmted:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_gmted="output/download/list_dl_gmted.qs"
+
+    output:
+        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e30_gmted.R"
+
 # --- Koppen-Geiger --------------------------------------------------------------------
+rule prepare_grid_feat_koppengeiger:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_koppengeiger="output/download/list_dl_koppengeiger.qs"
+
+    output:
+        db_grid_feat_koppengeiger_sp="output/grid/feat/db_grid_feat_koppengeiger_sp.parquet"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e31_koppengeiger.R"
+
 # --- Ecoregions -----------------------------------------------------------------------
+rule prepare_grid_feat_ecoregions:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_ecoregions="output/download/list_dl_ecoregions.qs"
+
+    output:
+        db_grid_feat_ecoregions_sp="output/grid/feat/db_grid_feat_ecoregions_sp.parquet"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e32_ecoregions.R"
+
 # --- gROADS ---------------------------------------------------------------------------
+rule prepare_grid_feat_groads:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_groads="output/download/list_dl_groads.qs"
+
+    output:
+        db_grid_feat_groads_sp="output/grid/feat/db_grid_feat_groads_sp.parquet"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e33_groads.R"
+
 # --- Population -----------------------------------------------------------------------
+rule prepare_grid_feat_population:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        list_dl_population="output/download/list_dl_population.qs"
+
+    output:
+        db_grid_feat_population_sp="output/grid/feat/db_grid_feat_population_sp.parquet"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e34_population.R"
 
 # --- Derived --------------------------------------------------------------------------
 # --- Spacetime ------------------------------------------------------------------------
 rule prepare_grid_feat_spacetime:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
+        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
 
     output:
@@ -105,11 +202,17 @@ rule prepare_grid_feat_spacetime:
 # --- Merge ----------------------------------------------------------------------------
 rule prepare_grid_feat:
     input:
-        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.parquet",
+        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs",
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs",
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs",
         db_grid_feat_hms_sptmpl="output/grid/feat/db_grid_feat_hms_sptmpl.qs",
-        db_grid_feat_spacetime_sptmpl="output/grid/feat/db_grid_feat_spacetime_sptmpl.qs"
+        db_grid_feat_spacetime_sptmpl="output/grid/feat/db_grid_feat_spacetime_sptmpl.qs",
+        db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet",
+        db_grid_feat_koppengeiger_sp="output/grid/feat/db_grid_feat_koppengeiger_sp.parquet",
+        db_grid_feat_ecoregions_sp="output/grid/feat/db_grid_feat_ecoregions_sp.parquet",
+        db_grid_feat_groads_sp="output/grid/feat/db_grid_feat_groads_sp.parquet",
+        db_grid_feat_population_sp="output/grid/feat/db_grid_feat_population_sp.parquet"
 
     output:
         db_grid_feat_sptmpl="output/grid/feat/db_grid_feat_sptmpl.qs"

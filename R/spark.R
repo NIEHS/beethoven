@@ -1,4 +1,6 @@
-# nocov start
+################################################################################
+# Functions for fitting Spark-enabled XGBoost models.
+
 ################################################################################
 #' Read a logical flag from an environment variable
 #'
@@ -207,7 +209,8 @@ spark_environment <- function(
 #'   response, and numeric predictor columns.
 #' @param pred character(1). Directory for the combined out-of-fold prediction
 #'   dataset, written with overwrite mode. It must be accessible to Spark and
-#'   the local R process for returned file discovery.
+#'   the local R process for returned file discovery. Per-learner predictions
+#'   are retained beside this directory, with `_by_model` appended to its name.
 #' @param model character(1). Directory for native booster files named
 #'   `rset_NNN_fold_NN.ubj`. It is created if needed and must be accessible to
 #'   the Spark driver and later prediction jobs. Keep it separate from `pred`
@@ -225,15 +228,19 @@ spark_environment <- function(
 #' @param stage character(1). Prefix for prediction columns, which are named
 #'   using `sprintf("%s_%03d", stage, r)` for repeat `r`. Use `"base"` or
 #'   `"meta"` to distinguish the two learner stages.
-#' @param params Named list of numeric XGBoost hyperparameter overrides.
-#'   Supported names and defaults are `num_round` (`XGB_NUM_ROUND`, or 50),
-#'   `max_depth` (8), `eta` (0.1), `min_child_weight` (1), `gamma` (0),
-#'   `subsample` (0.8), `colsample_bytree` (0.8), `lambda` (1), `alpha` (0),
-#'   and `max_bin` (256). An explicit `num_round` overrides the environment.
-#'   Values must be finite, nonnegative scalars; `num_round`, `max_depth`,
-#'   and `max_bin` must be integers, with minima 1, 0, and 2 respectively.
+#' @param params Numeric data frame with one row per entry in `rset` and
+#'   exactly seven columns: `num_round`, `max_depth`, `eta`,
+#'   `min_child_weight`, `subsample`, `colsample_bytree`, and `lambda`.
+#'   If omitted, defaults are repeated for every learner: `num_round`
+#'   (`XGB_NUM_ROUND`, or 50), `max_depth` (8), `eta` (0.1),
+#'   `min_child_weight` (1), `subsample` (0.8), `colsample_bytree` (0.8),
+#'   and `lambda` (1). An explicit `num_round` overrides the environment.
+#'   Each row is used for every fold of its corresponding learner. Values
+#'   must be finite and nonnegative, with no missing values. `num_round`
+#'   and `max_depth` must be integers, with minima 1 and 0 respectively.
 #'   `eta` must be at most 1; sampling fractions must be in (0, 1].
-#'   Unknown or duplicate names are rejected before connecting to Spark.
+#'   Invalid grids are rejected before connecting to Spark. Lists are not
+#'   accepted. `gamma`, `alpha`, and `max_bin` are fixed at 0, 0, and 256.
 #' @param ... Reserved for future use. Currently ignored.
 #' @details
 #' Requires the sparklyr and DBI packages, a working Spark installation, and
@@ -290,48 +297,66 @@ fit_xgb_spark <- function(
   yvar,
   dvar,
   stage = "base",
-  params = list(),
+  params = data.frame(),
   ...
 ) {
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
   # Validate model settings before opening a Spark connection.
-  default_params <- list(
+  df_params_default <- data.frame(
     num_round = config$int_nround,
     max_depth = 8L,
     eta = 0.1,
     min_child_weight = 1,
-    gamma = 0,
     subsample = 0.8,
     colsample_bytree = 0.8,
-    lambda = 1,
-    alpha = 0,
-    max_bin = 256L
+    lambda = 1
   )
-  checkmate::assert_list(params, names = "unique")
-  checkmate::assert_subset(names(params), choices = names(default_params))
-  params <- utils::modifyList(default_params, params, keep.null = TRUE)
+  if (missing(params)) {
+    params <- df_params_default[rep(1L, length(rset)), , drop = FALSE]
+  }
+  checkmate::assert_data_frame(
+    params,
+    nrows = length(rset),
+    min.rows = 1L,
+    any.missing = FALSE,
+    col.names = "unique"
+  )
+  checkmate::assert_names(
+    names(params),
+    permutation.of = names(df_params_default)
+  )
   for (name in names(params)) {
-    checkmate::assert_number(
-      params[[name]], lower = 0, finite = TRUE,
+    checkmate::assert_numeric(
+      params[[name]],
+      lower = 0,
+      finite = TRUE,
+      any.missing = FALSE,
       .var.name = paste0("params$", name)
     )
   }
-  minimums <- c(num_round = 1L, max_depth = 0L, max_bin = 2L)
+  minimums <- c(num_round = 1L, max_depth = 0L)
   for (name in names(minimums)) {
-    params[[name]] <- checkmate::assert_int(
-      params[[name]], lower = minimums[[name]], upper = .Machine$integer.max,
-      tol = 0, coerce = TRUE, .var.name = paste0("params$", name)
+    params[[name]] <- checkmate::assert_integerish(
+      params[[name]],
+      lower = minimums[[name]],
+      upper = .Machine$integer.max,
+      tol = 0,
+      coerce = TRUE,
+      .var.name = paste0("params$", name)
     )
   }
-  checkmate::assert_number(params$eta, lower = 0, upper = 1)
+  checkmate::assert_numeric(params$eta, lower = 0, upper = 1)
   for (name in c("subsample", "colsample_bytree")) {
-    checkmate::assert_number(
-      params[[name]], upper = 1, .var.name = paste0("params$", name)
+    checkmate::assert_numeric(
+      params[[name]],
+      upper = 1,
+      .var.name = paste0("params$", name)
     )
     checkmate::assert_true(
-      params[[name]] > 0, .var.name = paste0("params$", name, " > 0")
+      all(params[[name]] > 0),
+      .var.name = paste0("params$", name, " > 0")
     )
   }
   config_base <- sparklyr::spark_config()
@@ -355,6 +380,7 @@ fit_xgb_spark <- function(
   )
   config_base[["spark.sql.parquet.compression.codec"]] <- "zstd"
   config_base[["spark.task.cpus"]] <- as.character(config$int_nthreads)
+  config_base[["sparklyr.shell.driver-memory"]] <- "8g"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
   message("Connecting to Spark...")
@@ -442,17 +468,10 @@ fit_xgb_spark <- function(
     sparklyr::invoke("setDevice", "cpu") |>
     sparklyr::invoke("setNumWorkers", config$int_nworkers) |>
     sparklyr::invoke("setNthread", config$int_nthreads) |>
-    sparklyr::invoke("setNumRound", params$num_round) |>
     sparklyr::invoke("setSeed", config$int_seed) |>
-    sparklyr::invoke("setMaxDepth", params$max_depth) |>
-    sparklyr::invoke("setEta", params$eta) |>
-    sparklyr::invoke("setMinChildWeight", params$min_child_weight) |>
-    sparklyr::invoke("setGamma", params$gamma) |>
-    sparklyr::invoke("setSubsample", params$subsample) |>
-    sparklyr::invoke("setColsampleBytree", params$colsample_bytree) |>
-    sparklyr::invoke("setLambda", params$lambda) |>
-    sparklyr::invoke("setAlpha", params$alpha) |>
-    sparklyr::invoke("setMaxBins", params$max_bin) |>
+    sparklyr::invoke("setGamma", 0) |>
+    sparklyr::invoke("setAlpha", 0) |>
+    sparklyr::invoke("setMaxBins", 256L) |>
     sparklyr::invoke("setForceRepartition", TRUE)
   # ----------------------------------------------------------------------------
   # Initiate lists for storing all predictions and performance metrics.
@@ -467,15 +486,13 @@ fit_xgb_spark <- function(
     config$int_nworkers,
     " workers, ",
     config$int_nthreads,
-    " threads and ",
-    params$num_round,
-    " boosting rounds (eta=", params$eta,
-    ", depth=", params$max_depth,
-    ", min_child_weight=", params$min_child_weight, ")..."
+    " threads..."
   )
   # ----------------------------------------------------------------------------
   # Create prediction directory if does not exist.
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
+  # Keep intermediate predictions outside the final overwrite destination.
+  chr_pred_models <- paste0(normalizePath(pred, mustWork = TRUE), "_by_model")
   # ----------------------------------------------------------------------------
   # Extract file names in output before parquet file writing.
   chr_pred1 <- list.files(
@@ -515,9 +532,34 @@ fit_xgb_spark <- function(
   for (r in seq_along(rset)) {
     folds <- rset[[r]]
     # --------------------------------------------------------------------------
+    # Set learner-specific hyperparameters for all of its folds.
+    df_params_r <- params[r, , drop = FALSE]
+    sprk_estimator <- sprk_estimator |>
+      sparklyr::invoke("setMaxDepth", df_params_r$max_depth) |>
+      sparklyr::invoke("setEta", df_params_r$eta) |>
+      sparklyr::invoke("setMinChildWeight", df_params_r$min_child_weight) |>
+      sparklyr::invoke("setNumRound", df_params_r$num_round) |>
+      sparklyr::invoke("setSubsample", df_params_r$subsample) |>
+      sparklyr::invoke("setColsampleBytree", df_params_r$colsample_bytree) |>
+      sparklyr::invoke("setLambda", df_params_r$lambda)
+    message(
+      "Model ",
+      r,
+      ": ",
+      df_params_r$num_round,
+      " boosting rounds (eta=",
+      df_params_r$eta,
+      ", depth=",
+      df_params_r$max_depth,
+      ", min_child_weight=",
+      df_params_r$min_child_weight,
+      ")..."
+    )
+    # --------------------------------------------------------------------------
     # Initiate lists for storing fold predictions and performance metrics.
     list_base_xgb_eval[[r]] <- list()
     list_base_xgb_fold <- list()
+    list_base_xgb_fold_cache <- list()
     for (f in seq_along(folds)) {
       # ------------------------------------------------------------------------
       # Manual split into train and test sets based on spatial cv indices.
@@ -621,7 +663,9 @@ fit_xgb_spark <- function(
       # Retain model evaluation statistics.
       list_base_xgb_eval[[r]][[f]] <- data.frame(
         dt_base_xgb_eval,
-        time = unname(time_base_xgb_model[["elapsed"]])
+        df_params_r,
+        time = unname(time_base_xgb_model[["elapsed"]]),
+        row.names = NULL
       )
       # ------------------------------------------------------------------------
       # Filter to model predictions and original identification values.
@@ -634,15 +678,46 @@ fit_xgb_spark <- function(
           !!sprintf("%s_%03d", stage, r) := tidyselect::all_of("prediction")
         )
       # ------------------------------------------------------------------------
-      # Retain this fold's cached predictions for combination after fitting.
+      # Retain predictions and their original cache handles for this learner.
       list_base_xgb_fold[[f]] <- tbl_base_xgb_pred
+      list_base_xgb_fold_cache[[f]] <- sprk_base_xgb_pred
       # ------------------------------------------------------------------------
       # Drop training and testing data from Spark.
       unpersist(list(tbl_feat_merge_train, tbl_feat_merge_test))
     }
     # --------------------------------------------------------------------------
-    # Row-bind the folds within this resampling set in Spark.
-    list_base_xgb_pred[[r]] <- sparklyr::sdf_bind_rows(list_base_xgb_fold)
+    # Write this learner's folds without registering another temporary view.
+    tbl_base_xgb_pred <- Reduce(dplyr::union_all, list_base_xgb_fold)
+    chr_pred_r <- file.path(chr_pred_models, sprintf("rset_%03d", r))
+    sparklyr::spark_write_parquet(
+      tbl_base_xgb_pred,
+      path = chr_pred_r,
+      mode = "overwrite"
+    )
+    # --------------------------------------------------------------------------
+    # Read the saved predictions to cut their model-computation history.
+    list_base_xgb_pred[[r]] <- sparklyr::spark_read_parquet(
+      sc,
+      name = sprintf("beethoven_xgb_oof_%03d", r),
+      path = chr_pred_r,
+      memory = FALSE
+    )
+    # --------------------------------------------------------------------------
+    # Release fold caches and views only after predictions have been saved.
+    unpersist(list_base_xgb_fold_cache)
+    for (chr_view in c(
+      sprintf("beethoven_xgb_predcache_%03d_%02d", r, seq_along(folds)),
+      sprintf("beethoven_xgb_preds_%03d_%02d", r, seq_along(folds))
+    )) {
+      DBI::dbExecute(sc, paste("DROP VIEW IF EXISTS", chr_view))
+    }
+    rm(
+      list_base_xgb_fold,
+      list_base_xgb_fold_cache,
+      tbl_base_xgb_pred,
+      sprk_base_xgb_pred,
+      sprk_base_xgb_test
+    )
   }
   message("All models fit; combining predictions.")
   # ----------------------------------------------------------------------------
@@ -852,12 +927,25 @@ assemble_xgb_features <- function(
   # Query `dt_feat_merge_sptmpl` table for response and predictor variables.
   db_feat_merge_alias <- sparklyr::sdf_sql(sc, chr_feat_model_sql)
   # ----------------------------------------------------------------------------
-  # Assemble the Spark feature vector.
-  tbl_feat_merge_ftvec <- db_feat_merge_alias |>
-    sparklyr::ft_vector_assembler(
-      input_cols = chr_feat_merge_xalias,
-      output_col = "features"
-    ) |>
+  # Create the Spark feature assembler.
+  ml_feat_merge_assembler <- sparklyr::ft_vector_assembler(
+    sc,
+    input_cols = chr_feat_merge_xalias,
+    output_col = "features"
+  )
+  # ----------------------------------------------------------------------------
+  # Retain rows with missing predictors, representing missing values as NaN.
+  sparklyr::invoke(
+    sparklyr::spark_jobj(ml_feat_merge_assembler),
+    "setHandleInvalid",
+    "keep"
+  )
+  # ----------------------------------------------------------------------------
+  # Assemble the Spark feature vector and select the required columns.
+  tbl_feat_merge_ftvec <- sparklyr::ml_transform(
+    ml_feat_merge_assembler,
+    db_feat_merge_alias
+  ) |>
     dplyr::select(tidyselect::all_of(
       c(
         "site_id",
@@ -931,10 +1019,12 @@ assemble_xgb_features <- function(
 #' Prediction covers all input rows, regardless of `XGB_MAX_ROWS`.
 #'
 #' All indexed folds within each repeat contribute equally to its mean
-#' prediction. Repeat-specific tables are joined by `site_id`, `time`, `lon`,
-#' and `lat`. The saved dataset contains these identifiers and one prediction
-#' column per repeat, such as `base_001` or `meta_001`. The Spark connection
-#' is disconnected on exit, including on error.
+#' prediction. Fold models append predictions to the same rows, and their
+#' mean is calculated row by row without caching the full grid, aggregating
+#' by identifiers, or joining repeat-specific tables. The saved dataset
+#' contains `site_id`, `time`, `lon`, `lat`, and one prediction column per
+#' repeat, such as `base_001` or `meta_001`. The Spark connection is
+#' disconnected on exit, including on error.
 #'
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
@@ -996,7 +1086,7 @@ predict_xgb_spark <- function(
   )
   message("Spark connected; proceeding with prediction...")
   # ----------------------------------------------------------------------------
-  # Load .parquet file into Spark memory.
+  # Register Parquet input without caching the grid.
   chr_feat_merge_sptmpl <- "db_feat_merge_sptmpl"
   sparklyr::spark_read_parquet(
     sc,
@@ -1010,7 +1100,7 @@ predict_xgb_spark <- function(
   chr_feat_merge_xvar <- models$xvar
   # ----------------------------------------------------------------------------
   # Assemble prediction features without a response column.
-  tbl_feat_merge_assemble <- assemble_xgb_features(
+  tbl_grid_pred <- assemble_xgb_features(
     sc = sc,
     chr_feat_merge_sptmpl = chr_feat_merge_sptmpl,
     chr_feat_merge_xvar = chr_feat_merge_xvar,
@@ -1018,20 +1108,28 @@ predict_xgb_spark <- function(
     config = config
   )
   # ----------------------------------------------------------------------------
-  # Reuse the assembled grid across all fold models.
-  tbl_feat_merge_persist <- sparklyr::sdf_persist(
-    tbl_feat_merge_assemble,
-    storage.level = "MEMORY_AND_DISK",
-    name = "beethoven_xgb_grid_features"
-  )
-  sparklyr::invoke(sparklyr::spark_dataframe(tbl_feat_merge_persist), "count")
+  # Chain row-preserving transforms so each input partition can flow through
+  # all fold models to the output without a full-grid cache or shuffle.
   sprk_summary <- sparklyr::invoke_static(sc, "scala.Option", "empty")
-  list_grid_pred <- vector("list", length(list_model_index))
+  chr_grid_predictions <- character(length(list_model_index))
   # ----------------------------------------------------------------------------
   for (r in seq_along(list_model_index)) {
     dt_model_repeat <- list_model_index[[r]]
     chr_prediction <- dt_model_repeat$prediction[[1L]]
-    list_grid_fold <- vector("list", nrow(dt_model_repeat))
+    chr_grid_predictions[[r]] <- chr_prediction
+    int_folds <- nrow(dt_model_repeat)
+    chr_fold_predictions <- sprintf(
+      "beethoven_xgb_fold_%03d_%02d",
+      r,
+      seq_len(int_folds)
+    )
+    message(
+      "Preparing ",
+      chr_prediction,
+      " predictions (",
+      int_folds,
+      " folds)..."
+    )
     for (f in seq_len(nrow(dt_model_repeat))) {
       # ------------------------------------------------------------------------
       # Read the native booster and restore its Spark regression-model wrapper.
@@ -1055,44 +1153,37 @@ predict_xgb_spark <- function(
         sprk_summary
       ) |>
         sparklyr::invoke("setFeaturesCol", "features") |>
-        sparklyr::invoke("setPredictionCol", "prediction")
+        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]])
       # ------------------------------------------------------------------------
       # Keep predictions and identifiers together throughout averaging.
-      list_grid_fold[[f]] <- sparklyr::invoke(
+      tbl_grid_pred <- sparklyr::invoke(
         sprk_model,
         "transform",
-        sparklyr::spark_dataframe(tbl_feat_merge_persist)
+        sparklyr::spark_dataframe(tbl_grid_pred)
       ) |>
-        sparklyr::sdf_register() |>
-        dplyr::select(tidyselect::all_of(c(chr_ids, "prediction")))
+        sparklyr::sdf_register()
     }
     # --------------------------------------------------------------------------
-    # Average folds within this repeat, then materialize the result for joining.
-    list_grid_pred[[r]] <- sparklyr::sdf_bind_rows(list_grid_fold) |>
-      dplyr::group_by(dplyr::across(tidyselect::all_of(chr_ids))) |>
-      dplyr::summarise(
-        !!chr_prediction := mean(.data$prediction),
-        .groups = "drop"
-      ) |>
-      sparklyr::sdf_persist(
-        storage.level = "MEMORY_AND_DISK",
-        name = sprintf("beethoven_xgb_grid_repeat_%03d", r)
-      )
-    sparklyr::invoke(sparklyr::spark_dataframe(list_grid_pred[[r]]), "count")
+    # Average this row's fold predictions, then discard the temporary columns.
+    expr_fold_sum <- Reduce(
+      function(x, y) rlang::expr(!!x + !!y),
+      rlang::syms(chr_fold_predictions)
+    )
+    tbl_grid_pred <- tbl_grid_pred |>
+      dplyr::mutate(!!chr_prediction := (!!expr_fold_sum) / !!int_folds) |>
+      dplyr::select(-tidyselect::all_of(chr_fold_predictions))
   }
-  message("Predictions completed; writing .parquet file(s)...")
   # ----------------------------------------------------------------------------
-  # Join repeat-specific columns by identifiers rather than Spark row order.
-  tbl_grid_pred <- Reduce(
-    function(x, y) dplyr::left_join(x, y, by = chr_ids),
-    list_grid_pred
-  )
+  # Drop features only after all learners have predicted the same input rows.
+  tbl_grid_pred <- tbl_grid_pred |>
+    dplyr::select(tidyselect::all_of(c(chr_ids, chr_grid_predictions)))
   # ----------------------------------------------------------------------------
   # Persist full-grid predictions and return paths for the next workflow step.
+  message("Writing grid predictions to Parquet...")
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
   pred <- normalizePath(pred, mustWork = TRUE)
   sparklyr::spark_write_parquet(tbl_grid_pred, path = pred, mode = "overwrite")
   list.files(pred, recursive = TRUE, full.names = TRUE, pattern = "\\.parquet$")
 }
 
-# nocov end
+################################################################################

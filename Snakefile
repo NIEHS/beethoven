@@ -11,7 +11,10 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/model/meta/list_meta_xgb_model.qs"
+        "output/plots/gg_train_meta_oof_observed.png",
+        "output/plots/gg_grid_meta_mean.png",
+        "output/plots/gg_grid_meta_members.png",
+        "output/plots/gg_grid_meta_timeseries.png"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"
@@ -20,5 +23,6 @@ include: "inst/rules/c01_calculate.smk"
 include: "inst/rules/d01_model.smk"
 include: "inst/rules/e01_grid.smk"
 include: "inst/rules/f01_predict.smk"
+include: "inst/rules/g01_plot.smk"
 
 # --------------------------------------------------------------------------------------
