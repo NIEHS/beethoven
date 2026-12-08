@@ -22,7 +22,7 @@ Invisibly, a named list with elements \code{chr_workdir}, \code{int_maxcores},
 }
 \description{
 Collects configuration for \code{\link[=fit_xgb_spark]{fit_xgb_spark()}} and \code{\link[=predict_xgb_spark]{predict_xgb_spark()}} and
-checks that worker and thread counts fit within the available cores.
+checks that worker and thread counts fit within the configured task slots.
 Settings are returned in a list for explicit use by the caller.
 }
 \details{
@@ -38,7 +38,8 @@ The following environment variables control configuration:
 \code{\link[=predict_xgb_spark]{predict_xgb_spark()}} overrides this setting to process all input rows.
 \item \code{XGB_NUM_WORKERS}: workers; defaults to maximum cores divided by cores
 per executor, rounded down, with a minimum of 1.
-\item \code{XGB_NTHREAD}: threads per worker; defaults to cores per executor.
+\item \code{XGB_NTHREAD}: threads per worker and CPUs reserved per Spark task;
+defaults to cores per executor.
 \item \code{XGB_WAREHOUSE_DIR}: warehouse directory; defaults to
 \code{file.path(workspace, "spark-warehouse")}.
 \item \code{XGBOOST_MAVEN_PACKAGE}: Maven coordinate; defaults to
@@ -53,7 +54,18 @@ but \code{\link[=fit_xgb_spark]{fit_xgb_spark()}} returns metrics without writin
 
 Integer settings have a minimum of 1 unless described as nonnegative.
 An error is raised if executor cores exceed maximum cores, threads per
-worker exceed executor cores, or workers times threads exceed maximum cores.
+worker exceed executor cores, or workers exceed simultaneous task capacity.
+For fixed-size standalone executors, capacity is
+\code{(SPARK_CORES_MAX \%/\% SPARK_EXECUTOR_CORES) * (SPARK_EXECUTOR_CORES \%/\% XGB_NTHREAD)}. This checks configured capacity;
+actual availability still depends on cluster resources and other jobs.
+
+Fitting and prediction set executor \code{OMP_NUM_THREADS} to \code{XGB_NTHREAD},
+\code{OMP_THREAD_LIMIT} to \code{SPARK_EXECUTOR_CORES}, and \code{OMP_DYNAMIC} to \code{FALSE}.
+These settings control native threads even when a broadcast booster does
+not retain its driver-side thread setting. The process-wide limit allows
+multiple tasks to share an executor. In local mode, set these OpenMP
+variables in the driver environment before starting Spark; executor
+environment settings do not configure the already-running driver JVM.
 }
 \seealso{
 \code{\link[=env_integer]{env_integer()}}

@@ -40,7 +40,8 @@ response, and numeric predictor columns.}
 
 \item{pred}{character(1). Directory for the combined out-of-fold prediction
 dataset, written with overwrite mode. It must be accessible to Spark and
-the local R process for returned file discovery.}
+the local R process for returned file discovery. Per-learner predictions
+are retained beside this directory, with \verb{_by_model} appended to its name.}
 
 \item{model}{character(1). Directory for native booster files named
 \code{rset_NNN_fold_NN.ubj}. It is created if needed and must be accessible to
@@ -108,15 +109,21 @@ Requires the sparklyr and DBI packages, a working Spark installation, and
 compatible XGBoost4J-Spark JARs. A nonempty \code{XGBOOST_JARS} environment
 variable supplies JAR paths through \code{sparklyr.shell.jars}; otherwise the
 Maven coordinate from \code{\link[=spark_environment]{spark_environment()}} is used. See that helper for
-resource limits, boosting rounds, seed, warehouse path, and row-limit
-settings. A positive row limit uses SQL \code{LIMIT} without an ordering clause.
+resource limits, executor OpenMP settings, boosting rounds, seed, warehouse
+path, and row-limit settings. A positive row limit uses SQL \code{LIMIT} without
+an ordering clause. During fitting, Spark checks barrier task capacity at
+5-second intervals and aborts after 24 consecutive failed checks. This
+bounds capacity checks, not total job runtime.
 
 Models use CPU histogram training with squared-error loss. Unless overridden
 by \code{params}, maximum depth is 8, learning rate is 0.1, and row and column
 sampling fractions are 0.8. Feature vectors are made dense so zero values
 remain explicit. Each fold's native
 booster is saved immediately after fitting, before held-out prediction.
-The Spark connection is disconnected on exit, including on error.
+Each call creates a uniquely named Spark application and disconnects its
+connection on exit, including on error. An active connection to the same
+master in the current R session raises an error before connecting. Close
+that connection explicitly or use a separate R session.
 
 Within each repeat, held-out predictions are row-bound across folds. Repeats
 are then left-joined by \code{site_id} and \code{time}, retaining identifiers and the

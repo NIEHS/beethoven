@@ -1,3 +1,4 @@
+# Apply test settings only after testthat initializes its teardown environment.
 # Supply connection settings without sharing connections owned by fit/predict.
 chr_test_master <- Sys.getenv("BEETHOVEN_TEST_SPARK_MASTER", "local[2]")
 chr_test_home <- Sys.getenv("SPARK_HOME", "")

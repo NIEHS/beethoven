@@ -46,7 +46,8 @@ in the order retained during fitting. Results are written as one Parquet
 dataset with one prediction column per repeat, named from the model index.
 }
 \details{
-Uses the same Spark and XGBoost JAR configuration as \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}.
+Uses the same Spark, executor OpenMP, and XGBoost JAR configuration as
+\code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, except for fitting-only barrier capacity checks.
 Native boosters are wrapped as Spark regression models without reading
 Spark model metadata. Features are made dense to preserve zero values.
 Prediction covers all input rows, regardless of \code{XGB_MAX_ROWS}.
@@ -56,8 +57,11 @@ prediction. Fold models append predictions to the same rows, and their
 mean is calculated row by row without caching the full grid, aggregating
 by identifiers, or joining repeat-specific tables. The saved dataset
 contains \code{site_id}, \code{time}, \code{lon}, \code{lat}, and one prediction column per
-repeat, such as \code{base_001} or \code{meta_001}. The Spark connection is
-disconnected on exit, including on error.
+repeat, such as \code{base_001} or \code{meta_001}. Each call creates a uniquely named
+Spark application and disconnects its connection on exit, including on
+error. An active connection to the same master in the current R session
+raises an error before connecting. Close that connection explicitly or
+use a separate R session.
 }
 \seealso{
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, \code{\link[=assemble_xgb_features]{assemble_xgb_features()}}
