@@ -49,6 +49,27 @@ chr_train_pred_base_names <- grep(
 )
 
 ################################################################################
+# Define and sample hyperparameter search grid.
+df_meta_params_grid <- expand.grid(
+  max_depth = c(1L, 2L, 3L),
+  min_child_weight = c(10, 50, 200),
+  eta = c(0.03, 0.05, 0.1),
+  num_round = c(100L, 300L, 600L),
+  subsample = c(0.8, 1),
+  colsample_bytree = 1,
+  lambda = c(1, 10, 100)
+)
+df_meta_params_grid <- df_meta_params_grid |>
+  dplyr::filter(
+    (eta == 0.03 & num_round %in% c(300L, 600L)) |
+      (eta == 0.05 & num_round %in% c(100L, 300L, 600L)) |
+      (eta == 0.1 & num_round %in% c(100L, 300L))
+  )
+df_meta_params_grid <- df_meta_params_grid[
+  sample(nrow(df_meta_params_grid), length(list_meta_cv_idx)),
+]
+
+################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.
 list_meta_xgb_fit <- fit_xgb_spark(
   master = chr_spark_master,
@@ -58,11 +79,12 @@ list_meta_xgb_fit <- fit_xgb_spark(
   input = db_train_pred_base_oof_sptmpl,
   pred = "output/train/pred/meta/oof/data/",
   model = "output/model/meta/",
-  rset = list_meta_cv_idx,
+  rset = rep(list_meta_cv_idx[1], nrow(df_meta_params_grid)),
   xvar = c("lon", "lat", chr_train_pred_base_names),
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,
-  stage = "meta"
+  stage = "meta",
+  params = df_meta_params_grid
 )
 
 ################################################################################
