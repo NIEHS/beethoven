@@ -59,6 +59,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [g01_eval.R](g01_eval.R) | Evaluate and plot training OOF predictions |
 | [g02_map.R](g02_map.R) | Map grid predictions |
 | [g03_time.R](g03_time.R) | Plot prediction time series |
+| [g04_gif.R](g04_gif.R) | Animate daily ensemble predictions at all grid sites |
 
 ## Script naming
 
@@ -178,16 +179,36 @@ Cluster connection details, executor settings, worker limits, and thread validat
 
 ## Evaluation and plots
 
-[g01_plot.smk](../rules/g01_plot.smk) dispatches the three plotting scripts through Snakemake. Each script reads its named `snakemake@input` entries and saves PNGs to its named `snakemake@output` entries using `ggplot2::ggsave()` with `ragg::agg_png` at 150 DPI.
+[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; the daily animation uses `gganimate` and `gifski`.
 
 | Rule | Script | Files under `output/plots/` |
 | --- | --- | --- |
 | `plot_evaluation` | `g01_eval.R` | `gg_train_meta_oof_observed.png` |
 | `plot_maps` | `g02_map.R` | `gg_grid_meta_mean.png`, `gg_grid_meta_members.png` |
 | `plot_timeseries` | `g03_time.R` | `gg_grid_meta_timeseries.png` |
+| `plot_animation` | `g04_gif.R` | `gg_grid_meta_daily.gif` |
 
 `g01_eval.R` reads the OOF meta prediction manifest and model metadata. It takes learner names from `list_meta_xgb_model$index$prediction`, calculates RMSE, MAE, and bias over the OOF data in SedonaDB, and plots up to 5,000 sampled site-hours per learner with 30-nearest-neighbour density coloring. The scatter sample is shared across learners; the metrics use the full OOF data. Evaluation depends on training predictions and model metadata, so it can run before grid prediction finishes.
 
 `g02_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g03_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
 
 The rules currently declare fixed PNG filenames. Re-running a plot rule replaces its corresponding PNG files; the scripts do not append timestamps.
+
+### Animated grid maps
+
+`plot_animation` runs `g04_gif.R` and writes `output/plots/gg_grid_meta_daily.gif`.
+It creates one frame per UTC day across the available prediction period, using
+all grid sites. Each value is the daily mean of the hourly ensemble predictions;
+an hour contributes only when every meta learner has a finite prediction.
+Missing sites and days appear grey. Map extent and colour limits are fixed.
+
+Plot dimensions and playback speed are set inside the script, like the other
+plotting scripts. A 730-day study period plays for 73 seconds at 10 frames per
+second. SedonaDB calculates daily means before they are collected into R and
+joined to projected coordinate columns. `gganimate::transition_manual(day)`
+creates discrete daily frames, and `gifski_renderer()` writes the GIF. The
+animation requires `gganimate`, `gifski`, `png`, and `ragg`. The complete daily
+plotting table is held in memory (73 million site-days for 100,000 sites across
+730 days), so rendering needs substantially more memory than a single map.
+The rule is an explicit target and does not change the current default workflow
+endpoint.

@@ -11,10 +11,9 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/plots/gg_train_meta_oof_observed.png",
-        "output/plots/gg_grid_meta_mean.png",
-        "output/plots/gg_grid_meta_members.png",
-        "output/plots/gg_grid_meta_timeseries.png"
+        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs",
+        dt_meta_xgb_eval="output/eval/meta/dt_meta_xgb_eval.qs",
+        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

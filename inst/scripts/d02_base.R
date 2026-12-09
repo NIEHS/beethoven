@@ -37,23 +37,14 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 ################################################################################
 # Define and sample hyperparameter search grid; split to list.
 df_base_params_grid <- expand.grid(
-  max_depth = c(3L, 5L, 8L),
-  min_child_weight = c(1, 10, 50),
-  eta = c(0.03, 0.1, 0.2),
-  num_round = c(100L, 300L, 1000L),
-  subsample = c(0.6, 0.8, 1),
-  colsample_bytree = c(0.4, 0.6, 0.8),
-  lambda = c(1, 10, 100)
+  max_depth = c(6L, 8L, 10L),
+  min_child_weight = 1,
+  eta = 0.2,
+  num_round = c(100L, 200L, 300L, 500L),
+  subsample = 0.8,
+  colsample_bytree = 0.4,
+  lambda = 100
 )
-df_base_params_grid <- df_base_params_grid |>
-  dplyr::filter(
-    (eta == 0.03 & num_round %in% c(300L, 1000L)) |
-      (eta == 0.1 & num_round %in% c(100L, 300L, 1000L)) |
-      (eta == 0.2 & num_round %in% c(100L, 300L))
-  )
-df_base_params_grid <- df_base_params_grid[
-  sample(nrow(df_base_params_grid), length(list_base_cv_idx)),
-]
 
 ################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.

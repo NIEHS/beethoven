@@ -52,5 +52,22 @@ rule plot_timeseries:
     script:
         "../scripts/g03_time.R"
 
-# --------------------------------------------------------------------------------------
+# --- Animation ------------------------------------------------------------------------
+# rule plot_animation:
+#     input:
+#         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+#         db_grid_pred_meta_mean_sptmpl="output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
 
+#     output:
+#         gg_grid_meta_daily="output/plots/gg_grid_meta_daily.gif"
+
+#     params:
+#         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+#     conda:
+#         "beethoven"
+
+#     script:
+#         "../scripts/g04_animation.R"
+
+# --------------------------------------------------------------------------------------

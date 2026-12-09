@@ -32,7 +32,7 @@ beethoven <- function(file = "run.sh") system(paste0("sbatch ", file))
 
 dry <- function(file = "inst/devel/dry.sh") system(paste0("sh ", file))
 
-snakevision <- function(file = "inst/devel/snakevision.sh") {
+dag <- function(file = "inst/devel/snakevision.sh") {
   system(paste0("bash ", file))
 }
 
