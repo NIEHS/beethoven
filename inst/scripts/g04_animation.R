@@ -20,11 +20,12 @@ db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
 )
 
 ################################################################################
-# Import the cached CONUS boundary and project locations for plotting.
-sf_conus <- sf::st_read(
-  file.path(chr_config_dir, "conus", "sf_conus.gpkg"),
-  quiet = TRUE
-)
+# Import CONUS state boundaries and project locations for plotting.
+sf_conus <- tigris::states(cb = TRUE, resolution = "500k", year = 2025) |>
+  dplyr::filter(
+    !NAME %in% c(setdiff(NAME, c(state.name, "District of Columbia"))),
+    !NAME %in% c("Alaska", "Hawaii")
+  )
 sf_grid_sites_sp <- sf::st_transform(sf_grid_sites_sp, "EPSG:5070")
 sf_conus <- sf::st_transform(sf_conus, "EPSG:5070")
 mat_grid_sites_xy_sp <- sf::st_coordinates(sf_grid_sites_sp)
@@ -37,9 +38,6 @@ num_grid_extent <- sf::st_bbox(sf_conus)
 
 ################################################################################
 # Plot settings.
-int_gif_fps <- 10L
-int_gif_width <- 1200L
-int_gif_height <- 750L
 chr_meta_names <- grep(
   "^meta_[0-9]+$",
   arrow::open_dataset(db_grid_pred_meta_mean_sptmpl)$schema$names,
@@ -49,6 +47,7 @@ stopifnot(length(chr_meta_names) > 0L)
 
 ################################################################################
 # Calculate daily means in SedonaDB before collecting the plotting data.
+# Restrict the animation to June through September 2018, inclusive.
 # Average meta learners within each site-hour, then available hours by UTC day.
 # An hour contributes only when every meta learner has a finite prediction.
 sedonadb::sd_read_parquet(db_grid_pred_meta_mean_sptmpl) |>
@@ -67,7 +66,9 @@ df_grid_pred_meta_daily_sptmpl <- sedonadb::sd_sql(paste0(
   ") / ",
   length(chr_meta_names),
   " END) AS mean ",
-  "FROM plot_grid_meta WHERE time IS NOT NULL ",
+  "FROM plot_grid_meta ",
+  "WHERE time >= TIMESTAMP '2018-06-01 00:00:00' ",
+  "AND time < TIMESTAMP '2018-10-01 00:00:00' ",
   "GROUP BY site_id, day ORDER BY day, site_id"
 )) |>
   sedonadb::sd_collect() |>
@@ -98,19 +99,18 @@ plot_grid_meta_daily <- ggplot2::ggplot(df_grid_pred_meta_daily_sptmpl) +
     data = df_grid_plot_sites_sp,
     ggplot2::aes(x = x, y = y),
     colour = "grey85",
-    shape = 15,
-    size = 0.35
+    shape = 16,
+    size = 0.45
   ) +
   ggplot2::geom_point(
     ggplot2::aes(x = x, y = y, colour = mean),
-    shape = 15,
-    size = 0.35
+    shape = 16,
+    size = 0.45
   ) +
   ggplot2::geom_sf(
     data = sf_conus,
     fill = NA,
-    colour = "grey30",
-    linewidth = 0.25
+    colour = "black"
   ) +
   ggplot2::scale_colour_viridis_c(
     option = "turbo",
@@ -138,19 +138,19 @@ plot_grid_meta_daily <- ggplot2::ggplot(df_grid_pred_meta_daily_sptmpl) +
   gganimate::transition_manual(day)
 
 ################################################################################
-# Render one frame per day and save the looping GIF to the Snakemake output.
+# Render one frame per day and save a smaller looping GIF.
 gganimate::animate(
   plot_grid_meta_daily,
   nframes = length(chr_grid_days),
-  fps = int_gif_fps,
-  width = int_gif_width,
-  height = int_gif_height,
+  fps = 10L,
+  width = 800L,
+  height = 500L,
   device = "ragg_png",
-  res = 120,
+  res = 80,
   bg = "white",
   renderer = gganimate::gifski_renderer(
     # file = snakemake@output[["gg_grid_meta_daily"]],
-    file = "../test/gg_grid_meta_daily.gif",
+    file = "../test/gg_grid_meta_daily_jjas2018.gif",
     loop = TRUE
   )
 )
