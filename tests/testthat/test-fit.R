@@ -464,7 +464,7 @@ testthat::test_that("fit_xgb_spark", {
   # Return the model index and the arguments needed for later prediction.
   testthat::expect_named(
     list_base_xgb_fit$model,
-    c("index", "xvar", "yvar", "stage")
+    c("index", "xvar", "yvar", "stage", "passthrough")
   )
   # Preserve the exact predictor order used by the feature assembler.
   testthat::expect_identical(list_base_xgb_fit$model$xvar, list_fit_args$xvar)
@@ -574,7 +574,10 @@ testthat::test_that("fit_xgb_spark", {
   # Apply the default row-sampling fraction to both learners.
   testthat::expect_equal(list_default_xgb_fit$eval$subsample, rep(0.8, 8L))
   # Apply the default column-sampling fraction to both learners.
-  testthat::expect_equal(list_default_xgb_fit$eval$colsample_bytree, rep(0.8, 8L))
+  testthat::expect_equal(
+    list_default_xgb_fit$eval$colsample_bytree,
+    rep(0.8, 8L)
+  )
   # Apply the default L2 regularization to both learners.
   testthat::expect_equal(list_default_xgb_fit$eval$lambda, rep(1, 8L))
   # Save native boosters when parameters are omitted.
@@ -586,7 +589,10 @@ testthat::test_that("fit_xgb_spark", {
     home = chr_home,
     workspace = chr_workspace,
     input = testthat::test_path(
-      "..", "testdata", "predict", "grid-ordered.parquet"
+      "..",
+      "testdata",
+      "predict",
+      "grid-ordered.parquet"
     ),
     models = list_default_xgb_fit$model,
     pred = file.path(chr_test_dir, "grid-pred-default")

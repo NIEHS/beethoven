@@ -47,6 +47,23 @@ df_base_params_grid <- expand.grid(
 )
 
 ################################################################################
+# Define covariates to retain beside the base predictions.
+chr_base_passthrough <- c(
+  "tm_diurnal_sin_1",
+  "tm_diurnal_cos_1",
+  "tm_annual_sin_1",
+  "tm_annual_cos_1",
+  "light_00000",
+  "medium_00000",
+  "heavy_00000",
+  "hpbl_sfc_0",
+  "ugrd_10magl_0",
+  "vgrd_10magl_0",
+  "rh_2magl_0",
+  "pm25_rh35_gcc_0"
+)
+
+################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.
 list_base_xgb_fit <- fit_xgb_spark(
   master = chr_spark_master,
@@ -61,7 +78,8 @@ list_base_xgb_fit <- fit_xgb_spark(
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,
   stage = "base",
-  params = df_base_params_grid
+  params = df_base_params_grid,
+  passthrough = chr_base_passthrough
 )
 
 ################################################################################

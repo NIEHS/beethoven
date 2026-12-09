@@ -37,15 +37,14 @@ Sys.setenv(
   XGB_NUM_ROUND = "100"
 )
 ################################################################################
-# Extract base learner column names from parquet file.
-chr_train_pred_base_names <- grep(
-  "base_",
+# Extract meta predictors, including any retained base covariates.
+chr_meta_xvar <- setdiff(
   arrow::open_dataset(
     db_train_pred_base_oof_sptmpl,
     format = "parquet",
     unify_schemas = TRUE
   )$schema$names,
-  value = TRUE
+  c(list_base_params_static$dvar, list_base_params_static$yvar)
 )
 
 ################################################################################
@@ -80,7 +79,7 @@ list_meta_xgb_fit <- fit_xgb_spark(
   pred = "output/train/pred/meta/oof/data/",
   model = "output/model/meta/",
   rset = rep(list_meta_cv_idx[1], nrow(df_meta_params_grid)),
-  xvar = c("lon", "lat", chr_train_pred_base_names),
+  xvar = chr_meta_xvar,
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,
   stage = "meta",
