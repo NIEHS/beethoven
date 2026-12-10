@@ -55,8 +55,19 @@ stage_prefixes = sorted(stage_colors, key=len, reverse=True)
 with Path("man/figures/pipeline_rulegraph.dot").open(encoding="utf-8") as source:
     workflow = SnakeVision(source, skip=["all"])
 
-# Display initialization first and group plotting rules at the end.
+# Display training preparation before grid preparation, with plots at the end.
 # Topological sorting still requires every dependency to precede its consumer.
+# These priorities control the layout only; no dependency edges are added.
+display_stages = (
+    "initiate_",
+    "download_",
+    "prepare_train_",
+    "prepare_grid_",
+    "prepare_",
+    "fit_",
+    "predict_",
+    "plot_",
+)
 display_priority = {
     rule: rank for rank, rule in enumerate(nx.topological_sort(workflow.dag))
 }
@@ -64,7 +75,14 @@ display_priority.update({"initiate_calendar": -2, "initiate_batch": -1})
 display_order = list(
     nx.lexicographical_topological_sort(
         workflow.dag,
-        key=lambda rule: (rule.startswith("plot_"), display_priority[rule]),
+        key=lambda rule: (
+            next(
+                (rank for rank, prefix in enumerate(display_stages)
+                 if rule.startswith(prefix)),
+                len(display_stages),
+            ),
+            display_priority[rule],
+        ),
     )
 )
 
