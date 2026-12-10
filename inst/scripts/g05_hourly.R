@@ -8,16 +8,16 @@ library(gganimate)
 
 ################################################################################
 # Import configured variables and inputs.
-# chr_config_dir <- snakemake@params[["chr_config_dir"]]
-# sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
-# db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-#   snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
-# )
-chr_config_dir <- "input"
-sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs")
+chr_config_dir <- snakemake@params[["chr_config_dir"]]
+sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-  "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+  snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
+# chr_config_dir <- "input"
+# sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs")
+# db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
+#   "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+# )
 
 ################################################################################
 # Import CONUS state boundaries and project locations for plotting.
@@ -77,7 +77,10 @@ df_grid_pred_meta_hourly_sptmpl <- sedonadb::sd_sql(paste0(
 ################################################################################
 # Keep a fixed colour scale and retain every UTC hour in chronological order.
 # Use coordinate columns rather than repeating sf geometry across all hours.
-num_grid_plot_limits <- range(df_grid_pred_meta_hourly_sptmpl$mean, na.rm = TRUE)
+num_grid_plot_limits <- range(
+  df_grid_pred_meta_hourly_sptmpl$mean,
+  na.rm = TRUE
+)
 stopifnot(all(is.finite(num_grid_plot_limits)))
 if (diff(num_grid_plot_limits) == 0) {
   num_grid_plot_limits <- num_grid_plot_limits + c(-0.5, 0.5)
@@ -146,19 +149,19 @@ plot_grid_meta_hourly <- ggplot2::ggplot(df_grid_pred_meta_hourly_sptmpl) +
   gganimate::transition_manual(hour)
 
 ################################################################################
-# Render one frame per hour and save a smaller looping GIF.
+# Render one frame per hour and save a high-resolution looping GIF.
 gganimate::animate(
   plot_grid_meta_hourly,
   nframes = length(chr_grid_hours),
-  fps = 10L,
-  width = 400L,
-  height = 250L,
+  fps = 20L,
+  width = 800L,
+  height = 500L,
   device = "ragg_png",
-  res = 40,
+  res = 80,
   bg = "white",
   renderer = gganimate::gifski_renderer(
-    # file = snakemake@output[["gg_grid_meta_hourly"]],
-    file = "../test/gg_grid_meta_hourly.gif",
+    file = snakemake@output[["gg_grid_meta_hourly"]],
+    # file = "../test/gg_grid_meta_hourly.gif",
     loop = TRUE
   )
 )

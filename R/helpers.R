@@ -36,7 +36,9 @@ dag <- function(file = "inst/devel/snakevision.sh") {
   system(paste0("bash ", file))
 }
 
-clean <- function(pattern = NULL) system(paste0("rm slurm/*"))
+clean <- function(pattern = NULL) {
+  system(paste0("rm slurm/*\nsnakemake --unlock"))
+}
 
 gpu <- function() system("nvidia-smi")
 

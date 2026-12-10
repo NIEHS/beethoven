@@ -11,7 +11,6 @@ chr_config_dir <- snakemake@params[["chr_config_dir"]]
 int_grid_res <- snakemake@params[["int_grid_res"]]
 list_grid_index_tmpl <- qs2::qs_read(snakemake@input[["list_grid_index_tmpl"]])
 chr_grid_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_grid_stamp_tmpl"]])
-list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
 
 ################################################################################
 # Import or generate CONUS boundary.

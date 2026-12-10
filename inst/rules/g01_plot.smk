@@ -7,6 +7,9 @@ rule plot_evaluation:
     output:
         gg_train_meta_oof_observed="output/plots/gg_train_meta_oof_observed.png"
 
+    resources:
+        plot_slot=1
+
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
@@ -26,6 +29,9 @@ rule plot_maps:
         gg_grid_meta_mean="output/plots/gg_grid_meta_mean.png",
         gg_grid_meta_members="output/plots/gg_grid_meta_members.png",
 
+    resources:
+        plot_slot=1
+
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
@@ -43,6 +49,9 @@ rule plot_timeseries:
     output:
         gg_grid_meta_timeseries="output/plots/gg_grid_meta_timeseries.png",
 
+    resources:
+        plot_slot=1
+
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
@@ -52,22 +61,46 @@ rule plot_timeseries:
     script:
         "../scripts/g03_time.R"
 
-# --- Animation ------------------------------------------------------------------------
-# rule plot_animation:
-#     input:
-#         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-#         db_grid_pred_meta_mean_sptmpl="output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+# --- Daily animation ------------------------------------------------------------------
+rule plot_daliy_animation:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        db_grid_pred_meta_mean_sptmpl="output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
 
-#     output:
-#         gg_grid_meta_daily="output/plots/gg_grid_meta_daily.gif"
+    output:
+        gg_grid_meta_daily="output/plots/gg_grid_meta_daily.gif"
 
-#     params:
-#         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+    resources:
+        plot_slot=1
 
-#     conda:
-#         "beethoven"
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
-#     script:
-#         "../scripts/g04_animation.R"
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/g04_daily.R"
+
+# --- Hourly animation -----------------------------------------------------------------
+rule plot_hourly_animation:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        db_grid_pred_meta_mean_sptmpl="output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+
+    output:
+        gg_grid_meta_hourly="output/plots/gg_grid_meta_hourly.gif"
+
+    resources:
+        plot_slot=1
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/g05_hourly.R"
 
 # --------------------------------------------------------------------------------------

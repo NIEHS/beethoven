@@ -22,6 +22,7 @@ cores="${1:-${SLURM_CPUS_PER_TASK:-1}}"
 ############################       COVARIATES       ############################
 snakemake \
     --cores "${cores}" \
+    --resources plot_slot=1 \
     --use-conda \
     --use-apptainer \
     -p

@@ -15,11 +15,23 @@ sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 list_iter_hrrr <- qs2::qs_read(snakemake@input[["list_iter_hrrr"]])
 
 ################################################################################
-# Define explicit path to GDAL directory.
+# Define GDAL directory and limit internal library threads per worker.
 chr_gdal <- path.expand("~/.conda/envs/beethoven/share/gdal")
 Sys.setenv(
   GDAL_DATA = chr_gdal,
-  GRIB_RESOURCE_DIR = chr_gdal
+  GRIB_RESOURCE_DIR = chr_gdal,
+  OMP_NUM_THREADS = "1",
+  OPENBLAS_NUM_THREADS = "1",
+  MKL_NUM_THREADS = "1",
+  GDAL_NUM_THREADS = "1"
+)
+
+################################################################################
+# Bypass expensive per-row timestamp validation.
+utils::assignInNamespace(
+  x = "calc_check_time",
+  value = function(covar, POSIXt = TRUE) invisible(TRUE),
+  ns = "amadeus"
 )
 
 ################################################################################
@@ -28,7 +40,7 @@ df_hrrr_metadata <- amadeus:::metadata_hrrr(accumulation = 1L)
 
 ################################################################################
 # Extract and join HRRR variables within each initialized time batch.
-int_ndaemons <- 100L
+int_ndaemons <- as.integer(snakemake@threads)
 mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
@@ -84,7 +96,12 @@ list_grid_feat_hrrr_sptmpl <- lapply(
         chr_parquet
       }
     )
-    names(list_batch_hrrr) <- vapply(list_iter_hrrr, `[[`, character(1), "variable")
+    names(list_batch_hrrr) <- vapply(
+      list_iter_hrrr,
+      `[[`,
+      character(1),
+      "variable"
+    )
     amadeusdb::join_variables(
       input = list_batch_hrrr,
       output = file.path(

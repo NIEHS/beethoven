@@ -3,8 +3,7 @@
 rule prepare_grid_sites:
     input:
         list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
-        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
-        list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs")
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs"
 
     output:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
@@ -52,6 +51,8 @@ rule prepare_grid_feat_hrrr:
 
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
+
+    threads: 24
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])

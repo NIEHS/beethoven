@@ -50,23 +50,14 @@ chr_meta_xvar <- setdiff(
 ################################################################################
 # Define and sample hyperparameter search grid.
 df_meta_params_grid <- expand.grid(
-  max_depth = c(2L, 3L, 4L),
-  min_child_weight = 10,
+  max_depth = c(3L, 4L, 6L),
+  min_child_weight = 1,
   eta = 0.05,
-  num_round = c(50L, 100L, 200L, 300L),
+  num_round = c(100L, 200L),
   subsample = 1,
   colsample_bytree = 1,
-  lambda = 10
+  lambda = c(1, 10)
 )
-# df_meta_params_grid <- df_meta_params_grid |>
-#   dplyr::filter(
-#     (eta == 0.03 & num_round %in% c(300L, 600L)) |
-#       (eta == 0.05 & num_round %in% c(100L, 300L, 600L)) |
-#       (eta == 0.1 & num_round %in% c(100L, 300L))
-#   )
-# df_meta_params_grid <- df_meta_params_grid[
-#   sample(nrow(df_meta_params_grid), length(list_meta_cv_idx)),
-# ]
 
 ################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.

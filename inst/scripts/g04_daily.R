@@ -8,16 +8,16 @@ library(gganimate)
 
 ################################################################################
 # Import configured variables and inputs.
-# chr_config_dir <- snakemake@params[["chr_config_dir"]]
-# sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
-# db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-#   snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
-# )
-chr_config_dir <- "input"
-sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs")
+chr_config_dir <- snakemake@params[["chr_config_dir"]]
+sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-  "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+  snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
+# chr_config_dir <- "input"
+# sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs")
+# db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
+#   "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
+# )
 
 ################################################################################
 # Import CONUS state boundaries and project locations for plotting.
@@ -149,8 +149,8 @@ gganimate::animate(
   res = 80,
   bg = "white",
   renderer = gganimate::gifski_renderer(
-    # file = snakemake@output[["gg_grid_meta_daily"]],
-    file = "../test/gg_grid_meta_daily_jjas2018.gif",
+    file = snakemake@output[["gg_grid_meta_daily"]],
+    # file = "../test/gg_grid_meta_daily_jjas2018.gif",
     loop = TRUE
   )
 )

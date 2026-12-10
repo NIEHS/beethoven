@@ -37,30 +37,41 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 ################################################################################
 # Define and sample hyperparameter search grid; split to list.
 df_base_params_grid <- expand.grid(
-  max_depth = c(6L, 8L, 10L),
+  max_depth = c(8L, 10L),
   min_child_weight = 1,
   eta = 0.2,
-  num_round = c(100L, 200L, 300L, 500L),
-  subsample = 0.8,
-  colsample_bytree = 0.4,
-  lambda = 100
+  num_round = c(300L, 500L),
+  subsample = 1,
+  colsample_bytree = 1,
+  lambda = c(1, 10, 30)
 )
 
 ################################################################################
 # Define covariates to retain beside the base predictions.
 chr_base_passthrough <- c(
+  # Diurnal and seasonal timing.
   "tm_diurnal_sin_1",
   "tm_diurnal_cos_1",
   "tm_annual_sin_1",
   "tm_annual_cos_1",
+
+  # Smoke.
   "light_00000",
   "medium_00000",
   "heavy_00000",
+
+  # Atmospheric composition.
+  "pm25_rh35_gcc_0",
+  "co_0",
+
+  # Mixing, transport, humidity, temperature, and precipitation.
   "hpbl_sfc_0",
   "ugrd_10magl_0",
   "vgrd_10magl_0",
   "rh_2magl_0",
-  "pm25_rh35_gcc_0"
+  "tmp_2magl_0",
+  "fricv_sfc_0",
+  "apcp_sfc_0"
 )
 
 ################################################################################
