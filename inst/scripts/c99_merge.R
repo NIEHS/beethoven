@@ -8,7 +8,7 @@ library(amadeusdb)
 
 ################################################################################
 # Import configured variables and inputs.
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 db_train_obs_aqs_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_obs_aqs_sptmpl"
 ]])
@@ -44,7 +44,7 @@ db_train_feat_population_sp <- snakemake@input[[
 # Merge corresponding hourly, daily, and static inputs one batch at a time.
 db_train_feat_sptmpl <- unlist(
   lapply(
-    chr_init_stamp_tmpl,
+    chr_feat_stamp_tmpl,
     function(b) {
       message("Merging training batch: ", b)
       amadeusdb::join_covariates(

@@ -9,8 +9,8 @@ library(beethoven)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_grid_index_tmpl <- qs2::qs_read(snakemake@input[["list_grid_index_tmpl"]])
+chr_grid_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_grid_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 list_iter_hrrr <- qs2::qs_read(snakemake@input[["list_iter_hrrr"]])
 
@@ -31,17 +31,17 @@ df_hrrr_metadata <- amadeus:::metadata_hrrr(accumulation = 1L)
 int_ndaemons <- 100L
 mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_grid_index_tmpl),
   function(i) {
     df_times <- data.frame(
       time = as.POSIXct(
-        list_init_index_tmpl[[i]],
+        list_grid_index_tmpl[[i]],
         format = "%Y-%m-%d %H:%M:%S",
         tz = "UTC"
       )
     )
     df_times$tchar <- format(df_times$time, "%Y%m%d%H%M", tz = "UTC")
-    message("Processing HRRR batch ", i, "/", length(list_init_index_tmpl))
+    message("Processing HRRR batch ", i, "/", length(list_grid_index_tmpl))
     list_batch_hrrr <- lapply(
       list_iter_hrrr,
       function(x) {
@@ -89,14 +89,14 @@ list_grid_feat_hrrr_sptmpl <- lapply(
       input = list_batch_hrrr,
       output = file.path(
         "output/grid/feat/hrrr/join",
-        chr_init_stamp_tmpl[i]
+        chr_grid_stamp_tmpl[i]
       ),
       by = c("site_id", "time")
     )
   }
 )
 mirai::daemons(0)
-names(list_grid_feat_hrrr_sptmpl) <- chr_init_stamp_tmpl
+names(list_grid_feat_hrrr_sptmpl) <- chr_grid_stamp_tmpl
 
 ################################################################################
 qs2::qs_save(

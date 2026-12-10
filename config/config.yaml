@@ -19,9 +19,11 @@ chr_config_daterange:
 ###############################################################################
 # Number of consecutive UTC hours per batch for hourly covariate calculation
 # and merging at training and prediction locations. Use a positive integer;
-# 240 hours defines 10-day windows. Batches include the start time and exclude
-# the end time, with a shorter final batch when needed.
-int_config_batchhours: 240
+# 240 hours defines 10-day windows, 24 hours defines 1-day windows.
+# Batches include the start time and exclude the end time, with a shorter final
+# batch when needed.
+int_config_batch240: 240
+int_config_batch24: 24
 
 ###############################################################################
 # Buffer radii define the buffer distances, in meters, for covariate

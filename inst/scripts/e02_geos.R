@@ -8,8 +8,8 @@ library(amadeusdb)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_grid_index_tmpl <- qs2::qs_read(snakemake@input[["list_grid_index_tmpl"]])
+chr_grid_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_grid_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 list_iter_geos <- qs2::qs_read(snakemake@input[["list_iter_geos"]])
 
@@ -24,11 +24,11 @@ dyn.load(
 ################################################################################
 # Extract and join GEOS variables within each initialized time batch.
 list_grid_feat_geos_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_grid_index_tmpl),
   function(i) {
-    chr_batch_hours <- list_init_index_tmpl[[i]]
+    chr_batch_hours <- list_grid_index_tmpl[[i]]
     chr_batch_dates <- unique(substr(chr_batch_hours, 1L, 10L))
-    message("Processing GEOS batch ", i, "/", length(list_init_index_tmpl))
+    message("Processing GEOS batch ", i, "/", length(list_grid_index_tmpl))
     list_batch_geos <- lapply(
       list_iter_geos,
       function(x) {
@@ -49,13 +49,13 @@ list_grid_feat_geos_sptmpl <- lapply(
       input = list_batch_geos,
       output = file.path(
         "output/grid/feat/geos/join",
-        chr_init_stamp_tmpl[i]
+        chr_grid_stamp_tmpl[i]
       ),
       by = c("site_id", "time", "level")
     )
   }
 )
-names(list_grid_feat_geos_sptmpl) <- chr_init_stamp_tmpl
+names(list_grid_feat_geos_sptmpl) <- chr_grid_stamp_tmpl
 
 ################################################################################
 # Save the named list of joined Parquet paths for downstream batch merging.

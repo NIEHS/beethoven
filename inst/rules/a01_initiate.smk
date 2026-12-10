@@ -22,13 +22,20 @@ rule initiate_batch:
         chr_init_dates="output/init/chr_init_dates.qs"
 
     output:
-        chr_init_index_tmpl="output/init/chr_init_index_tmpl.qs",
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs"
+        # --- Feature batches ----------------------------------------------------------
+        chr_feat_index_tmpl="output/init/chr_feat_index_tmpl.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
+        list_feat_stamp_tmpl="output/init/list_feat_stamp_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
+        # --- Grid batches -------------------------------------------------------------
+        chr_grid_index_tmpl="output/init/chr_grid_index_tmpl.qs",
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        list_grid_stamp_tmpl="output/init/list_grid_stamp_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs"
 
     params:
-        int_config_batchhours=config["int_config_batchhours"]
+        int_config_batch240=config["int_config_batch240"],
+        int_config_batch24=config["int_config_batch24"]
 
     conda:
         "beethoven"
