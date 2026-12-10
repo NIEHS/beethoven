@@ -18,6 +18,7 @@ R/reserved.R
 (^|/)spark-warehouse($|/)
 _pkgdown.yml
 ^LICENSE\.md$
+^SECURITY\.md$
 Snakefile
 ^.lintr
 \*.Rproj
