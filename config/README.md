@@ -12,17 +12,24 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 | --- | --- | --- |
 | `chr_config_daterange` | `2018-01-01` through `2019-12-31` | Inclusive dates for downloading and processing data. |
 | `chr_config_dir` | `beethoven/beethoven/input/` | Shared source-data and boundary-cache root, resolved relative to `$HOME` by the rules. GEOS extraction reads its collection subdirectories beneath this root; the CONUS boundary is cached under `conus/`. |
-| `int_config_batchhours` | `240` | Consecutive UTC hours per shared time batch, with an inclusive start and exclusive end. |
+| `int_config_batch240` | `240` | Consecutive UTC hours per AQS/training feature batch (10 days). |
+| `int_config_batch24` | `24` | Consecutive UTC hours per grid index, extraction, and merge batch (one day). |
 | `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters used by training and grid GMTED, gRoads, and population calculations. HMS calculation explicitly passes `radius = 0`. |
-| `int_base_iter` | `5` | Number of base learners and saved base CV repeats. |
-| `int_meta_iter` | `3` | Number of meta learners and saved meta CV repeats. |
+| `int_base_iter` | `10` | Number of saved base CV repeats; fitting currently reuses the first repeat for every parameter row. |
+| `int_meta_iter` | `5` | Number of saved meta CV repeats; fitting currently reuses the first repeat for every parameter row. |
 | `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
+
+Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter final batch if needed. The current date range produces 73 training batches and 730 grid batches. Separate `*_feat_*` and `*_grid_*` initialization objects preserve the common study period while allowing different batch sizes. Changing a batch size requires regenerating the affected domain's temporal caches and manifests.
+
+Learner counts come from the parameter grids in `d02_base.R` and `d04_meta.R`, not the CV-repeat settings. Both grids currently contain 12 rows and are used in full. Grid values and the base passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g04_daily.R` and `g05_hourly.R`.
 
 ## SLURM launcher
 
 [run.sh](../run.sh) enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
 
-`run.sh` requests one SLURM allocation on the `geo` partition with 20 CPUs and 250 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
+`run.sh` requests one SLURM allocation on the `geo` partition with 100 CPUs and 250 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
+
+All five plotting rules declare `resources: plot_slot=1`, and `run.sh` supplies `--resources plot_slot=1`. This permits one plotting job at a time without imposing an order or blocking unrelated rules. It does not allocate memory or limit a plot's CPU threads. Direct Snakemake invocations need the same resource flag to enforce this limit.
 
 ## Spark runtime settings
 
@@ -37,11 +44,11 @@ All four fitting/prediction scripts read `input/.hidden/chr_spark_local.txt` and
 | `XGB_NUM_WORKERS` | Maximum cores divided by executor cores, rounded down, with a minimum of 1; both fitting scripts set `32` | XGBoost workers. |
 | `XGB_NTHREAD` | Executor cores (`2` by default) | Threads per XGBoost worker; also sets `spark.task.cpus`. |
 | `XGBOOST_MAVEN_PACKAGE` | `ml.dmlc:xgboost4j-spark_2.13:3.4.0` | Package requested when `XGBOOST_JARS` is unset. |
-| `XGB_NUM_ROUND` | Helper default `50`; meta script sets `100` | Boosting rounds per fold fit when no parameter grid is supplied. Base fitting uses each sampled `params$num_round` value. |
-| `XGB_SEED` | `20260904` | XGBoost estimator seed; it does not control R parameter sampling or spatial CV generation. |
+| `XGB_NUM_ROUND` | Helper default `50`; meta script sets `100` | Fallback when no parameter grid is supplied. Both fitting scripts override it with each row's `params$num_round`. |
+| `XGB_SEED` | `20260904` | XGBoost estimator seed; it does not seed spatial CV generation. |
 | `XGB_MAX_ROWS` | `0` | Optional SQL row limit; zero uses all rows. |
 
-Both prediction scripts currently set `SPARK_CORES_MAX = 128` and `SPARK_EXECUTOR_MEMORY = "8g"`; these differ from the fitting settings above.
+Both prediction scripts currently set `SPARK_CORES_MAX = 256` and `SPARK_EXECUTOR_MEMORY = "8g"`; these differ from the fitting settings above. Base prediction can overlap with meta fitting once grid features and base models are ready, so the shared Spark cluster must accommodate both applications or their requested resources must be reduced.
 
 `spark_environment()` reads the settings into a list used explicitly by `fit_xgb_spark()`. Worker and thread overrides are applied to the estimator. Validation requires executor cores not to exceed maximum cores, threads per worker not to exceed executor cores, and workers times threads not to exceed maximum cores.
 
@@ -51,6 +58,10 @@ For cross-validation, model fitting, and prediction behavior, see [Spark modelli
 
 GEOS-CF, HRRR, and HMS downloads each start 33 local mirai workers and call their respective `amadeus` download functions directly. The three pools can total 99 workers if their rules run concurrently, in addition to AQS and the parent processes. Each script sets `rate_limit = 2 / int_ndaemons`; the current `amadeus` runner multiplies this interval by the daemon count, giving each worker a nominal two-second request interval. The combined nominal rate is therefore 16.5 requests per second per pool, subject to transfer duration and throttle bursts.
 
-GMTED starts seven local mirai workers, one per requested statistic, with the downloader's default rate limit. The other four static download scripts do not start worker pools. Each HRRR extraction script starts 100 mirai workers before its batch loop and stops them after extraction and joining have finished. The GEOS/HMS extraction scripts use `amadeusdb` and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. The download and HRRR extraction rules declare no thread resources corresponding to those local pools, so Snakemake's core limit does not directly cap their child-process counts.
+GMTED starts seven local mirai workers, one per requested statistic, with the downloader's default rate limit. The other four static download scripts do not start worker pools. Training HRRR extraction starts 100 mirai workers. Grid HRRR declares `threads: 24` and starts the number of workers supplied through `snakemake@threads`, allowing Snakemake to scale it down. Both HRRR scripts retain their pools across batches and stop them after extraction and joining finish.
+
+Grid HRRR also sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, and `GDAL_NUM_THREADS` to `1` before starting workers. It replaces `amadeus`'s internal `calc_check_time()` in the script's R session with a no-op to bypass expensive per-row timestamp checks; explicit UTC conversion and filtering to each batch remain in the script. This does not recover missing source files.
+
+The GEOS/HMS extraction scripts use `amadeusdb` and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. Downloads and training HRRR still lack thread declarations matching their local pools, so Snakemake's core limit does not directly cap those child-process counts.
 
 Generated source data, output data, runtime state, logs, Spark warehouse files, and container images are ignored by Git. The [output README](../output/README.md) is the exception under `output/`.

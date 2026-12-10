@@ -10,17 +10,17 @@ See the [script guide](../scripts/README.md) for processing details, the [output
 
 | File | Purpose |
 | --- | --- |
-| [a01_initiate.smk](a01_initiate.smk) | Initialize calendar and shared time batches |
+| [a01_initiate.smk](a01_initiate.smk) | Initialize calendar and separate training/grid time batches |
 | [b01_download.smk](b01_download.smk) | Download hourly, daily, and static sources |
 | [c01_calculate.smk](c01_calculate.smk) | Calculate monitoring-site covariates |
 | [d01_model.smk](d01_model.smk) | Spatial CV and Spark models |
 | [e01_grid.smk](e01_grid.smk) | Prepare grid and covariates |
 | [f01_predict.smk](f01_predict.smk) | Predict with base and meta learners |
-| [g01_plot.smk](g01_plot.smk) | Plot OOF evaluation, maps, and time series |
+| [g01_plot.smk](g01_plot.smk) | Plot OOF evaluation, maps, time series, and daily/hourly animations |
 
 ## Rule naming
 
-Use `prepare_<domain>_<role>[_<source>]` for data-preparation rules, `prepare_<learner>_cv` for CV, `fit_<learner>` for fitting, `predict_grid_<learner>` for grid prediction, and `plot_<product>` for plotting. PNG filename stems and rule output keys use the `gg_` prefix.
+Use `prepare_<domain>_<role>[_<source>]` for data-preparation rules, `prepare_<learner>_cv` for CV, `fit_<learner>` for fitting, `predict_grid_<learner>` for grid prediction, and `plot_<product>` for plotting. PNG/GIF filename stems and rule output keys use the `gg_` prefix. The daily animation's current rule identifier is spelled `plot_daliy_animation`; use that exact name when selecting the target.
 
 Snakemake sections use labelled dashed comment separators padded to 88 characters.
 
@@ -29,7 +29,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | Tier | Script prefix | Rules | Principal outputs |
 | --- | --- | --- | --- |
 | initiate | `a` | `initiate_calendar` | Dates, years, and date chunks under `output/init/`. |
-| initiate | `a` | `initiate_batch` | Hourly index, named time batches, and UTC boundaries under `output/init/`. |
+| initiate | `a` | `initiate_batch` | Separate `*_feat_*` (240-hour) and `*_grid_*` (24-hour) indices, batches, and UTC boundaries under `output/init/`. |
 | download | `b` | `download_aqs`, `download_geos`, `download_hrrr`, `download_hms` | Download manifests under `output/download/`. |
 | download | `b` | `download_gmted`, `download_koppengeiger`, `download_ecoregions`, `download_groads`, `download_population` | Static-source download manifests under `output/download/`. |
 | train | `c` | `prepare_train_obs_aqs` | Monitoring locations under `output/train/sites/`, observation batches under `output/train/feat/aqs/`, and `db_train_obs_aqs_sptmpl.qs` under `output/train/feat/`. |
@@ -51,13 +51,30 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | plot | `g` | `plot_evaluation` | Observed-versus-predicted OOF meta evaluation PNG under `output/plots/`. |
 | plot | `g` | `plot_maps` | Ensemble and per-learner grid mean PNGs under `output/plots/`. |
 | plot | `g` | `plot_timeseries` | Hourly ensemble time-series PNG under `output/plots/`. |
+| plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
+| plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
+
+`rule all` requests all six files produced by the five plotting rules: four PNGs and two GIFs.
 
 ## Dependencies and file tracking
 
-AQS preparation declares and reads all nine download manifests, so it waits for the four hourly/daily sources and all five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Training covariate rules depend on the resulting sites; grid preparation follows meta-model fitting. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
+AQS preparation declares and reads all nine download manifests, so it waits for the four hourly/daily sources and all five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Training covariate rules depend on the resulting sites. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
 
-The initialization rules provide the shared calendar and hourly batch definitions used across observations, grid indices, covariate extraction, and merging. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions.
+The initialization rules provide a shared calendar and separate batch definitions for training observations/features and the prediction grid. Downstream scripts select the corresponding domain's stamps and manifest entries. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions.
+
+`prepare_grid_sites` depends only on the initialized grid batches, so grid construction can overlap with training. Grid GEOS, HRRR, and GMTED extraction still depend on the training scripts' `list_iter_*` outputs to share variable definitions. `predict_grid_base` requires merged grid features and saved base models, but no meta-model dependency; it can overlap with meta fitting. `predict_grid_meta` waits for both base grid predictions and saved meta models. These dependencies allow overlap without guaranteeing sufficient local or Spark resources for every eligible job.
 
 Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations.
 
-`plot_evaluation` depends on training OOF meta predictions and model metadata. `plot_maps` and `plot_timeseries` depend on grid meta predictions; the map rule also reads the grid-site geometry. The [workflow figure](../../man/figures/pipeline_dag.svg) groups the plotting tier at the bottom for display without changing those dependencies.
+`plot_evaluation` depends on training OOF meta predictions and model metadata. The other four plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
+
+## Workflow graph
+
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from `rule all` by default, keeping every default endpoint in the figure as the workflow changes. It accepts rule or file targets as arguments for a smaller graph:
+
+```bash
+bash inst/devel/snakevision.sh
+bash inst/devel/snakevision.sh predict_grid_meta
+```
+
+The builder requests Snakemake's DOT rule graph and renders it with Snakevision; it does not execute pipeline jobs. It writes `man/figures/pipeline_rulegraph.dot` and [man/figures/pipeline_dag.svg](../../man/figures/pipeline_dag.svg). Regenerate the figure after changing rule dependencies. Initialization appears first and plotting rules are grouped at the bottom, subject to topological ordering. The graph displays dependencies, not scheduling constraints such as `plot_slot` or the available CPU count. Rendering dependencies are listed in the [environment guide](../conda/README.md#dependency-scope).

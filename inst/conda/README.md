@@ -6,7 +6,11 @@ This directory records the environment used by the repository workflow. See [con
 
 ## Dependency scope
 
-Package installation and workflow execution have different dependency scopes. [DESCRIPTION](../../DESCRIPTION) declares the R package dependencies, optional backends, and testing/documentation tools. The repository workflow additionally uses `amadeusdb`, `sedonadb`, `arrow`, `qs2`, `mirai`, `h3jsr`, `tigris`, `rsample`, `spatialsample`, and `lubridate`; the plotting tier also uses `FNN`, `ggplot2`, `tidyr`, and `ragg`. Some of these currently appear in `DESCRIPTION`, but installing the package's declared dependencies alone does not provision the complete workflow. Maintain the workflow environment when changing package dependency declarations. Spark fitting also requires Spark, Java, and compatible XGBoost4J-Spark JARs.
+Package installation and workflow execution have different dependency scopes. [DESCRIPTION](../../DESCRIPTION) declares the R package dependencies, optional backends, and testing/documentation tools. The repository workflow additionally uses `amadeusdb`, `sedonadb`, `arrow`, `qs2`, `mirai`, `h3jsr`, `tigris`, `rsample`, `spatialsample`, and `lubridate`; the plotting tier also uses `FNN`, `ggplot2`, `tidyr`, `ragg`, `gganimate`, `gifski`, and `png`. Both daily and hourly GIF rules are default workflow endpoints. Some of these packages currently appear in `DESCRIPTION`, but installing the package's declared dependencies alone does not provision the complete workflow. Maintain the workflow environment when changing package dependency declarations. Spark fitting also requires Spark, Java, and compatible XGBoost4J-Spark JARs.
+
+HRRR requires GDAL's GRIB support and metadata. The grid extraction script also overrides the internal `amadeus:::` timestamp validator in its own R session; review that override when changing the installed `amadeus` version. The saved environment snapshot remains a historical record rather than a guarantee that later plotting and extraction changes are provisioned.
+
+The optional DAG builder, `inst/devel/snakevision.sh`, uses Snakemake on `PATH`, repository-local `.env/bin/python3` with `snakevision`, `dagviz`, and `networkx`, plus `rsvg-convert` and ImageMagick's `convert`. These graph-rendering tools are separate from the R plotting dependencies and do not execute pipeline jobs.
 
 ## Pinned snapshot and restoration
 
@@ -24,7 +28,9 @@ Conda ignores the commented R inventory; the 261 R packages not bundled with `r-
 
 ## Restoration limitations
 
-Two restoration limitations remain in the installed environment: `infer` requires the absent `patchwork` package, and installed `beethoven` 0.6.0 came from local source without a recorded Git revision. The checkout's `DESCRIPTION` reports 0.6.2; the snapshot does not substitute that version for the installed package. The local 0.6.0 source cannot be reconstructed exactly from its metadata. The snapshot records package metadata; it does not establish installation or runtime compatibility.
+The recorded snapshot has two restoration limitations: `infer` requires the absent `patchwork` package, and its installed `beethoven` 0.6.0 came from local source without a recorded Git revision. The checkout's `DESCRIPTION` reports 0.6.3; the snapshot does not substitute that version for the recorded package. The local 0.6.0 source cannot be reconstructed exactly from its metadata. The snapshot records package metadata; it does not establish installation or runtime compatibility.
+
+The December 2 snapshot also predates the current animation requirements: `gganimate` and `gifski` are not recorded in its R inventory. Provision those separately when restoring an environment for the enabled daily and hourly GIF endpoints; `png` and `ragg` are already listed in the snapshot.
 
 ## Use by container builds
 

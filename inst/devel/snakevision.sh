@@ -4,17 +4,19 @@ set -euo pipefail
 # Work from the repository root.
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# Include every plotting endpoint by default; arguments select other endpoints.
+# Follow rule all so new default endpoints are included automatically.
+# Arguments select other endpoints without changing the workflow defaults.
 if (( $# > 0 )); then
     dag_targets=("$@")
 else
-    dag_targets=(plot_evaluation plot_maps plot_timeseries)
+    dag_targets=(all)
 fi
 
 # Store graph source and rendered output with the package figures.
 mkdir -p man/figures
 
 # Generate the rule graph without executing pipeline jobs.
+# Resource limits such as plot_slot affect scheduling, not dependency edges.
 # Remove the introductory print() output from the Snakefile.
 snakemake "${dag_targets[@]}" \
     --snakefile Snakefile \
