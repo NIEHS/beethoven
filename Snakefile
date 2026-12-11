@@ -11,12 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        gg_train_meta_oof_observed="output/plots/gg_train_meta_oof_observed.png",
-        gg_grid_meta_mean="output/plots/gg_grid_meta_mean.png",
-        gg_grid_meta_members="output/plots/gg_grid_meta_members.png",
-        gg_grid_meta_timeseries="output/plots/gg_grid_meta_timeseries.png",
-        gg_grid_meta_daily="output/plots/gg_grid_meta_daily.gif",
-        gg_grid_meta_hourly="output/plots/gg_grid_meta_hourly.gif"
+        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

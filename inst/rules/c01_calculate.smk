@@ -9,6 +9,9 @@ rule prepare_train_obs_aqs:
         list_dl_geos=ancient("output/download/list_dl_geos.qs"),
         list_dl_hrrr=ancient("output/download/list_dl_hrrr.qs"),
         list_dl_hms=ancient("output/download/list_dl_hms.qs"),
+        list_dl_nlcd=ancient("output/download/list_dl_nlcd.qs"),
+        list_dl_nei=ancient("output/download/list_dl_nei.qs"),
+        list_dl_tri=ancient("output/download/list_dl_tri.qs"),
         list_dl_gmted=ancient("output/download/list_dl_gmted.qs"),
         list_dl_koppengeiger=ancient("output/download/list_dl_koppengeiger.qs"),
         list_dl_ecoregions=ancient("output/download/list_dl_ecoregions.qs"),
@@ -92,6 +95,66 @@ rule prepare_train_feat_hms:
         "../scripts/c10_hms.R"
 
 # --- Annual ---------------------------------------------------------------------------
+# --- NLCD -----------------------------------------------------------------------------
+rule prepare_train_feat_nlcd:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_nlcd="output/download/list_dl_nlcd.qs"
+
+    output:
+        db_train_feat_nlcd_sptmpl="output/train/feat/db_train_feat_nlcd_sptmpl.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c20_nlcd.R"
+
+# --- NEI ------------------------------------------------------------------------------
+rule prepare_train_feat_nei:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_nei="output/download/list_dl_nei.qs"
+
+    output:
+        db_train_feat_nei_sptmpl="output/train/feat/db_train_feat_nei_sptmpl.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c21_nei.R"
+
+# --- TRI ------------------------------------------------------------------------------
+rule prepare_train_feat_tri:
+    input:
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_tri="output/download/list_dl_tri.qs"
+
+    output:
+        db_train_feat_tri_sptmpl="output/train/feat/db_train_feat_tri_sptmpl.qs",
+        list_train_feat_tri_pca="output/train/feat/tri/list_train_feat_tri_pca.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c22_tri.R"
 # --------------------------------------------------------------------------------------
 
 # --- Static ---------------------------------------------------------------------------
@@ -219,6 +282,9 @@ rule prepare_train_feat:
         db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",
         db_train_feat_hms_sptmpl="output/train/feat/db_train_feat_hms_sptmpl.qs",
         db_train_feat_spacetime_sptmpl="output/train/feat/db_train_feat_spacetime_sptmpl.qs",
+        db_train_feat_nlcd_sptmpl="output/train/feat/db_train_feat_nlcd_sptmpl.qs",
+        db_train_feat_nei_sptmpl="output/train/feat/db_train_feat_nei_sptmpl.qs",
+        db_train_feat_tri_sptmpl="output/train/feat/db_train_feat_tri_sptmpl.qs",
         db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs",
         db_train_feat_koppengeiger_sp="output/train/feat/db_train_feat_koppengeiger_sp.parquet",
         db_train_feat_ecoregions_sp="output/train/feat/db_train_feat_ecoregions_sp.parquet",
