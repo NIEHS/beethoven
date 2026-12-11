@@ -85,6 +85,66 @@ rule prepare_grid_feat_hms:
         "../scripts/e10_hms.R"
 
 # --- Annual ---------------------------------------------------------------------------
+# --- NLCD -----------------------------------------------------------------------------
+rule prepare_grid_feat_nlcd:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_nlcd="output/download/list_dl_nlcd.qs",
+        db_train_feat_nlcd_sptmpl="output/train/feat/db_train_feat_nlcd_sptmpl.qs"
+
+    output:
+        db_grid_feat_nlcd_sptmpl="output/grid/feat/db_grid_feat_nlcd_sptmpl.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e20_nlcd.R"
+
+# --- NEI ------------------------------------------------------------------------------
+rule prepare_grid_feat_nei:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_nei="output/download/list_dl_nei.qs"
+
+    output:
+        db_grid_feat_nei_sptmpl="output/grid/feat/db_grid_feat_nei_sptmpl.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e21_nei.R"
+
+# --- TRI ------------------------------------------------------------------------------
+rule prepare_grid_feat_tri:
+    input:
+        sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_dl_tri="output/download/list_dl_tri.qs",
+        list_train_feat_tri_pca="output/train/feat/tri/list_train_feat_tri_pca.qs"
+
+    output:
+        db_grid_feat_tri_sptmpl="output/grid/feat/db_grid_feat_tri_sptmpl.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
+        int_config_radii=config["int_config_radii"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e22_tri.R"
 # --------------------------------------------------------------------------------------
 
 # --- Static ---------------------------------------------------------------------------
@@ -212,6 +272,9 @@ rule prepare_grid_feat:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs",
         db_grid_feat_hms_sptmpl="output/grid/feat/db_grid_feat_hms_sptmpl.qs",
         db_grid_feat_spacetime_sptmpl="output/grid/feat/db_grid_feat_spacetime_sptmpl.qs",
+        db_grid_feat_nlcd_sptmpl="output/grid/feat/db_grid_feat_nlcd_sptmpl.qs",
+        db_grid_feat_nei_sptmpl="output/grid/feat/db_grid_feat_nei_sptmpl.qs",
+        db_grid_feat_tri_sptmpl="output/grid/feat/db_grid_feat_tri_sptmpl.qs",
         db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet",
         db_grid_feat_koppengeiger_sp="output/grid/feat/db_grid_feat_koppengeiger_sp.parquet",
         db_grid_feat_ecoregions_sp="output/grid/feat/db_grid_feat_ecoregions_sp.parquet",

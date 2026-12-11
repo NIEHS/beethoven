@@ -24,7 +24,10 @@ dir.create("output/train/feat/tri/raw", recursive = TRUE, showWarnings = FALSE)
 list_train_feat_tri_annual <- lapply(
   int_init_years,
   function(y) {
-    chr_parquet <- file.path("output/train/feat/tri/raw", paste0(y, ".parquet"))
+    chr_parquet <- file.path(
+      "output/train/feat/tri/raw",
+      sprintf("tri_raw_%d0101_%d1231.parquet", y, y)
+    )
     if (file.exists(chr_parquet)) {
       message("Skipping TRI calculation for year: ", y)
       return(data.table::as.data.table(arrow::read_parquet(chr_parquet)))
@@ -110,7 +113,10 @@ qs2::qs_save(
 db_train_feat_tri_sptmpl <- vapply(
   int_init_years,
   function(y) {
-    chr_parquet <- file.path("output/train/feat/tri", paste0(y, ".parquet"))
+    chr_parquet <- file.path(
+      "output/train/feat/tri",
+      sprintf("tri_pca_%d0101_%d1231.parquet", y, y)
+    )
     arrow::write_parquet(dt_train_feat_tri_sptmpl[year == y], chr_parquet)
     chr_parquet
   },

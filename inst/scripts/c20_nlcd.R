@@ -17,7 +17,10 @@ sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 list_train_feat_nlcd_annual <- lapply(
   int_init_years,
   function(y) {
-    chr_parquet <- file.path("output/train/feat/nlcd", paste0(y, ".parquet"))
+    chr_parquet <- file.path(
+      "output/train/feat/nlcd",
+      sprintf("nlcd_%d0101_%d1231.parquet", y, y)
+    )
     if (file.exists(chr_parquet)) {
       message("Skipping NLCD calculation for year: ", y)
       dt_nlcd <- data.table::as.data.table(arrow::read_parquet(chr_parquet))
@@ -64,7 +67,7 @@ db_train_feat_nlcd_sptmpl <- vapply(
   function(i) {
     chr_parquet <- file.path(
       "output/train/feat/nlcd",
-      paste0(int_init_years[i], ".parquet")
+      sprintf("nlcd_%d0101_%d1231.parquet", int_init_years[i], int_init_years[i])
     )
     dt_nlcd <- list_train_feat_nlcd_annual[[i]]
 

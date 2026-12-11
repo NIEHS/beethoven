@@ -22,7 +22,7 @@ if (any(!int_init_years %in% 2017:2022)) {
 int_nei_years <- ifelse(int_init_years < 2020L, 2017L, 2020L)
 db_train_feat_nei_sptmpl <- file.path(
   "output/train/feat/nei",
-  paste0(int_init_years, ".parquet")
+  sprintf("nei_%d0101_%d1231.parquet", int_init_years, int_init_years)
 )
 bin_nei_missing <- !file.exists(db_train_feat_nei_sptmpl)
 dir.create("output/train/feat/nei", recursive = TRUE, showWarnings = FALSE)
