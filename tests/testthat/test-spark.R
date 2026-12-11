@@ -243,10 +243,211 @@ testthat::test_that("spark_environment", {
   withr::with_envvar(c(SPARK_CORES_MAX = "4", XGB_NUM_WORKERS = "3"), {
     testthat::expect_error(
       beethoven:::spark_environment(workspace),
-      "XGB_NUM_WORKERS * XGB_NTHREAD cannot exceed SPARK_CORES_MAX.",
+      paste0(
+        "XGB_NUM_WORKERS=3 exceeds the configured capacity of 2 ",
+        "simultaneous tasks"
+      ),
       fixed = TRUE
     )
   })
+
+  # ----------------------------------------------------------------------------
+  # Unused cores within an executor cannot host another barrier task.
+  withr::with_envvar(
+    c(
+      SPARK_CORES_MAX = "64",
+      SPARK_EXECUTOR_CORES = "4",
+      XGB_NUM_WORKERS = "21",
+      XGB_NTHREAD = "3"
+    ),
+    {
+      testthat::expect_error(
+        beethoven:::spark_environment(workspace),
+        paste0(
+          "XGB_NUM_WORKERS=21 exceeds the configured capacity of 16 ",
+          "simultaneous tasks (16 executors, 1 tasks per executor)."
+        ),
+        fixed = TRUE
+      )
+      withr::with_envvar(c(XGB_NUM_WORKERS = "16"), {
+        testthat::expect_identical(
+          beethoven:::spark_environment(workspace)$int_nworkers,
+          16L
+        )
+      })
+      # Multiple tasks per executor are valid when their threads fit.
+      withr::with_envvar(c(XGB_NUM_WORKERS = "32", XGB_NTHREAD = "2"), {
+        testthat::expect_identical(
+          beethoven:::spark_environment(workspace)$int_nworkers,
+          32L
+        )
+      })
+    }
+  )
+
+  # ----------------------------------------------------------------------------
+  # Round down both the executor count and the task count per executor.
+  withr::with_envvar(
+    c(
+      SPARK_CORES_MAX = "10",
+      SPARK_EXECUTOR_CORES = "3",
+      XGB_NUM_WORKERS = "4",
+      XGB_NTHREAD = "2"
+    ),
+    {
+      testthat::expect_error(
+        beethoven:::spark_environment(workspace),
+        paste0(
+          "XGB_NUM_WORKERS=4 exceeds the configured capacity of 3 ",
+          "simultaneous tasks"
+        ),
+        fixed = TRUE
+      )
+    }
+  )
+})
+
+################################################################################
+testthat::test_that("Spark functions configure and own their connections", {
+  testthat::skip_if_not_installed("sparklyr")
+  testthat::skip_if_not_installed("withr")
+  testthat::skip_if_not_installed("testthat", minimum_version = "3.2.0")
+
+  # ----------------------------------------------------------------------------
+  # Exercise connection setup without launching Spark or reading input files.
+  withr::local_envvar(c(
+    SPARK_CORES_MAX = "16",
+    SPARK_EXECUTOR_CORES = "4",
+    XGB_NUM_WORKERS = "8",
+    XGB_NTHREAD = "2"
+  ))
+  existing <- list(id = "caller")
+  connections <- list()
+  disconnected <- list()
+  fail_connect <- FALSE
+  testthat::local_mocked_bindings(
+    spark_config = function(...) list(),
+    spark_connection_find = function(master, ...) {
+      testthat::expect_identical(master, "spark://test-master:7077")
+      existing
+    },
+    spark_connect = function(master, spark_home, config, app_name, ...) {
+      if (fail_connect) {
+        stop("test connection failure")
+      }
+      sc <- list(id = length(connections) + 1L)
+      connections[[length(connections) + 1L]] <<- list(
+        sc = sc,
+        config = config,
+        app_name = app_name
+      )
+      sc
+    },
+    spark_disconnect = function(sc, ...) {
+      disconnected[[length(disconnected) + 1L]] <<- sc
+      invisible(NULL)
+    },
+    spark_read_parquet = function(...) stop("test input failure"),
+    .package = "sparklyr"
+  )
+  common <- list(
+    master = "spark://test-master:7077",
+    home = "/unused/spark",
+    workspace = tempdir(),
+    input = "/unused/input.parquet",
+    pred = "/unused/pred"
+  )
+  cases <- list(
+    fit = list(
+      fun = beethoven::fit_xgb_spark,
+      args = c(common, list(
+        model = "/unused/models",
+        rset = list(list()),
+        xvar = "feature",
+        yvar = "response",
+        dvar = c("site_id", "time", "lon", "lat")
+      ))
+    ),
+    predict = list(
+      fun = beethoven:::predict_xgb_spark,
+      args = c(common, list(models = list(index = data.frame(rset = 1L))))
+    )
+  )
+
+  # ----------------------------------------------------------------------------
+  # Reject a caller-owned connection without opening or disconnecting one.
+  for (case in cases) {
+    testthat::expect_error(
+      do.call(case$fun, case$args),
+      "An active Spark connection already exists for this master.",
+      fixed = TRUE
+    )
+  }
+  testthat::expect_length(connections, 0L)
+  testthat::expect_length(disconnected, 0L)
+
+  # ----------------------------------------------------------------------------
+  # Use fresh application names and release owned connections after errors.
+  existing <- NULL
+  for (name in names(cases)) {
+    case <- cases[[name]]
+    for (attempt in seq_len(2L)) {
+      testthat::expect_error(
+        do.call(case$fun, case$args),
+        "test input failure",
+        fixed = TRUE
+      )
+      connection <- connections[[length(connections)]]
+      config <- connection$config
+      testthat::expect_identical(config[["spark.task.cpus"]], "2")
+      testthat::expect_identical(config[["spark.executor.cores"]], "4")
+      testthat::expect_identical(
+        config[["spark.executorEnv.OMP_NUM_THREADS"]],
+        "2"
+      )
+      testthat::expect_identical(
+        config[["spark.executorEnv.OMP_THREAD_LIMIT"]],
+        "4"
+      )
+      testthat::expect_identical(
+        config[["spark.executorEnv.OMP_DYNAMIC"]],
+        "FALSE"
+      )
+      if (name == "fit") {
+        testthat::expect_identical(
+          config[["spark.scheduler.barrier.maxConcurrentTasksCheck.interval"]],
+          "5s"
+        )
+        testthat::expect_identical(
+          config[[
+            "spark.scheduler.barrier.maxConcurrentTasksCheck.maxFailures"
+          ]],
+          "24"
+        )
+      }
+      testthat::expect_identical(
+        disconnected[[length(disconnected)]],
+        connection$sc
+      )
+    }
+  }
+  app_names <- vapply(connections, `[[`, character(1), "app_name")
+  testthat::expect_length(connections, 4L)
+  testthat::expect_length(disconnected, 4L)
+  testthat::expect_identical(anyDuplicated(app_names), 0L)
+  testthat::expect_true(all(startsWith(app_names, "beethoven-")))
+
+  # ----------------------------------------------------------------------------
+  # A failed connection attempt must not disconnect an unrelated connection.
+  fail_connect <- TRUE
+  for (case in cases) {
+    testthat::expect_error(
+      do.call(case$fun, case$args),
+      "test connection failure",
+      fixed = TRUE
+    )
+  }
+  testthat::expect_length(disconnected, 4L)
 })
 
 ################################################################################

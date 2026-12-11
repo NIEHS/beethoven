@@ -9,82 +9,67 @@ library(beethoven)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_grid_index_tmpl <- qs2::qs_read(snakemake@input[["list_grid_index_tmpl"]])
+chr_grid_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_grid_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
+list_iter_hrrr <- qs2::qs_read(snakemake@input[["list_iter_hrrr"]])
 
 ################################################################################
-# Define explicit path to GDAL directory.
+# Define GDAL directory and limit internal library threads per worker.
 chr_gdal <- path.expand("~/.conda/envs/beethoven/share/gdal")
 Sys.setenv(
   GDAL_DATA = chr_gdal,
-  GRIB_RESOURCE_DIR = chr_gdal
+  GRIB_RESOURCE_DIR = chr_gdal,
+  OMP_NUM_THREADS = "1",
+  OPENBLAS_NUM_THREADS = "1",
+  MKL_NUM_THREADS = "1",
+  GDAL_NUM_THREADS = "1"
 )
 
 ################################################################################
-# Define HRRR variables and iteration list.
+# Bypass expensive per-row timestamp validation.
+utils::assignInNamespace(
+  x = "calc_check_time",
+  value = function(covar, POSIXt = TRUE) invisible(TRUE),
+  ns = "amadeus"
+)
+
+################################################################################
+# Map the shared HRRR variables to metadata short names.
 df_hrrr_metadata <- amadeus:::metadata_hrrr(accumulation = 1L)
-df_iter_f00 <- data.frame(
-  forecast_hour = 0L,
-  variable = c(
-    # Near-surface temperature and humidity.
-    "2[m] HTGL=Specified height level above ground; Temperature [C]"
-    #   "2[m] HTGL=Specified height level above ground; Dew point temperature [C]",
-    #   "2[m] HTGL=Specified height level above ground; Relative humidity [%]",
-    #   "2[m] HTGL=Specified height level above ground; Specific humidity [kg/kg]",
-
-    #   # Wind components at 10 m and 80 m.
-    #   "10[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    #   "10[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
-    #   "80[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    #   "80[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
-
-    #   # Boundary layer and turbulent surface exchange.
-    #   "SFC=Ground or water surface; Planetary boundary layer height [m]",
-    #   "SFC=Ground or water surface; Sensible heat net flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Latent heat net flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Frictional velocity [m/s]",
-
-    #   # Surface pressure and skin temperature.
-    #   "SFC=Ground or water surface; Pressure [Pa]",
-    #   "SFC=Ground or water surface; Temperature [C]",
-
-    #   # Downward surface radiation.
-    #   "SFC=Ground or water surface; Downward short-wave radiation flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Downward long-wave radiation flux [W/(m^2)]",
-
-    #   # Atmospheric-column moisture and clouds.
-    #   "EATM=Entire atmosphere (considered as a single layer); Precipitable water [kg/(m^2)]",
-    #   "LCY=Low cloud level; Low cloud cover [%]",
-    #   "EATM=Entire Atmosphere; Total cloud cover [%]"
-  )
-)
-df_iter_f01 <- data.frame(
-  forecast_hour = 1L,
-  variable = c(
-    "SFC=Ground or water surface; 01 hr Total precipitation [kg/(m^2)]"
-  )
-)
-df_iter_hrrr <- rbind(df_iter_f00, df_iter_f01)
-stopifnot(all(df_iter_hrrr$variable %in% df_hrrr_metadata$layer_name))
-list_iter_hrrr <- split(df_iter_hrrr, seq_len(nrow(df_iter_hrrr)))
 
 ################################################################################
 # Extract and join HRRR variables within each initialized time batch.
-int_ndaemons <- 100L
+int_ndaemons <- as.integer(snakemake@threads)
 mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_grid_index_tmpl),
   function(i) {
+    # Reuse existing joined Parquet files for this batch.
+    chr_join_dir <- file.path(
+      "output/grid/feat/hrrr/join",
+      chr_grid_stamp_tmpl[i]
+    )
+    chr_join_parquet <- list.files(
+      chr_join_dir,
+      pattern = "\\.parquet$",
+      full.names = TRUE,
+      recursive = TRUE
+    )
+    if (length(chr_join_parquet) > 0L) {
+      message("Skipping existing HRRR join batch ", i)
+      return(chr_join_parquet)
+    }
+    # Extract or reuse raw HRRR variables for this batch.
     df_times <- data.frame(
       time = as.POSIXct(
-        list_init_index_tmpl[[i]],
+        list_grid_index_tmpl[[i]],
         format = "%Y-%m-%d %H:%M:%S",
         tz = "UTC"
       )
     )
     df_times$tchar <- format(df_times$time, "%Y%m%d%H%M", tz = "UTC")
-    message("Processing HRRR batch ", i, "/", length(list_init_index_tmpl))
+    message("Processing HRRR batch ", i, "/", length(list_grid_index_tmpl))
     list_batch_hrrr <- lapply(
       list_iter_hrrr,
       function(x) {
@@ -127,19 +112,22 @@ list_grid_feat_hrrr_sptmpl <- lapply(
         chr_parquet
       }
     )
-    names(list_batch_hrrr) <- df_iter_hrrr$variable
+    names(list_batch_hrrr) <- vapply(
+      list_iter_hrrr,
+      `[[`,
+      character(1),
+      "variable"
+    )
+    # Join variables and return the newly written Parquet paths.
     amadeusdb::join_variables(
       input = list_batch_hrrr,
-      output = file.path(
-        "output/grid/feat/hrrr/join",
-        chr_init_stamp_tmpl[i]
-      ),
+      output = chr_join_dir,
       by = c("site_id", "time")
     )
   }
 )
 mirai::daemons(0)
-names(list_grid_feat_hrrr_sptmpl) <- chr_init_stamp_tmpl
+names(list_grid_feat_hrrr_sptmpl) <- chr_grid_stamp_tmpl
 
 ################################################################################
 qs2::qs_save(

@@ -2,9 +2,8 @@
 # --- Grid -----------------------------------------------------------------------------
 rule prepare_grid_sites:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
-        list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs")
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs"
 
     output:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
@@ -23,10 +22,11 @@ rule prepare_grid_sites:
 # --- GEOS -----------------------------------------------------------------------------
 rule prepare_grid_feat_geos:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_geos="output/download/list_dl_geos.qs"
+        list_dl_geos="output/download/list_dl_geos.qs",
+        list_iter_geos="output/train/feat/list_iter_geos.qs"
 
     output:
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs"
@@ -43,13 +43,16 @@ rule prepare_grid_feat_geos:
 # --- HRRR -----------------------------------------------------------------------------
 rule prepare_grid_feat_hrrr:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_hrrr="output/download/list_dl_hrrr.qs"
+        list_dl_hrrr="output/download/list_dl_hrrr.qs",
+        list_iter_hrrr="output/train/feat/list_iter_hrrr.qs"
 
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
+
+    threads: 24
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -64,8 +67,8 @@ rule prepare_grid_feat_hrrr:
 # --- HMS ------------------------------------------------------------------------------
 rule prepare_grid_feat_hms:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
         list_dl_hms="output/download/list_dl_hms.qs"
 
@@ -89,7 +92,8 @@ rule prepare_grid_feat_hms:
 rule prepare_grid_feat_gmted:
     input:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_gmted="output/download/list_dl_gmted.qs"
+        list_dl_gmted="output/download/list_dl_gmted.qs",
+        list_iter_gmted="output/train/feat/list_iter_gmted.qs"
 
     output:
         db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet"
@@ -183,8 +187,8 @@ rule prepare_grid_feat_population:
 rule prepare_grid_feat_spacetime:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs"
 
     output:
@@ -202,7 +206,7 @@ rule prepare_grid_feat_spacetime:
 # --- Merge ----------------------------------------------------------------------------
 rule prepare_grid_feat:
     input:
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs",
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs",
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs",

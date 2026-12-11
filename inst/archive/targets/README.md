@@ -1,4 +1,8 @@
-# Developer's guide
+# Archived targets workflow
+
+This guide records the targets-based workflow from versions 0.4.4–0.4.5. Its paths, resource settings, and development notes are historical; these files are not included by the current Snakemake pipeline. The current workflow uses separate training/grid batches, Spark XGBoost models with covariate passthrough, and five plotting rules.
+
+See the [project README](../../../README.md), [current rule guide](../../rules/README.md), and [current script guide](../../scripts/README.md) for the maintained workflow. The original development notes follow below.
 
 ## 0.4.5 Developments (February 21, 2025)
 - Multi-stage `run.sh` to have separate stages and resource allocations for covariates, cpu- and gpu-enabled base learners, and meta learners.

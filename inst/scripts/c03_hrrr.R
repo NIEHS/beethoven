@@ -9,8 +9,8 @@ library(beethoven)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
+chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
@@ -28,35 +28,35 @@ df_iter_f00 <- data.frame(
   forecast_hour = 0L,
   variable = c(
     # Near-surface temperature and humidity.
-    "2[m] HTGL=Specified height level above ground; Temperature [C]"
-    #   "2[m] HTGL=Specified height level above ground; Dew point temperature [C]",
-    #   "2[m] HTGL=Specified height level above ground; Relative humidity [%]",
-    #   "2[m] HTGL=Specified height level above ground; Specific humidity [kg/kg]",
+    "2[m] HTGL=Specified height level above ground; Temperature [C]",
+    "2[m] HTGL=Specified height level above ground; Dew point temperature [C]",
+    "2[m] HTGL=Specified height level above ground; Relative humidity [%]",
+    "2[m] HTGL=Specified height level above ground; Specific humidity [kg/kg]",
 
-    #   # Wind components at 10 m and 80 m.
-    #   "10[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    #   "10[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
-    #   "80[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
-    #   "80[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
+    # Wind components at 10 m and 80 m.
+    "10[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
+    "10[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
+    "80[m] HTGL=Specified height level above ground; u-component of wind [m/s]",
+    "80[m] HTGL=Specified height level above ground; v-component of wind [m/s]",
 
-    #   # Boundary layer and turbulent surface exchange.
-    #   "SFC=Ground or water surface; Planetary boundary layer height [m]",
-    #   "SFC=Ground or water surface; Sensible heat net flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Latent heat net flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Frictional velocity [m/s]",
+    # Boundary layer and turbulent surface exchange.
+    "SFC=Ground or water surface; Planetary boundary layer height [m]",
+    "SFC=Ground or water surface; Sensible heat net flux [W/(m^2)]",
+    "SFC=Ground or water surface; Latent heat net flux [W/(m^2)]",
+    "SFC=Ground or water surface; Frictional velocity [m/s]",
 
-    #   # Surface pressure and skin temperature.
-    #   "SFC=Ground or water surface; Pressure [Pa]",
-    #   "SFC=Ground or water surface; Temperature [C]",
+    # Surface pressure and skin temperature.
+    "SFC=Ground or water surface; Pressure [Pa]",
+    "SFC=Ground or water surface; Temperature [C]",
 
-    #   # Downward surface radiation.
-    #   "SFC=Ground or water surface; Downward short-wave radiation flux [W/(m^2)]",
-    #   "SFC=Ground or water surface; Downward long-wave radiation flux [W/(m^2)]",
+    # Downward surface radiation.
+    "SFC=Ground or water surface; Downward short-wave radiation flux [W/(m^2)]",
+    "SFC=Ground or water surface; Downward long-wave radiation flux [W/(m^2)]",
 
-    #   # Atmospheric-column moisture and clouds.
-    #   "EATM=Entire atmosphere (considered as a single layer); Precipitable water [kg/(m^2)]",
-    #   "LCY=Low cloud level; Low cloud cover [%]",
-    #   "EATM=Entire Atmosphere; Total cloud cover [%]"
+    # Atmospheric-column moisture and clouds.
+    "EATM=Entire atmosphere (considered as a single layer); Precipitable water [kg/(m^2)]",
+    "LCY=Low cloud level; Low cloud cover [%]",
+    "EATM=Entire Atmosphere; Total cloud cover [%]"
   )
 )
 df_iter_f01 <- data.frame(
@@ -74,17 +74,17 @@ list_iter_hrrr <- split(df_iter_hrrr, seq_len(nrow(df_iter_hrrr)))
 int_ndaemons <- 100L
 mirai::daemons(int_ndaemons)
 list_train_feat_hrrr_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_feat_index_tmpl),
   function(i) {
     df_times <- data.frame(
       time = as.POSIXct(
-        list_init_index_tmpl[[i]],
+        list_feat_index_tmpl[[i]],
         format = "%Y-%m-%d %H:%M:%S",
         tz = "UTC"
       )
     )
     df_times$tchar <- format(df_times$time, "%Y%m%d%H%M", tz = "UTC")
-    message("Processing HRRR batch ", i, "/", length(list_init_index_tmpl))
+    message("Processing HRRR batch ", i, "/", length(list_feat_index_tmpl))
     list_batch_hrrr <- lapply(
       list_iter_hrrr,
       function(x) {
@@ -132,17 +132,18 @@ list_train_feat_hrrr_sptmpl <- lapply(
       input = list_batch_hrrr,
       output = file.path(
         "output/train/feat/hrrr/join",
-        chr_init_stamp_tmpl[i]
+        chr_feat_stamp_tmpl[i]
       ),
       by = c("site_id", "time")
     )
   }
 )
 mirai::daemons(0)
-names(list_train_feat_hrrr_sptmpl) <- chr_init_stamp_tmpl
+names(list_train_feat_hrrr_sptmpl) <- chr_feat_stamp_tmpl
 
 ################################################################################
 qs2::qs_save(
   list_train_feat_hrrr_sptmpl,
   snakemake@output[["db_train_feat_hrrr_sptmpl"]]
 )
+qs2::qs_save(list_iter_hrrr, snakemake@output[["list_iter_hrrr"]])

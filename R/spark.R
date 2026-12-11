@@ -85,7 +85,7 @@ env_integer <- function(name, default, minimum = 1L) {
 #' Read Spark and XGBoost settings from environment variables
 #'
 #' Collects configuration for [fit_xgb_spark()] and [predict_xgb_spark()] and
-#' checks that worker and thread counts fit within the available cores.
+#' checks that worker and thread counts fit within the configured task slots.
 #' Settings are returned in a list for explicit use by the caller.
 #'
 #' @param workspace character(1). Base directory for default warehouse and
@@ -104,7 +104,8 @@ env_integer <- function(name, default, minimum = 1L) {
 #'   [predict_xgb_spark()] overrides this setting to process all input rows.
 #' * `XGB_NUM_WORKERS`: workers; defaults to maximum cores divided by cores
 #'   per executor, rounded down, with a minimum of 1.
-#' * `XGB_NTHREAD`: threads per worker; defaults to cores per executor.
+#' * `XGB_NTHREAD`: threads per worker and CPUs reserved per Spark task;
+#'   defaults to cores per executor.
 #' * `XGB_WAREHOUSE_DIR`: warehouse directory; defaults to
 #'   `file.path(workspace, "spark-warehouse")`.
 #' * `XGBOOST_MAVEN_PACKAGE`: Maven coordinate; defaults to
@@ -118,7 +119,19 @@ env_integer <- function(name, default, minimum = 1L) {
 #'
 #' Integer settings have a minimum of 1 unless described as nonnegative.
 #' An error is raised if executor cores exceed maximum cores, threads per
-#' worker exceed executor cores, or workers times threads exceed maximum cores.
+#' worker exceed executor cores, or workers exceed simultaneous task capacity.
+#' For fixed-size standalone executors, capacity is
+#' `(SPARK_CORES_MAX %/% SPARK_EXECUTOR_CORES) *
+#' (SPARK_EXECUTOR_CORES %/% XGB_NTHREAD)`. This checks configured capacity;
+#' actual availability still depends on cluster resources and other jobs.
+#'
+#' Fitting and prediction set executor `OMP_NUM_THREADS` to `XGB_NTHREAD`,
+#' `OMP_THREAD_LIMIT` to `SPARK_EXECUTOR_CORES`, and `OMP_DYNAMIC` to `FALSE`.
+#' These settings control native threads even when a broadcast booster does
+#' not retain its driver-side thread setting. The process-wide limit allows
+#' multiple tasks to share an executor. In local mode, set these OpenMP
+#' variables in the driver environment before starting Spark; executor
+#' environment settings do not configure the already-running driver JVM.
 #'
 #' @return Invisibly, a named list with elements `chr_workdir`, `int_maxcores`,
 #'   `int_executorcores`, `int_executormem` (a character memory specification),
@@ -176,11 +189,25 @@ spark_environment <- function(
     stop("XGB_NTHREAD cannot exceed SPARK_EXECUTOR_CORES.")
   }
 
-  if (
-    list_environ$int_nworkers * list_environ$int_nthreads >
-      list_environ$int_maxcores
-  ) {
-    stop("XGB_NUM_WORKERS * XGB_NTHREAD cannot exceed SPARK_CORES_MAX.")
+  # Count whole tasks within whole executors.
+  int_executors <- list_environ$int_maxcores %/% list_environ$int_executorcores
+  int_slots_per_executor <- list_environ$int_executorcores %/%
+    list_environ$int_nthreads
+  num_slots <- as.double(int_executors) * int_slots_per_executor
+  if (list_environ$int_nworkers > num_slots) {
+    stop(
+      sprintf(
+        paste0(
+          "XGB_NUM_WORKERS=%d exceeds the configured capacity of %d ",
+          "simultaneous tasks (%d executors, %d tasks per executor)."
+        ),
+        list_environ$int_nworkers,
+        num_slots,
+        int_executors,
+        int_slots_per_executor
+      ),
+      call. = FALSE
+    )
   }
 
   # Return settings for explicit access in the calling function.
@@ -241,21 +268,30 @@ spark_environment <- function(
 #'   `eta` must be at most 1; sampling fractions must be in (0, 1].
 #'   Invalid grids are rejected before connecting to Spark. Lists are not
 #'   accepted. `gamma`, `alpha`, and `max_bin` are fixed at 0, 0, and 256.
+#' @param passthrough Optional character vector of additional predictor names
+#'   to retain in the final prediction output. Defaults to NULL. Input must
+#'   have one row per site_id and time. Names are saved with model metadata.
 #' @param ... Reserved for future use. Currently ignored.
 #' @details
 #' Requires the sparklyr and DBI packages, a working Spark installation, and
 #' compatible XGBoost4J-Spark JARs. A nonempty `XGBOOST_JARS` environment
 #' variable supplies JAR paths through `sparklyr.shell.jars`; otherwise the
 #' Maven coordinate from [spark_environment()] is used. See that helper for
-#' resource limits, boosting rounds, seed, warehouse path, and row-limit
-#' settings. A positive row limit uses SQL `LIMIT` without an ordering clause.
+#' resource limits, executor OpenMP settings, boosting rounds, seed, warehouse
+#' path, and row-limit settings. A positive row limit uses SQL `LIMIT` without
+#' an ordering clause. During fitting, Spark checks barrier task capacity at
+#' 5-second intervals and aborts after 24 consecutive failed checks. This
+#' bounds capacity checks, not total job runtime.
 #'
 #' Models use CPU histogram training with squared-error loss. Unless overridden
 #' by `params`, maximum depth is 8, learning rate is 0.1, and row and column
 #' sampling fractions are 0.8. Feature vectors are made dense so zero values
 #' remain explicit. Each fold's native
 #' booster is saved immediately after fitting, before held-out prediction.
-#' The Spark connection is disconnected on exit, including on error.
+#' Each call creates a uniquely named Spark application and disconnects its
+#' connection on exit, including on error. An active connection to the same
+#' master in the current R session raises an error before connecting. Close
+#' that connection explicitly or use a separate R session.
 #'
 #' Within each repeat, held-out predictions are row-bound across folds. Repeats
 #' are then left-joined by `site_id` and `time`, retaining identifiers and the
@@ -298,11 +334,24 @@ fit_xgb_spark <- function(
   dvar,
   stage = "base",
   params = data.frame(),
+  passthrough = NULL,
   ...
 ) {
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
+  # Validate passthrough columns before opening a Spark connection.
+  checkmate::assert_character(
+    passthrough, any.missing = FALSE, unique = TRUE, null.ok = TRUE
+  )
+  checkmate::assert_subset(passthrough, xvar)
+  checkmate::assert_disjunct(
+    passthrough,
+    c(
+      "site_id", "time", "lon", "lat", yvar, "label", "features", "prediction",
+      sprintf("%s_%03d", stage, seq_along(rset))
+    )
+  )
   # Validate model settings before opening a Spark connection.
   df_params_default <- data.frame(
     num_round = config$int_nround,
@@ -380,15 +429,45 @@ fit_xgb_spark <- function(
   )
   config_base[["spark.sql.parquet.compression.codec"]] <- "zstd"
   config_base[["spark.task.cpus"]] <- as.character(config$int_nthreads)
+  # Bound native threads in executor processes.
+  config_base[["spark.executorEnv.OMP_NUM_THREADS"]] <- as.character(
+    config$int_nthreads
+  )
+  config_base[["spark.executorEnv.OMP_THREAD_LIMIT"]] <- as.character(
+    config$int_executorcores
+  )
+  config_base[["spark.executorEnv.OMP_DYNAMIC"]] <- "FALSE"
+  # Limit repeated checks for unavailable barrier task slots.
+  config_base[[
+    "spark.scheduler.barrier.maxConcurrentTasksCheck.interval"
+  ]] <- "5s"
+  config_base[[
+    "spark.scheduler.barrier.maxConcurrentTasksCheck.maxFailures"
+  ]] <- "24"
   config_base[["sparklyr.shell.driver-memory"]] <- "8g"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
+  # Do not reuse or disconnect a connection owned by the caller.
+  sc_existing <- sparklyr::spark_connection_find(master = master)
+  if (length(sc_existing) > 0L) {
+    stop(
+      paste0(
+        "An active Spark connection already exists for this master. ",
+        "Run this function in a separate R session or explicitly close ",
+        "the existing connection first."
+      ),
+      call. = FALSE
+    )
+  }
+  chr_app_name <- basename(tempfile(
+    pattern = paste0("beethoven-", Sys.getpid(), "-")
+  ))
   message("Connecting to Spark...")
   sc <- sparklyr::spark_connect(
     master = master,
     spark_home = home,
     config = config_base,
-    app_name = "beethoven-devel"
+    app_name = chr_app_name
   )
   on.exit(
     {
@@ -737,6 +816,19 @@ fit_xgb_spark <- function(
     init = list_base_xgb_pred[[1L]]
   )
   # ----------------------------------------------------------------------------
+  # Append selected input covariates once, after combining all learners.
+  if (length(passthrough) > 0L) {
+    tbl_passthrough <- dplyr::tbl(sc, chr_feat_merge_sptmpl) |>
+      dplyr::select(tidyselect::all_of(
+        c("site_id", "time", passthrough)
+      ))
+    tbl_base_xgb_pred <- dplyr::left_join(
+      tbl_base_xgb_pred,
+      tbl_passthrough,
+      by = c("site_id", "time")
+    )
+  }
+  # ----------------------------------------------------------------------------
   # Write the complete prediction table as one Parquet dataset.
   sparklyr::spark_write_parquet(
     tbl_base_xgb_pred,
@@ -761,7 +853,8 @@ fit_xgb_spark <- function(
       index = dplyr::bind_rows(list_base_xgb_model),
       xvar = chr_feat_merge_xvar,
       yvar = yvar,
-      stage = stage
+      stage = stage,
+      passthrough = passthrough
     )
   ))
 }
@@ -871,6 +964,7 @@ unpersist <- function(tables) {
 #' @param config Configuration list, such as that returned by
 #'   [spark_environment()], containing `int_maxrows`. A value of 0 applies no
 #'   row limit; a positive value applies SQL `LIMIT` without an ordering clause.
+#' @param passthrough Optional predictor names to retain as ordinary columns.
 #' @details
 #' Predictors are temporarily renamed to `feature_0001`, `feature_0002`, and
 #' so on before vector assembly. Vectors are converted to dense form through
@@ -887,13 +981,20 @@ assemble_xgb_features <- function(
   chr_feat_merge_sptmpl,
   chr_feat_merge_xvar,
   yvar = NULL,
-  config
+  config,
+  passthrough = NULL
 ) {
   # ----------------------------------------------------------------------------
   # Replace predictor variable names with generic "feature_" labels.
   chr_feat_merge_xalias <- sprintf(
     "feature_%04d",
     seq_along(chr_feat_merge_xvar)
+  )
+  # ----------------------------------------------------------------------------
+  # Retain selected predictor aliases under their original column names.
+  chr_passthrough_alias <- stats::setNames(
+    chr_feat_merge_xalias[match(passthrough, chr_feat_merge_xvar)],
+    passthrough
   )
   # ----------------------------------------------------------------------------
   # Define remapping of variable names to "feature_" labels.
@@ -953,7 +1054,8 @@ assemble_xgb_features <- function(
         "lon",
         "lat",
         if (!is.null(yvar)) "label",
-        "features"
+        "features",
+        chr_passthrough_alias
       )
     ))
   # ----------------------------------------------------------------------------
@@ -1012,8 +1114,12 @@ assemble_xgb_features <- function(
 #'   overwrite mode. A usable path must be supplied despite the `NULL` default.
 #'   The directory must be accessible to Spark and R and separate from input
 #'   data and model files.
+#' @param passthrough Predictor names to retain in the prediction output.
+#'   Defaults to models$passthrough, or NULL for older model metadata.
+#'   Explicit NULL omits passthrough columns from the output.
 #' @details
-#' Uses the same Spark and XGBoost JAR configuration as [fit_xgb_spark()].
+#' Uses the same Spark, executor OpenMP, and XGBoost JAR configuration as
+#' [fit_xgb_spark()], except for fitting-only barrier capacity checks.
 #' Native boosters are wrapped as Spark regression models without reading
 #' Spark model metadata. Features are made dense to preserve zero values.
 #' Prediction covers all input rows, regardless of `XGB_MAX_ROWS`.
@@ -1023,8 +1129,11 @@ assemble_xgb_features <- function(
 #' mean is calculated row by row without caching the full grid, aggregating
 #' by identifiers, or joining repeat-specific tables. The saved dataset
 #' contains `site_id`, `time`, `lon`, `lat`, and one prediction column per
-#' repeat, such as `base_001` or `meta_001`. The Spark connection is
-#' disconnected on exit, including on error.
+#' repeat, such as `base_001` or `meta_001`. Each call creates a uniquely named
+#' Spark application and disconnects its connection on exit, including on
+#' error. An active connection to the same master in the current R session
+#' raises an error before connecting. Close that connection explicitly or
+#' use a separate R session.
 #'
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
@@ -1037,12 +1146,21 @@ predict_xgb_spark <- function(
   database = "duckdb",
   input = NULL,
   models,
-  pred = NULL
+  pred = NULL,
+  passthrough = models$passthrough
 ) {
   # ----------------------------------------------------------------------------
   # Group saved fold models by resampling repeat.
   list_model_index <- split(models$index, models$index$rset)
   chr_ids <- c("site_id", "time", "lon", "lat")
+  checkmate::assert_character(
+    passthrough, any.missing = FALSE, unique = TRUE, null.ok = TRUE
+  )
+  checkmate::assert_subset(passthrough, models$xvar)
+  checkmate::assert_disjunct(
+    passthrough,
+    c(chr_ids, "label", "features", "prediction", models$index$prediction)
+  )
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
@@ -1068,14 +1186,37 @@ predict_xgb_spark <- function(
   )
   config_base[["spark.sql.parquet.compression.codec"]] <- "zstd"
   config_base[["spark.task.cpus"]] <- as.character(config$int_nthreads)
+  # Bound native threads in executor processes.
+  config_base[["spark.executorEnv.OMP_NUM_THREADS"]] <- as.character(
+    config$int_nthreads
+  )
+  config_base[["spark.executorEnv.OMP_THREAD_LIMIT"]] <- as.character(
+    config$int_executorcores
+  )
+  config_base[["spark.executorEnv.OMP_DYNAMIC"]] <- "FALSE"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
+  # Do not reuse or disconnect a connection owned by the caller.
+  sc_existing <- sparklyr::spark_connection_find(master = master)
+  if (length(sc_existing) > 0L) {
+    stop(
+      paste0(
+        "An active Spark connection already exists for this master. ",
+        "Run this function in a separate R session or explicitly close ",
+        "the existing connection first."
+      ),
+      call. = FALSE
+    )
+  }
+  chr_app_name <- basename(tempfile(
+    pattern = paste0("beethoven-", Sys.getpid(), "-")
+  ))
   message("Connecting to Spark...")
   sc <- sparklyr::spark_connect(
     master = master,
     spark_home = home,
     config = config_base,
-    app_name = "beethoven-devel"
+    app_name = chr_app_name
   )
   on.exit(
     {
@@ -1105,7 +1246,8 @@ predict_xgb_spark <- function(
     chr_feat_merge_sptmpl = chr_feat_merge_sptmpl,
     chr_feat_merge_xvar = chr_feat_merge_xvar,
     yvar = NULL,
-    config = config
+    config = config,
+    passthrough = passthrough
   )
   # ----------------------------------------------------------------------------
   # Chain row-preserving transforms so each input partition can flow through
@@ -1176,7 +1318,9 @@ predict_xgb_spark <- function(
   # ----------------------------------------------------------------------------
   # Drop features only after all learners have predicted the same input rows.
   tbl_grid_pred <- tbl_grid_pred |>
-    dplyr::select(tidyselect::all_of(c(chr_ids, chr_grid_predictions)))
+    dplyr::select(tidyselect::all_of(
+      c(chr_ids, chr_grid_predictions, passthrough)
+    ))
   # ----------------------------------------------------------------------------
   # Persist full-grid predictions and return paths for the next workflow step.
   message("Writing grid predictions to Parquet...")

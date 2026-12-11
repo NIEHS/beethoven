@@ -11,10 +11,12 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        "output/plots/gg_train_meta_oof_observed.png",
-        "output/plots/gg_grid_meta_mean.png",
-        "output/plots/gg_grid_meta_members.png",
-        "output/plots/gg_grid_meta_timeseries.png"
+        gg_train_meta_oof_observed="output/plots/gg_train_meta_oof_observed.png",
+        gg_grid_meta_mean="output/plots/gg_grid_meta_mean.png",
+        gg_grid_meta_members="output/plots/gg_grid_meta_members.png",
+        gg_grid_meta_timeseries="output/plots/gg_grid_meta_timeseries.png",
+        gg_grid_meta_daily="output/plots/gg_grid_meta_daily.gif",
+        gg_grid_meta_hourly="output/plots/gg_grid_meta_hourly.gif"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

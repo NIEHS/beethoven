@@ -25,17 +25,28 @@ Static covariate artifacts use `_sp`: `db_train_feat_<source>_sp` and `db_grid_f
 
 ## Manifests and data files
 
-A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. AQS observations, grid indices, and hourly/daily source covariates use batch names matching `chr_init_stamp_tmpl`; training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and source covariates use `chr_grid_stamp_tmpl` (24 hours). Training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
 
-Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, and learner stage. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
+Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, learner stage, and passthrough selection. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
 
-CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`; evaluation artifacts use `dt_<learner>_xgb_eval`. Initialization and download metadata retain their `*_init_*` and `list_dl_*` names because they are shared across domains.
+Base OOF and grid prediction datasets also carry the 16 selected covariates listed in the [script guide](../inst/scripts/README.md#covariate-passthrough). They are added to the existing prediction write rather than saved as a separate merged dataset. Meta fitting reads those columns alongside base predictions and coordinates. Meta passthrough defaults to `NULL`, so those raw covariates are not retained in the final meta prediction output.
+
+CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`; evaluation artifacts use `dt_<learner>_xgb_eval`. Calendar metadata retain `*_init_*` names and downloads use `list_dl_*`. Hourly batching uses two sets of four objects under `output/init/`:
+
+| Object | Training features | Grid |
+| --- | --- | --- |
+| Full hourly sequence | `chr_feat_index_tmpl.qs` | `chr_grid_index_tmpl.qs` |
+| Hours grouped into batches | `list_feat_index_tmpl.qs` | `list_grid_index_tmpl.qs` |
+| Start/end boundaries | `list_feat_stamp_tmpl.qs` | `list_grid_stamp_tmpl.qs` |
+| Batch names | `chr_feat_stamp_tmpl.qs` | `chr_grid_stamp_tmpl.qs` |
+
+The old shared `chr_init_index_tmpl.qs`, `list_init_index_tmpl.qs`, `list_init_stamp_tmpl.qs`, and `chr_init_stamp_tmpl.qs` are no longer produced or consumed by the current rules.
 
 ## Directory layout
 
 ```text
 output/
-├── init/                       # Calendar dates, years, hourly batches, and boundaries
+├── init/                       # Shared calendar; separate feature/grid batches
 ├── download/                   # Download manifests; source files remain in input/
 ├── train/
 │   ├── sites/                  # sf_train_sites_sp.qs
@@ -52,7 +63,7 @@ output/
 │   │   ├── hms/                # HMS batches
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
-│   │   └── merge/              # Joined training Parquet data by time batch
+│   │   └── merge/              # Joined training Parquet data by 240-hour batch
 │   └── pred/
 │       ├── base/oof/           # Manifest, data/, and data_by_model/
 │       └── meta/oof/           # Manifest, data/, and data_by_model/
@@ -70,18 +81,26 @@ output/
 │   │   ├── hms/                # HMS batches
 │   │   ├── gmted/              # Statistic/buffer cache files
 │   │   ├── spacetime/          # Derived hourly spacetime data
-│   │   └── merge/              # Joined grid Parquet data by time batch
+│   │   └── merge/              # Joined grid Parquet data by 24-hour batch
 │   └── pred/
 │       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
 │       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
 ├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
 ├── eval/{base,meta}/           # Evaluation tables
-└── plots/                      # Four PNG outputs declared by g01_plot.smk
+└── plots/                      # Four PNGs and two GIFs declared by g01_plot.smk
 ```
 
 ## Tracking and referenced data
 
 Only this README is tracked under `output/`; generated data and plots remain ignored by [.gitignore](../.gitignore). A QS path manifest does not contain the Parquet data itself. Its referenced files must remain available to downstream rules.
 
-For the four PNG filenames and their plotting behavior, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots).
+For all six plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the five plotting rules with a shared `plot_slot` resource.
+
+## Retention and cleanup
+
+Compare completed manifests with their referenced files after the producing jobs finish. A missing manifest during a run does not establish that its Parquet files are unused. Keep the current feature datasets, native boosters, and model metadata needed by downstream jobs.
+
+The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
+
+Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older files behind after a rerun. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS and static caches unless recalculation is acceptable. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.

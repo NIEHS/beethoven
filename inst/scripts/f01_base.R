@@ -13,8 +13,10 @@ db_grid_feat_sptmpl <- qs2::qs_read(snakemake@input[["db_grid_feat_sptmpl"]])
 
 ################################################################################
 # Set Spark cluster environmental variables.
-Sys.setenv("SPARK_CORES_MAX" = 128L)
-Sys.setenv("SPARK_EXECUTOR_MEMORY" = "8g")
+Sys.setenv(
+  SPARK_CORES_MAX = "256",
+  SPARK_EXECUTOR_MEMORY = "8g"
+)
 
 ################################################################################
 # Import Spark connection details.

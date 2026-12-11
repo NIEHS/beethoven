@@ -1,7 +1,5 @@
 ################################################################################
-# Development script for spark-dispatched XGBoost meta learner models.
-# Mitchell Manware
-# 20 October 2026
+# Fit spark-dispatched XGBoost meta learner models.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -37,15 +35,26 @@ Sys.setenv(
   XGB_NUM_ROUND = "100"
 )
 ################################################################################
-# Extract base learner column names from parquet file.
-chr_train_pred_base_names <- grep(
-  "base_",
+# Extract meta predictors, including any retained base covariates.
+chr_meta_xvar <- setdiff(
   arrow::open_dataset(
     db_train_pred_base_oof_sptmpl,
     format = "parquet",
     unify_schemas = TRUE
   )$schema$names,
-  value = TRUE
+  c(list_base_params_static$dvar, list_base_params_static$yvar)
+)
+
+################################################################################
+# Define and sample hyperparameter search grid.
+df_meta_params_grid <- data.frame(
+  max_depth = rep(4L, length(list_meta_cv_idx)),
+  min_child_weight = 1,
+  eta = 0.05,
+  num_round = 100L,
+  subsample = 1,
+  colsample_bytree = 1,
+  lambda = 1
 )
 
 ################################################################################
@@ -59,10 +68,11 @@ list_meta_xgb_fit <- fit_xgb_spark(
   pred = "output/train/pred/meta/oof/data/",
   model = "output/model/meta/",
   rset = list_meta_cv_idx,
-  xvar = c("lon", "lat", chr_train_pred_base_names),
+  xvar = chr_meta_xvar,
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,
-  stage = "meta"
+  stage = "meta",
+  params = df_meta_params_grid
 )
 
 ################################################################################

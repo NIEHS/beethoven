@@ -8,8 +8,8 @@ library(amadeusdb)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_grid_index_tmpl <- qs2::qs_read(snakemake@input[["list_grid_index_tmpl"]])
+chr_grid_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_grid_stamp_tmpl"]])
 sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 
 ################################################################################
@@ -23,10 +23,10 @@ dyn.load(
 ################################################################################
 # Calculate daily HMS covariates within each initialized time batch.
 list_grid_feat_hms_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_grid_index_tmpl),
   function(i) {
-    chr_batch_dates <- unique(substr(list_init_index_tmpl[[i]], 1L, 10L))
-    message("Processing HMS batch ", i, "/", length(list_init_index_tmpl))
+    chr_batch_dates <- unique(substr(list_grid_index_tmpl[[i]], 1L, 10L))
+    message("Processing HMS batch ", i, "/", length(list_grid_index_tmpl))
     amadeusdb::sedona_hms(
       date = as.character(beethoven::fl_dates(chr_batch_dates)),
       input = file.path(chr_config_dir, "hms", "data_files"),
@@ -38,7 +38,7 @@ list_grid_feat_hms_sptmpl <- lapply(
     )
   }
 )
-names(list_grid_feat_hms_sptmpl) <- chr_init_stamp_tmpl
+names(list_grid_feat_hms_sptmpl) <- chr_grid_stamp_tmpl
 
 ################################################################################
 qs2::qs_save(

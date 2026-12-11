@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(ggplot2)
-library(grDevices)
 
 ################################################################################
 # Import configured variables and inputs.

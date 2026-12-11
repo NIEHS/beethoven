@@ -3,8 +3,8 @@
 rule prepare_train_obs_aqs:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
-        list_init_stamp_tmpl="output/init/list_init_stamp_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_feat_stamp_tmpl="output/init/list_feat_stamp_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         list_dl_aqs="output/download/list_dl_aqs.qs",
         list_dl_geos=ancient("output/download/list_dl_geos.qs"),
         list_dl_hrrr=ancient("output/download/list_dl_hrrr.qs"),
@@ -31,13 +31,14 @@ rule prepare_train_obs_aqs:
 # --- GEOS -----------------------------------------------------------------------------
 rule prepare_train_feat_geos:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
         list_dl_geos="output/download/list_dl_geos.qs"
 
     output:
-        db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs"
+        db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs",
+        list_iter_geos="output/train/feat/list_iter_geos.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -51,13 +52,14 @@ rule prepare_train_feat_geos:
 # --- HRRR -----------------------------------------------------------------------------
 rule prepare_train_feat_hrrr:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
         list_dl_hrrr="output/download/list_dl_hrrr.qs"
 
     output:
-        db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs"
+        db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",
+        list_iter_hrrr="output/train/feat/list_iter_hrrr.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -72,8 +74,8 @@ rule prepare_train_feat_hrrr:
 # --- HMS ------------------------------------------------------------------------------
 rule prepare_train_feat_hms:
     input:
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
         list_dl_hms="output/download/list_dl_hms.qs"
 
@@ -100,7 +102,8 @@ rule prepare_train_feat_gmted:
         list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
-        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs"
+        db_train_feat_gmted_sp="output/train/feat/db_train_feat_gmted_sp.qs",
+        list_iter_gmted="output/train/feat/list_iter_gmted.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
@@ -191,8 +194,8 @@ rule prepare_train_feat_population:
 rule prepare_train_feat_spacetime:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
-        list_init_index_tmpl="output/init/list_init_index_tmpl.qs",
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs"
 
     output:
@@ -210,7 +213,7 @@ rule prepare_train_feat_spacetime:
 # --- Merge ----------------------------------------------------------------------------
 rule prepare_train_feat:
     input:
-        chr_init_stamp_tmpl="output/init/chr_init_stamp_tmpl.qs",
+        chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         db_train_obs_aqs_sptmpl="output/train/feat/db_train_obs_aqs_sptmpl.qs",
         db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs",
         db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",

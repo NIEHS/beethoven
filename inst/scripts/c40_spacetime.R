@@ -8,8 +8,8 @@ library(beethoven)
 ################################################################################
 # Import configured inputs.
 chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
-list_init_index_tmpl <- qs2::qs_read(snakemake@input[["list_init_index_tmpl"]])
-chr_init_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_init_stamp_tmpl"]])
+list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
+chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
@@ -20,23 +20,23 @@ date_trend[2] <- date_trend[2] + 1
 ################################################################################
 # Calculate and write each initialized batch.
 list_train_feat_spacetime_sptmpl <- lapply(
-  seq_along(list_init_index_tmpl),
+  seq_along(list_feat_index_tmpl),
   function(i) {
     chr_parquet <- file.path(
       "output/train/feat/spacetime",
-      paste0("spacetime_", chr_init_stamp_tmpl[i], ".parquet")
+      paste0("spacetime_", chr_feat_stamp_tmpl[i], ".parquet")
     )
     if (file.exists(chr_parquet)) {
-      message("Skipping spacetime batch: ", chr_init_stamp_tmpl[i])
+      message("Skipping spacetime batch: ", chr_feat_stamp_tmpl[i])
     } else {
       message(
         "Calculating spacetime batch ",
         i,
         "/",
-        length(list_init_index_tmpl)
+        length(list_feat_index_tmpl)
       )
       chr_batch_dates <- unique(
-        substr(list_init_index_tmpl[[i]], 1L, 10L)
+        substr(list_feat_index_tmpl[[i]], 1L, 10L)
       )
       beethoven::calculate_spacetime(
         locs = sf_train_sites_sp,
@@ -50,7 +50,7 @@ list_train_feat_spacetime_sptmpl <- lapply(
     chr_parquet
   }
 )
-names(list_train_feat_spacetime_sptmpl) <- chr_init_stamp_tmpl
+names(list_train_feat_spacetime_sptmpl) <- chr_feat_stamp_tmpl
 
 ################################################################################
 # Save the named list of batch paths.
