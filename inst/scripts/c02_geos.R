@@ -25,63 +25,34 @@ dyn.load(
 df_iter_aqc <- data.frame(
   asset = "aqc_tavg_1hr_g1440x721_v1",
   variable = c(
-    "CO",
-    "NO2",
-    "O3",
-    "SO2"
+    "CO", # Combustion tracer; already calculated
+    "NO2", # Combustion and nitrate precursor; already calculated
+    "O3", # Photochemical conditions
+    "SO2" # Sulfate precursor
   )
 )
 df_iter_chm <- data.frame(
   asset = "chm_tavg_1hr_g1440x721_v1",
   variable = c(
-    "ACET",
-    "ALD2",
-    "ALK4",
-    "BCPI",
-    "BCPO",
-    "BENZ",
-    "C2H6",
-    "C3H8",
-    "CH4",
-    "DST1",
-    "DST2",
-    "DST3",
-    "DST4",
-    "EOH",
-    "H2O2",
-    "HCHO",
-    "HNO3",
-    "HNO4",
-    "ISOP",
-    "MACR",
-    "MEK",
-    "MVK",
-    "N2O5",
-    "NH3",
-    "NH4",
-    "NIT",
-    "NO",
-    "NOy",
-    "OCPI",
-    "OCPO",
-    "PAN",
-    "PM25_RH35_GCC",
-    "PM25_RH35_GOCART",
-    "PM25bc_RH35_GCC",
-    "PM25du_RH35_GCC",
-    "PM25ni_RH35_GCC",
-    "PM25oc_RH35_GCC",
-    "PM25soa_RH35_GCC",
-    "PM25ss_RH35_GCC",
-    "PM25su_RH35_GCC",
-    "PRPE",
-    "RCHO",
-    "SALA",
-    "SALC",
-    "SOAP",
-    "SOAS",
-    "TOLU",
-    "XYLE"
+    "PM25_RH35_GCC", # Total PM2.5; already calculated
+    "PM25_RH35_GOCART", # Alternative modeled total PM2.5
+    "PM25bc_RH35_GCC", # Black carbon
+    "PM25du_RH35_GCC", # Fine dust
+    "PM25ni_RH35_GCC", # Nitrate
+    "PM25oc_RH35_GCC", # Organic carbon
+    "PM25soa_RH35_GCC", # Secondary organic aerosol
+    "PM25ss_RH35_GCC", # Sea salt
+    "PM25su_RH35_GCC", # Sulfate
+    "NH3", # Ammonia: secondary inorganic aerosol precursor
+    "NH4", # Ammonium aerosol
+    "HNO3", # Nitric acid: nitrate formation
+    "N2O5", # Nighttime nitrate chemistry
+    "H2O2", # Oxidant relevant to sulfate formation
+    "HCHO", # Indicator of VOC oxidation
+    "ISOP", # Biogenic organic aerosol precursor
+    "TOLU", # Aromatic organic aerosol precursor
+    "XYLE", # Aromatic organic aerosol precursor
+    "PAN" # Reactive nitrogen transport and photochemical aging
   )
 )
 df_iter_geos <- rbind(df_iter_aqc, df_iter_chm)
