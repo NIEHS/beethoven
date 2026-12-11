@@ -1,7 +1,5 @@
 ################################################################################
-# Development script for spark-dispatched XGBoost meta learner models.
-# Mitchell Manware
-# 20 October 2026
+# Fit spark-dispatched XGBoost meta learner models.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -49,14 +47,14 @@ chr_meta_xvar <- setdiff(
 
 ################################################################################
 # Define and sample hyperparameter search grid.
-df_meta_params_grid <- expand.grid(
-  max_depth = c(3L, 4L, 6L),
+df_meta_params_grid <- data.frame(
+  max_depth = rep(4L, length(list_meta_cv_idx)),
   min_child_weight = 1,
   eta = 0.05,
-  num_round = c(100L, 200L),
+  num_round = 100L,
   subsample = 1,
   colsample_bytree = 1,
-  lambda = c(1, 10)
+  lambda = 1
 )
 
 ################################################################################
@@ -69,7 +67,7 @@ list_meta_xgb_fit <- fit_xgb_spark(
   input = db_train_pred_base_oof_sptmpl,
   pred = "output/train/pred/meta/oof/data/",
   model = "output/model/meta/",
-  rset = rep(list_meta_cv_idx[1], nrow(df_meta_params_grid)),
+  rset = list_meta_cv_idx,
   xvar = chr_meta_xvar,
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,

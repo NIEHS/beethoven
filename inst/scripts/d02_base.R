@@ -1,7 +1,5 @@
 ################################################################################
-# Development script for spark-dispatched XGBoost base learner models.
-# Mitchell Manware
-# 27 October 2026
+# Fit spark-dispatched XGBoost base learner models.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -36,14 +34,14 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
 # Define and sample hyperparameter search grid; split to list.
-df_base_params_grid <- expand.grid(
-  max_depth = c(8L, 10L),
+df_base_params_grid <- data.frame(
+  max_depth = rep(10L, length(list_base_cv_idx)),
   min_child_weight = 1,
   eta = 0.2,
-  num_round = c(300L, 500L),
+  num_round = 300L,
   subsample = 1,
   colsample_bytree = 1,
-  lambda = c(1, 10, 30)
+  lambda = 30
 )
 
 ################################################################################
@@ -84,7 +82,7 @@ list_base_xgb_fit <- fit_xgb_spark(
   input = db_train_feat_sptmpl,
   pred = "output/train/pred/base/oof/data/",
   model = "output/model/base/",
-  rset = rep(list_base_cv_idx[1], nrow(df_base_params_grid)),
+  rset = list_base_cv_idx,
   xvar = list_base_params_static$xvar,
   yvar = list_base_params_static$yvar,
   dvar = list_base_params_static$dvar,

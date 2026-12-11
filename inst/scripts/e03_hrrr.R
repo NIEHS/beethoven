@@ -45,6 +45,22 @@ mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
   function(i) {
+    # Reuse existing joined Parquet files for this batch.
+    chr_join_dir <- file.path(
+      "output/grid/feat/hrrr/join",
+      chr_grid_stamp_tmpl[i]
+    )
+    chr_join_parquet <- list.files(
+      chr_join_dir,
+      pattern = "\\.parquet$",
+      full.names = TRUE,
+      recursive = TRUE
+    )
+    if (length(chr_join_parquet) > 0L) {
+      message("Skipping existing HRRR join batch ", i)
+      return(chr_join_parquet)
+    }
+    # Extract or reuse raw HRRR variables for this batch.
     df_times <- data.frame(
       time = as.POSIXct(
         list_grid_index_tmpl[[i]],
@@ -102,12 +118,10 @@ list_grid_feat_hrrr_sptmpl <- lapply(
       character(1),
       "variable"
     )
+    # Join variables and return the newly written Parquet paths.
     amadeusdb::join_variables(
       input = list_batch_hrrr,
-      output = file.path(
-        "output/grid/feat/hrrr/join",
-        chr_grid_stamp_tmpl[i]
-      ),
+      output = chr_join_dir,
       by = c("site_id", "time")
     )
   }
