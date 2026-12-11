@@ -14,20 +14,31 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 | `chr_config_dir` | `beethoven/beethoven/input/` | Shared source-data and boundary-cache root, resolved relative to `$HOME` by the rules. GEOS extraction reads its collection subdirectories beneath this root; the CONUS boundary is cached under `conus/`. |
 | `int_config_batch240` | `240` | Consecutive UTC hours per AQS/training feature batch (10 days). |
 | `int_config_batch24` | `24` | Consecutive UTC hours per grid index, extraction, and merge batch (one day). |
-| `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters used by training and grid GMTED, gRoads, and population calculations. HMS calculation explicitly passes `radius = 0`. |
-| `int_base_iter` | `10` | Number of saved base CV repeats; fitting currently reuses the first repeat for every parameter row. |
-| `int_meta_iter` | `5` | Number of saved meta CV repeats; fitting currently reuses the first repeat for every parameter row. |
+| `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters for NLCD, GMTED, gRoads, and population; exponential decay ranges for TRI. NEI uses county totals without a radius, and HMS explicitly passes `radius = 0`. |
+| `int_base_iter` | `10` | Number of base CV repeats and fitted learners, with one parameter row per repeat. |
+| `int_meta_iter` | `5` | Number of meta CV repeats and fitted learners, with one parameter row per repeat. |
 | `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
 
 Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter final batch if needed. The current date range produces 73 training batches and 730 grid batches. Separate `*_feat_*` and `*_grid_*` initialization objects preserve the common study period while allowing different batch sizes. Changing a batch size requires regenerating the affected domain's temporal caches and manifests.
 
-Learner counts come from the parameter grids in `d02_base.R` and `d04_meta.R`, not the CV-repeat settings. Both grids currently contain 12 rows and are used in full. Grid values and the base passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g04_daily.R` and `g05_hourly.R`.
+Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Grid TRI uses 1,000-site chunks set directly in `e22_tri.R`; these are spatial chunks within each reporting year. TRI passes `int_config_radii` as `decay_range`, with the current `amadeus` calculation considering facilities within five times each range (5, 25, and 50 km). See [annual sources](../inst/scripts/README.md#annual-sources) for inventory mapping and PCA behavior.
+
+`d02_base.R` and `d04_meta.R` construct parameter tables with one row per saved CV repeat. Each stage repeats a single hyperparameter setting across its distinct CV repeats, giving 10 base and 5 meta learners. Settings and the base passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g04_daily.R` and `g05_hourly.R`.
 
 ## SLURM launcher
 
 [run.sh](../run.sh) enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
 
-`run.sh` requests one SLURM allocation on the `geo` partition with 100 CPUs and 250 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
+`run.sh` requests one SLURM allocation on the `geo` partition with 100 CPUs and 500 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
+
+The launcher passes Snakemake's `--keep-going`: independent eligible rules can continue after a failure, while rules requiring the failed output remain blocked. To inspect the planned work with the same workflow options without running jobs:
+
+```bash
+snakemake --dry-run --cores 100 --keep-going --resources plot_slot=1 \
+    --use-conda --use-apptainer -p
+```
+
+Snakemake tracks declared manifests, not the Parquet paths stored inside them. Review [tracking and referenced data](../output/README.md#tracking-and-referenced-data) when rebuilding pruned caches or changing the covariate selection.
 
 All five plotting rules declare `resources: plot_slot=1`, and `run.sh` supplies `--resources plot_slot=1`. This permits one plotting job at a time without imposing an order or blocking unrelated rules. It does not allocate memory or limit a plot's CPU threads. Direct Snakemake invocations need the same resource flag to enforce this limit.
 

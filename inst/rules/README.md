@@ -11,7 +11,7 @@ See the [script guide](../scripts/README.md) for processing details, the [output
 | File | Purpose |
 | --- | --- |
 | [a01_initiate.smk](a01_initiate.smk) | Initialize calendar and separate training/grid time batches |
-| [b01_download.smk](b01_download.smk) | Download hourly, daily, and static sources |
+| [b01_download.smk](b01_download.smk) | Download hourly, daily, annual, and static sources |
 | [c01_calculate.smk](c01_calculate.smk) | Calculate monitoring-site covariates |
 | [d01_model.smk](d01_model.smk) | Spatial CV and Spark models |
 | [e01_grid.smk](e01_grid.smk) | Prepare grid and covariates |
@@ -31,9 +31,11 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | initiate | `a` | `initiate_calendar` | Dates, years, and date chunks under `output/init/`. |
 | initiate | `a` | `initiate_batch` | Separate `*_feat_*` (240-hour) and `*_grid_*` (24-hour) indices, batches, and UTC boundaries under `output/init/`. |
 | download | `b` | `download_aqs`, `download_geos`, `download_hrrr`, `download_hms` | Download manifests under `output/download/`. |
+| download | `b` | `download_nlcd`, `download_nei`, `download_tri` | Annual-source download manifests under `output/download/`. |
 | download | `b` | `download_gmted`, `download_koppengeiger`, `download_ecoregions`, `download_groads`, `download_population` | Static-source download manifests under `output/download/`. |
 | train | `c` | `prepare_train_obs_aqs` | Monitoring locations under `output/train/sites/`, observation batches under `output/train/feat/aqs/`, and `db_train_obs_aqs_sptmpl.qs` under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_geos`, `prepare_train_feat_hrrr`, `prepare_train_feat_hms` | Source covariates and path manifests under `output/train/feat/`. |
+| train | `c` | `prepare_train_feat_nlcd`, `prepare_train_feat_nei`, `prepare_train_feat_tri` | Annual Parquet path manifests `db_train_feat_<source>_sptmpl.qs`; TRI also declares `output/train/feat/tri/list_train_feat_tri_pca.qs`. |
 | train | `c` | `prepare_train_feat_gmted` | `output/train/feat/db_train_feat_gmted_sp.qs`, referencing the joined spatial data under `gmted/join/`. |
 | train | `c` | `prepare_train_feat_koppengeiger`, `prepare_train_feat_ecoregions`, `prepare_train_feat_groads`, `prepare_train_feat_population` | One `db_train_feat_<source>_sp.parquet` file per source under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_spacetime` | Derived hourly covariates under `output/train/feat/spacetime/` and their path manifest. |
@@ -42,6 +44,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
 | grid | `e` | `prepare_grid_sites` | Sampled CONUS H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
 | grid | `e` | `prepare_grid_feat_geos`, `prepare_grid_feat_hrrr`, `prepare_grid_feat_hms` | Source covariates and path manifests under `output/grid/feat/`. |
+| grid | `e` | `prepare_grid_feat_nlcd`, `prepare_grid_feat_nei`, `prepare_grid_feat_tri` | Annual Parquet path manifests `db_grid_feat_<source>_sptmpl.qs`; grid TRI paths cover year/site batches. |
 | grid | `e` | `prepare_grid_feat_gmted` | `output/grid/feat/db_grid_feat_gmted_sp.parquet`, containing the joined spatial data. |
 | grid | `e` | `prepare_grid_feat_koppengeiger`, `prepare_grid_feat_ecoregions`, `prepare_grid_feat_groads`, `prepare_grid_feat_population` | One `db_grid_feat_<source>_sp.parquet` file per source under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_spacetime` | Derived hourly covariates under `output/grid/feat/spacetime/` and their path manifest. |
@@ -58,13 +61,15 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 
 ## Dependencies and file tracking
 
-AQS preparation declares and reads all nine download manifests, so it waits for the four hourly/daily sources and all five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Training covariate rules depend on the resulting sites. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
+AQS preparation declares all 12 download manifests as inputs, so it waits for the four hourly/daily sources, three annual sources, and five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Training covariate rules depend on the resulting sites. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
 
 The initialization rules provide a shared calendar and separate batch definitions for training observations/features and the prediction grid. Downstream scripts select the corresponding domain's stamps and manifest entries. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions.
 
-`prepare_grid_sites` depends only on the initialized grid batches, so grid construction can overlap with training. Grid GEOS, HRRR, and GMTED extraction still depend on the training scripts' `list_iter_*` outputs to share variable definitions. `predict_grid_base` requires merged grid features and saved base models, but no meta-model dependency; it can overlap with meta fitting. `predict_grid_meta` waits for both base grid predictions and saved meta models. These dependencies allow overlap without guaranteeing sufficient local or Spark resources for every eligible job.
+`prepare_grid_sites` depends only on the initialized grid batches, so grid construction can overlap with training. Grid GEOS, HRRR, and GMTED extraction depend on the training scripts' `list_iter_*` outputs to share variable definitions. Grid NLCD requires `db_train_feat_nlcd_sptmpl.qs` for the training column schema. Grid TRI requires the saved `list_train_feat_tri_pca.qs` recipes to apply the training transformation. Both feature-merge rules consume their domain's NLCD, NEI, and TRI manifests as annual inputs.
 
-Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations.
+`predict_grid_base` requires merged grid features and saved base models, but no meta-model dependency; it can overlap with meta fitting. `predict_grid_meta` waits for both base grid predictions and saved meta models. These dependencies allow overlap without guaranteeing sufficient local or Spark resources for every eligible job. The launcher's `--keep-going` lets independent branches continue after a failure while dependent rules remain blocked.
+
+Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations. The training TRI recipe file is an explicit rule output and grid TRI input, so updating it schedules the grid transformation again. Deleting Parquet files without invalidating or forcing their manifest-producing rule does not schedule reconstruction automatically; see [tracking and referenced data](../../output/README.md#tracking-and-referenced-data).
 
 `plot_evaluation` depends on training OOF meta predictions and model metadata. The other four plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
 

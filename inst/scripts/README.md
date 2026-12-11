@@ -23,6 +23,9 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [b02_geos.R](b02_geos.R) | Download hourly GEOS-CF collections |
 | [b03_hrrr.R](b03_hrrr.R) | Download hourly HRRR f00/f01 surface files |
 | [b10_hms.R](b10_hms.R) | Download daily HMS smoke polygons |
+| [b20_nlcd.R](b20_nlcd.R) | Download annual NLCD land cover |
+| [b21_nei.R](b21_nei.R) | Download 2017, 2020, and 2023 NEI inventories |
+| [b22_tri.R](b22_tri.R) | Download annual US TRI releases |
 | [b30_gmted.R](b30_gmted.R) | Download seven GMTED elevation statistics |
 | [b31_koppengeiger.R](b31_koppengeiger.R) | Download Koppen-Geiger climate classes |
 | [b32_ecoregions.R](b32_ecoregions.R) | Download EPA Level III ecoregion shapefiles |
@@ -32,6 +35,9 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c02_geos.R](c02_geos.R) | Extract and join GEOS-CF Parquet batches |
 | [c03_hrrr.R](c03_hrrr.R) | Extract and join HRRR variables by time batch |
 | [c10_hms.R](c10_hms.R) | Write daily HMS Parquet batches |
+| [c20_nlcd.R](c20_nlcd.R) | Calculate annual NLCD buffer covariates with common columns |
+| [c21_nei.R](c21_nei.R) | Assign NEI county totals to sites and observation years |
+| [c22_tri.R](c22_tri.R) | Calculate annual TRI releases and save fitted kernel PCA recipes |
 | [c30_gmted.R](c30_gmted.R) | Extract GMTED statistics across buffers |
 | [c31_koppengeiger.R](c31_koppengeiger.R) | Calculate spatial climate-class covariates |
 | [c32_ecoregions.R](c32_ecoregions.R) | Calculate spatial ecoregion covariates |
@@ -47,6 +53,9 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e02_geos.R](e02_geos.R) | Extract and join grid GEOS-CF Parquet batches |
 | [e03_hrrr.R](e03_hrrr.R) | Extract and join grid HRRR variables |
 | [e10_hms.R](e10_hms.R) | Extract daily grid HMS covariates |
+| [e20_nlcd.R](e20_nlcd.R) | Calculate annual grid NLCD with the training column schema |
+| [e21_nei.R](e21_nei.R) | Assign NEI county totals to grid sites and observation years |
+| [e22_tri.R](e22_tri.R) | Calculate grid TRI in site batches and apply training PCA recipes |
 | [e30_gmted.R](e30_gmted.R) | Extract grid elevation statistics by buffer |
 | [e31_koppengeiger.R](e31_koppengeiger.R) | Calculate grid climate-class covariates |
 | [e32_ecoregions.R](e32_ecoregions.R) | Calculate grid ecoregion covariates |
@@ -70,12 +79,12 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 | --- | --- | --- |
 | `00–09` | Hourly data and hourly index preparation | `b01_aqs.R`, `c02_geos.R`, `c03_hrrr.R`, `e01_grid.R` |
 | `10–19` | Daily data | `b10_hms.R`, `c10_hms.R`, `e10_hms.R` |
-| `20–29` | Annual data | Planned: NLCD (`20`), NEI (`21`), and TRI (`22`). |
+| `20–29` | Annual data | NLCD (`20`), NEI (`21`), and TRI (`22`) in each of the `b`, `c`, and `e` tiers |
 | `30–39` | Static data | `b30_gmted.R`, `b31_koppengeiger.R`, `b32_ecoregions.R`, `b33_groads.R`, `b34_population.R` |
 | `40–49` | Derived covariates | `c40_spacetime.R`, `e40_spacetime.R` |
 | `99` | Merge | `c99_merge.R`, `e99_merge.R` |
 
-Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, GMTED through population use `30–34`, and spacetime is `40`. The planned annual tier will expand NLCD and NEI to yearly values and include annual TRI data; annual rules are not yet implemented. Population currently uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
+Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, NLCD through TRI use `20–22`, GMTED through population use `30–34`, and spacetime is `40`. Annual sources enter the `annual` merge inputs with one row per site and observation year. Population uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
 
 The workspace `devel.R` contains interactive checks and is not a pipeline stage. Archived workflows and standalone historical experiments are outside this naming policy.
 
@@ -88,7 +97,7 @@ The workspace `devel.R` contains interactive checks and is not a pipeline stage.
 | AQS observations and training features | `int_config_batch240` | 240 hours (10 days) | `chr_feat_index_tmpl`, `list_feat_index_tmpl`, `list_feat_stamp_tmpl`, `chr_feat_stamp_tmpl` |
 | Prediction grid | `int_config_batch24` | 24 hours (one day) | `chr_grid_index_tmpl`, `list_grid_index_tmpl`, `list_grid_stamp_tmpl`, `chr_grid_stamp_tmpl` |
 
-Each set contains the full hourly sequence, grouped hours, start/end boundaries, and batch names, saved as `.qs` files under `output/init/`. Batch names use `YYYYMMDDHHMM_YYYYMMDDHHMM`; the start is inclusive and the end is exclusive. The final batch can be shorter. Both domains cover the same 17,520 hours in 2018–2019, using 73 training batches and 730 grid batches. Observations, source extraction, indices, and merging use the appropriate domain's definitions. A different grid batch size does not require changing the training batch contents.
+Each set contains the full hourly sequence, grouped hours, start/end boundaries, and batch names, saved as `.qs` files under `output/init/`. Batch names use `YYYYMMDDHHMM_YYYYMMDDHHMM`; the start is inclusive and the end is exclusive. The final batch can be shorter. Both domains cover the same 17,520 hours in 2018–2019, using 73 training batches and 730 grid batches. Observations, hourly/daily source extraction, indices, and merging use the appropriate domain's definitions. Annual sources are calculated by year; grid TRI additionally splits sites into batches of 1,000. A different grid time-batch size does not require changing the training batch contents or recalculating annual source data for unchanged sites and years.
 
 ## Monitoring observations
 
@@ -97,6 +106,26 @@ Each set contains the full hourly sequence, grouped hours, start/end boundaries,
 Among QC-passing rows, the script selects one parameter occurrence code (POC) per site across the full study period, preferring the most distinct observed hours and breaking ties with the lowest POC. Hours available only from other POCs are discarded. Exact duplicate output rows are removed before checking for unique site-time observations and deriving monitoring locations. Each observation batch is saved beneath `output/train/feat/aqs/`, with paths in `output/train/feat/db_train_obs_aqs_sptmpl.qs`. Existing batch files are reused, so regenerate them after changing QC or POC selection and rerun the affected downstream stages.
 
 ## Covariates
+
+### Annual sources
+
+The `b20`–`b22`, `c20`–`c22`, and `e20`–`e22` scripts download and prepare NLCD, NEI, and TRI. Both domains save long tables keyed by `site_id` and `year`, with predictors in columns. Each `db_<domain>_feat_<source>_sptmpl.qs` manifest lists the annual Parquet files consumed by `join_covariates(annual = ...)`; the tables need not be combined into a single file before joining.
+
+| Source | Download and calculation | Annual predictors |
+| --- | --- | --- |
+| NLCD | Land-cover rasters for the configured study years; calculate each configured buffer radius | Land-cover classes at each radius |
+| NEI | Download inventories for 2017, 2020, and 2023; current processing uses 2017 and 2020 county totals | One `TRF_NEINP_0_00000` value per site/year |
+| TRI | US releases for the configured study years; fugitive and stack air releases weighted at each configured decay range | Five kernel principal components per range, currently 15 predictors |
+
+NLCD training takes the union of columns across years, adding absent class columns as zero while preserving existing missing values. Grid NLCD reads the training manifest to match that schema, fills absent classes with zero, and drops grid-only columns. Existing annual files are reused when their columns match; schema changes trigger rewriting.
+
+NEI assigns the latest supported inventory to each observation year: 2017 for 2017–2019 and 2020 for 2020–2022. Each needed inventory is calculated once and written separately for its observation years. The current `amadeus` processing aggregates on-road emissions across pollutants into a county total in short tons and assigns it using 2020 county boundaries, without a radius buffer. Sites in the same county share a value, and unmatched sites retain `NA`. Both NEI scripts stop for study years outside 2017–2022; downloading the 2023 inventory does not yet enable processing it.
+
+TRI uses `int_config_radii` as exponential decay ranges, with a facility-search cutoff of five times each range. Training caches raw chemical-specific release predictors by year, combines all study years, and fills missing release values with zero. For each range, a `recipes` recipe removes zero-variance columns, normalizes the remaining predictors, and fits five kernel components with `step_kpca()`. This transformation is fitted jointly across the training sites and years before model CV. The fitted recipes, raw column names, years, and ranges are saved to the declared output `output/train/feat/tri/list_train_feat_tri_pca.qs`.
+
+Grid TRI reuses those recipes through `recipes::bake()`, aligning raw columns and zero filling as in training. It processes 1,000 grid sites at a time within each year; this batch size is set in `e22_tri.R` and is independent of the 24-hour merge batches. Training refits PCA whenever its rule runs and rewrites all annual scores together. Grid reruns reapply the saved recipes and rewrite the reduced batches, while both domains reuse existing raw extraction caches.
+
+Annual files include their source, calendar-year coverage, and, for grid TRI, a site-batch suffix. See [annual data filenames](../../output/README.md#annual-data-filenames) for examples. File-existence checks do not verify changed sites, radii, or source contents; follow the [cache rebuilding guidance](../../output/README.md#tracking-and-referenced-data) when those inputs change.
 
 ### Static sources
 
@@ -130,16 +159,18 @@ The `e30_gmted.R` through `e34_population.R` scripts calculate the same static s
 
 `b02_geos.R` downloads GEOS-CF into `<chr_config_dir>/geos/<collection>/`. Both extraction scripts read those same collection directories, which contain `.nc4` files directly, without a `data_files` subdirectory. Filenames follow `GEOS-CF.v01.rpl.<collection>.<YYYYMMDD>_<HHMM>z.nc4`; the hourly-average collections use timestamps from `0030` through `2330`.
 
-Training and grid extraction currently retain the same GEOS-CF variables:
+Training and grid extraction currently retain the same 52 GEOS-CF variables:
 
 | Collection | Active variables |
 | --- | --- |
-| `aqc_tavg_1hr_g1440x721_v1` | `CO`, `NO2` |
-| `chm_tavg_1hr_g1440x721_v1` | `PM25_RH35_GCC` |
+| `aqc_tavg_1hr_g1440x721_v1` | Four gases: `CO`, `NO2`, `O3`, `SO2` |
+| `chm_tavg_1hr_g1440x721_v1` | 48 variables, including total and component PM2.5, aerosols, and gas-phase chemistry; see [c02_geos.R](c02_geos.R) for the complete list |
 
-This selection retains total PM2.5 and two combustion-related gases. `c02_geos.R` defines the active variables and saves `list_iter_geos.qs`; `e02_geos.R` reads that same list to keep grid extraction aligned with training. Downloads retrieve the complete files for both collections.
+`c02_geos.R` defines the active variables and saves `list_iter_geos.qs`; `e02_geos.R` reads that same list to keep grid extraction aligned with training. Downloads retrieve the complete files for both collections.
 
 Both GEOS extraction scripts iterate over the initialized time batches. Each variable is extracted with `radius = 0` into `output/<domain>/feat/geos/raw/`, then `join_variables()` combines the active variables by `site_id`, `time`, and `level` under `geos/join/<start>_<end>/`. Each source manifest stores the joined paths by batch name. Extraction receives the batch's date range and hourly batch length; source collection directories and files remain required when reusing extraction caches.
+
+Grid GEOS and HRRR return the existing Parquet paths when a batch's join directory is nonempty, skipping extraction and joining for that batch. This check does not verify completeness or the variable schema. Rebuild affected joins after expanding the variable lists; rerunning the rule alone can reuse stale joined data. Training GEOS and HRRR rebuild joins from their selected raw caches when their rules run.
 
 ### HMS and GDAL
 
@@ -167,7 +198,7 @@ Training extraction retains a 100-worker mirai pool across 240-hour batches. Gri
 
 ### Spacetime and feature merging
 
-Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data, HMS as daily data, and all five static sources to `amadeusdb::join_covariates()`.
+Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data, HMS as daily data, NLCD/NEI/TRI as annual data, and all five static sources to `amadeusdb::join_covariates()`. Annual values match by `site_id` and the year of each hourly observation or grid timestamp; they are repeated across the matching hours during the merge.
 
 The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch and reuse existing Parquet files. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a final dataset manifest.
 
@@ -179,7 +210,7 @@ Grid prediction uses a fixed CONUS sample of up to 100,000 H3 center points. At 
 
 The script generates all H3 cell IDs within that boundary at `int_grid_res` (currently resolution 8), removes duplicate and missing IDs, and samples up to 100,000 cells without replacement using the fixed R seed `20260904`. The sample size and seed are currently set in the script. Sampling occurs after `polygon_to_cells()` and before conversion to `sf` center points and hourly expansion. It reduces downstream processing but does not shorten the initial CONUS H3 enumeration.
 
-The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. They are saved as `output/grid/sites/sf_grid_sites_sp.qs` and expanded across each initialized 24-hour grid batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. The same sampled sites are reused across all time batches. Grid-site preparation has no model dependency and can proceed alongside training. GEOS, HRRR, and GMTED extraction reuse their training-stage variable lists.
+The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. They are saved as `output/grid/sites/sf_grid_sites_sp.qs` and expanded across each initialized 24-hour grid batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. The same sampled sites are reused across all time batches. Grid-site preparation has no model dependency and can proceed alongside training. GEOS, HRRR, and GMTED extraction reuse their training-stage variable lists. Grid NLCD depends on the training NLCD schema, and grid TRI depends on the fitted training PCA recipes. NEI uses the same inventory-year mapping in both domains.
 
 Changes to the boundary, resolution, or sampled sites require regenerating the contents of `output/grid/sites/`, `index/`, `feat/`, and `pred/`. This includes cached Parquet data as well as `.qs` manifests, because extraction scripts reuse existing cache files. Downloaded source data, training outputs, and fitted models can be retained when only prediction locations change.
 
@@ -187,21 +218,21 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 `d01_cvbase.R` loads the merged training-data paths and inspects the Parquet schema through SedonaDB. It sets `Sample_Measurement` as the outcome and excludes the outcome, `site_id`, `time`, and `level` from predictors.
 
-Both CV scripts project monitoring locations to CRS 5070 and use five spatial folds, square 100,000-meter cells, and a 50,000-meter buffer. `int_base_iter` and `int_meta_iter` control the numbers of saved CV repeats (currently 10 and 5), not the number of fitted parameter sets. The saved indices contain analysis and assessment `site_id` values by repeat and fold; Spark selects all available times for those sites.
+Both CV scripts project monitoring locations to CRS 5070 and use five spatial folds, square 100,000-meter cells, and a 50,000-meter buffer. `int_base_iter` and `int_meta_iter` control the numbers of saved CV repeats (currently 10 and 5). The fitting scripts create one parameter row and one learner per repeat. The saved indices contain analysis and assessment `site_id` values by repeat and fold; Spark selects all available times for those sites.
 
-`d02_base.R` and `d04_meta.R` each use every row of a 12-row `expand.grid()` result, without sampling. Each stage repeats its first saved CV partition for every parameter row, so candidates within that stage share folds. Base and meta CV indices are generated separately. Neither CV script sets an R seed; the XGBoost estimator seed does not seed CV generation.
+`d02_base.R` and `d04_meta.R` repeat the following fixed settings across their respective CV repeats. Each learner receives its own saved repeat, giving 10 base and 5 meta learners. Base and meta CV indices are generated separately. Neither CV script sets an R seed; the XGBoost estimator seed does not seed CV generation.
 
-| Parameter | Base grid | Meta grid |
+| Parameter | Base setting | Meta setting |
 | --- | --- | --- |
-| `max_depth` | `8`, `10` | `3`, `4`, `6` |
+| `max_depth` | `10` | `4` |
 | `min_child_weight` | `1` | `1` |
 | `eta` | `0.2` | `0.05` |
-| `num_round` | `300`, `500` | `100`, `200` |
+| `num_round` | `300` | `100` |
 | `subsample` | `1` | `1` |
 | `colsample_bytree` | `1` | `1` |
-| `lambda` | `1`, `10`, `30` | `1`, `10` |
+| `lambda` | `30` | `1` |
 
-These settings retain all rows and columns for each tree and explore lower L2 regularization. Both stages fit 12 candidates across five folds, saving 60 native boosters per stage. Candidate count follows the number of grid rows. The helper does not select a winning candidate automatically, and the plotting scripts average all available meta candidates equally.
+These settings retain all available training rows and columns for each tree. The stages save 50 base and 25 meta native boosters across their five-fold repeats. Learners vary by spatial partition rather than hyperparameters in this configuration. The helper does not select a winning learner automatically, and the plotting scripts average all available meta learners equally.
 
 The fitting and prediction scripts source `R/spark.R`. `fit_xgb_spark()` fits one model per supplied learner and fold, saves its native booster under `output/model/<learner>/`, and predicts assessment sites. It materializes fold predictions before releasing fold caches, stacks predictions within each learner, and writes a per-learner dataset under `data_by_model/`. Those datasets are read back and joined by `site_id` and `time` into the combined OOF dataset under `data/`. The metadata identifies learners using the `rset` field. The returned list contains prediction paths, metrics, and model metadata, saved separately by the scripts.
 
@@ -225,7 +256,7 @@ Cluster connection details, executor settings, worker limits, and thread validat
 
 Passthrough does not restrict the base fitting predictors. The helper joins these columns once onto the combined base OOF output before writing it, and records the selection in model metadata. Base grid prediction defaults to `models$passthrough` and carries the same columns through its existing prediction write, without an extra merge script or duplicate merged prediction dataset.
 
-`d04_meta.R` derives its predictors from the base OOF schema, excluding the identifiers and response. With the current grids and passthrough set, this gives 12 base predictions, 16 covariates, and `lon`/`lat`. Meta fitting leaves passthrough at its default `NULL`: the covariates are used as predictors but are not retained in the meta prediction output.
+`d04_meta.R` derives its predictors from the base OOF schema, excluding the identifiers and response. With the current learner counts and passthrough set, this gives 10 base predictions, 16 covariates, and `lon`/`lat`. The expanded GEOS suite and annual covariates enter base fitting through the merged feature schema; adding base features does not automatically add them to the passthrough set. Meta fitting leaves passthrough at its default `NULL`: the covariates are used as predictors but are not retained in the meta prediction output.
 
 ## Evaluation and plots
 
@@ -243,7 +274,7 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 `g02_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g03_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
 
-The rules declare fixed PNG/GIF filenames. Re-running a plot rule replaces its corresponding files; the scripts do not append timestamps. Grid plots and animations use equal-weight means across all saved meta candidate columns, without automatic selection by evaluation score.
+The rules declare fixed PNG/GIF filenames. Re-running a plot rule replaces its corresponding files; the scripts do not append timestamps. Grid plots and animations use equal-weight means across all saved meta learner columns, without automatic selection by evaluation score.
 
 ### Animated grid maps
 

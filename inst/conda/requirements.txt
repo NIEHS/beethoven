@@ -1,10 +1,10 @@
 # Beethoven environment package snapshot
-# Captured: 2026-12-02 (America/New_York)
+# Captured: 2026-12-11 (America/New_York)
 # Environment: beethoven (~/.conda/envs/beethoven)
 # Platform: linux-64; R 4.6.1; Python 3.15.0
 #
 # Inventory: 158 conda packages, including all installed conda dependencies;
-# 275 R packages (14 supplied by r-base, 261 installed separately);
+# 282 R packages (14 supplied by r-base, 268 installed separately);
 # 3 Python distributions, all supplied by conda; no pip-only installations.
 # Sources: installed conda-meta records/history/state, installed R DESCRIPTION
 # files with Meta/package.rds, and Python distribution metadata.
@@ -42,7 +42,7 @@
 # installed in this environment. No installed version can be pinned for it.
 # All other required R dependencies satisfy their recorded version constraints.
 # Installed beethoven is 0.6.0 from local source (RemotePkgRef: local::.),
-# without a recorded Git revision. The working tree DESCRIPTION reports 0.6.2.
+# without a recorded Git revision. The working tree DESCRIPTION reports 0.6.4.
 # This snapshot records the installed version; it cannot identify that local
 # source exactly. The container restore_r.py script requires a supported
 # pinned source for this entry before a fresh image rebuild can complete.
@@ -711,7 +711,7 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 # Python: numpy==2.5.4 (conda: numpy)
 # Python: pip==26.2.1 (conda: pip)
 
-# R PACKAGES (275; alphabetically ordered, case-insensitive)
+# R PACKAGES (282; alphabetically ordered, case-insensitive)
 # Entries use R: Package=Version as inventory notation, not a conda/pip requirement.
 # Management identifies the packages already supplied by the r-base archive.
 # RemoteSha is preserved for nonstandard sources; use that exact revision
@@ -736,24 +736,24 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   RemoteUsername: NIEHS
 #   RemoteRepo: amadeus
 #   RemoteRef: mm-1120
-#   RemoteSha: 282c90d92fa8ce3cd3bb59a2ea03b6846ff32c9b
+#   RemoteSha: 92ff43ec3ce5b8b079c7969d23e3b0fe0f06cd74
 #   RemotePkgRef: NIEHS/amadeus@mm-1120
-#   Built: R 4.6.1; ; 2026-11-30 20:11:03 UTC; unix
+#   Built: R 4.6.1; ; 2026-12-11 16:25:47 UTC; unix
 #   NeedsCompilation: no
 #   Depends: R (>= 4.2.0)
 #   Imports: archive, checkmate, collapse, data.table, dplyr, exactextractr, httr2, methods, mirai (>= 2.4.0), mori, Rdpack, rlang, sf, sftime, stars, stats, stringi, terra (>= 1.8-42), tidyr, utils, xml2
 #   Suggests: covr, devtools, doRNG, FNN, furrr, ggplot2, hydrogeofetch, knitr, lwgeom, maps, rmarkdown, spelling, stringr, targets, testthat (>= 3.0.0), tigris, withr
 
-# R: amadeusdb=0.0.11
+# R: amadeusdb=0.0.12
 #   Management: R (install separately)
 #   RemoteType: github
 #   RemoteHost: api.github.com
 #   RemoteUsername: mitchellmanware
 #   RemoteRepo: amadeusdb
 #   RemoteRef: HEAD
-#   RemoteSha: 59f94f143910cfc055eb99be169f479f262a9d51
+#   RemoteSha: f3c450122ce83b7d089c5133132684e2c8f59a4c
 #   RemotePkgRef: mitchellmanware/amadeusdb
-#   Built: R 4.6.1; ; 2026-12-02 13:52:36 UTC; unix
+#   Built: R 4.6.1; ; 2026-12-11 16:23:12 UTC; unix
 #   NeedsCompilation: no
 #   Depends: R (>= 4.2.0)
 #   Imports: amadeus (>= 2.1.0), checkmate, glue, methods, ncdf4, sedonadb, sf, stats, tidyselect
@@ -1439,6 +1439,15 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Suggests: spelling, knitr, rmarkdown, testthat (>= 3.0.0), roxygen2
 #   SystemRequirements: libgit2 (>= 1.0): libgit2-devel (rpm) or libgit2-dev (deb)
 
+# R: gganimate=1.0.11
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; ; 2026-12-09 14:01:29 UTC; unix
+#   NeedsCompilation: no
+#   Depends: ggplot2 (>= 3.5.2)
+#   Imports: cli, glue, grDevices, grid, lifecycle, progress, rlang, scales, stringi, transformr (>= 0.1.5), tweenr (>= 2.0.3), utils, vctrs
+#   Suggests: av, base64enc, covr, gifski (>= 1.4.3), htmltools, knitr, magick, ragg, rmarkdown, sf, svglite, testthat
+
 # R: ggplot2=4.0.3
 #   Management: R (install separately)
 #   Repository: CRAN
@@ -1457,6 +1466,14 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Depends: R (>= 4.1)
 #   Imports: cli (>= 3.0.1), gitcreds, glue, httr2 (>= 1.0.6), ini, jsonlite, lifecycle, rlang (>= 1.1.0)
 #   Suggests: connectcreds, covr, knitr, rmarkdown, rprojroot, spelling, testthat (>= 3.0.0), vctrs, webfakes (>= 1.5.0), withr
+
+# R: gifski=1.32.0-2
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; x86_64-conda-linux-gnu; 2026-12-09 14:00:45 UTC; unix
+#   NeedsCompilation: yes
+#   Suggests: ggplot2, gapminder
+#   SystemRequirements: Cargo (Rust's package manager), rustc
 
 # R: gitcreds=0.1.2
 #   Management: R (install separately)
@@ -1557,6 +1574,14 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Depends: R (>= 3.3.0)
 #   Imports: xfun (>= 0.18)
 #   Suggests: knitr, markdown, testit
+
+# R: hms=1.1.4
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; ; 2026-12-09 14:00:15 UTC; unix
+#   NeedsCompilation: no
+#   Imports: cli, lifecycle, methods, pkgconfig, rlang (>= 1.0.2), vctrs (>= 0.3.8)
+#   Suggests: crayon, lubridate, pillar (>= 1.1.0), testthat (>= 3.0.0)
 
 # R: htmltools=0.5.9
 #   Management: R (install separately)
@@ -1693,6 +1718,14 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   NeedsCompilation: no
 #   Imports: R6, V8
 #   Suggests: knitr, jsonlite, rmarkdown, testthat, withr
+
+# R: kernlab=0.9-33
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; x86_64-conda-linux-gnu; 2026-12-11 17:18:35 UTC; unix
+#   NeedsCompilation: yes
+#   Depends: R (>= 2.10)
+#   Imports: methods, stats, grDevices, graphics
 
 # R: KernSmooth=2.23-27
 #   Management: R (install separately)
@@ -2163,6 +2196,15 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Depends: R (>= 4.0)
 #   Imports: htmlwidgets (>= 0.3.2), rlang (>= 1.1.0), vctrs
 #   Suggests: htmltools, knitr, rmarkdown, shiny, testthat (>= 3.0.0)
+
+# R: progress=1.2.3
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; ; 2026-12-09 14:01:15 UTC; unix
+#   NeedsCompilation: no
+#   Depends: R (>= 3.6)
+#   Imports: crayon, hms, prettyunits, R6
+#   Suggests: Rcpp, testthat (>= 3.0.0), withr
 
 # R: progressr=1.1.0
 #   Management: R (install separately)
@@ -2951,6 +2993,15 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Suggests: testthat (>= 3.0.0), covr, knitr (>= 1.36), rmarkdown, palmerpenguins, mvtnorm, numDeriv, katex
 #   SystemRequirements: LibTorch (https://pytorch.org/); Only x86_64 platforms are currently supported except for ARM system running macOS.
 
+# R: transformr=0.1.5
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; x86_64-conda-linux-gnu; 2026-12-09 14:01:17 UTC; unix
+#   NeedsCompilation: yes
+#   Imports: tweenr, rlang, sf, lpSolve, vctrs
+#   LinkingTo: cpp11
+#   Suggests: covr, magrittr
+
 # R: tune=2.1.0
 #   Management: R (install separately)
 #   Repository: CRAN
@@ -2959,6 +3010,16 @@ https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#aa45
 #   Depends: R (>= 4.1)
 #   Imports: cli (>= 3.3.0), dials (>= 1.4.3), dplyr (>= 1.1.0), GauPro (>= 0.2.15), generics (>= 0.1.2), ggplot2, glue (>= 1.6.2), hardhat (>= 1.4.2), lifecycle, parallel, parsnip (>= 1.5.0), purrr (>= 1.0.0), recipes (>= 1.3.2), rlang (>= 1.1.4), rsample (>= 1.3.2), tailor (>= 0.1.0), tibble (>= 3.1.0), tidyr (>= 1.2.0), tidyselect (>= 1.1.2), vctrs (>= 0.6.1), withr, workflows (>= 1.3.0), yardstick (>= 1.4.0)
 #   Suggests: C50, censored (>= 0.3.0), covr, future (>= 1.33.0), future.apply, kernlab, kknn, knitr, mgcv, mirai (>= 2.4.0), modeldata, probably, scales, spelling, splines2, survival, testthat (>= 3.0.0), xgboost, xml2
+
+# R: tweenr=2.0.3
+#   Management: R (install separately)
+#   Repository: CRAN
+#   Built: R 4.6.1; x86_64-conda-linux-gnu; 2026-12-09 14:00:17 UTC; unix
+#   NeedsCompilation: yes
+#   Depends: R (>= 3.2.0)
+#   Imports: farver, magrittr, rlang, vctrs
+#   LinkingTo: cpp11 (>= 0.4.2)
+#   Suggests: testthat, covr
 
 # R: tzdb=0.5.0
 #   Management: R (install separately)

@@ -23,9 +23,26 @@ Workflow data artifacts use this order:
 
 Static covariate artifacts use `_sp`: `db_train_feat_<source>_sp` and `db_grid_feat_<source>_sp`, with corresponding `df_`, `dt_`, or `list_` names for in-memory data and collections. The fixed 2020 population snapshot is spatial under this convention. The combined datasets retain `_sptmpl` because their rows represent site-time observations or prediction locations, with static values repeated across matching times. GMTED's internal cache files retain the shorter `gmted_<code>_<radius>.parquet` names; its declared outputs and rule keys use the full convention.
 
+### Annual data filenames
+
+Annual NLCD, NEI, and TRI datasets also use `_sptmpl` manifest names, with Parquet rows keyed by `site_id` and `year`. The following examples are relative to `output/<domain>/feat/`:
+
+| Domain | File | Contents |
+| --- | --- | --- |
+| Train and grid | `nlcd/nlcd_20180101_20181231.parquet` | 2018 land-cover predictors across configured radii |
+| Train and grid | `nei/nei_20180101_20181231.parquet` | Values assigned to observation year 2018 from the 2017 inventory |
+| Train | `tri/raw/tri_raw_20180101_20181231.parquet` | Raw chemical-specific release predictors |
+| Train | `tri/tri_pca_20180101_20181231.parquet` | Reduced predictors from the fitted training recipes |
+| Grid | `tri/raw/tri_raw_20180101_20181231_0001.parquet` | Raw releases for the first site batch |
+| Grid | `tri/tri_pca_20180101_20181231_0001.parquet` | Training PCA transformation applied to that grid batch |
+
+Annual date stamps identify inclusive calendar-year coverage (`YYYY0101_YYYY1231`), unlike the exclusive end of hourly batch stamps. NEI filenames use the observation year, not the carried-forward inventory year. Grid TRI adds a four-digit site-batch index for chunks of at most 1,000 sites; its manifest includes every year/site batch. These filenames replace the earlier year-only names such as `2018.parquet` and `2018_0001.parquet`. The scripts do not rename or reuse those older files automatically.
+
 ## Manifests and data files
 
-A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and source covariates use `chr_grid_stamp_tmpl` (24 hours). Training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+
+`output/train/feat/tri/list_train_feat_tri_pca.qs` stores fitted `recipes` objects and their raw input columns, study years, and decay ranges. It is a declared training-rule output and required grid-rule input, rather than a Parquet path manifest. Keep it with the annual TRI scores so the grid uses the same transformation as training.
 
 Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, learner stage, and passthrough selection. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
 
@@ -52,6 +69,9 @@ output/
 │   ├── sites/                  # sf_train_sites_sp.qs
 │   ├── feat/                   # Spatiotemporal manifests and spatial source files
 │   │   ├── db_train_obs_aqs_sptmpl.qs
+│   │   ├── db_train_feat_nlcd_sptmpl.qs
+│   │   ├── db_train_feat_nei_sptmpl.qs
+│   │   ├── db_train_feat_tri_sptmpl.qs
 │   │   ├── db_train_feat_gmted_sp.qs
 │   │   ├── db_train_feat_koppengeiger_sp.parquet
 │   │   ├── db_train_feat_ecoregions_sp.parquet
@@ -61,6 +81,9 @@ output/
 │   │   ├── geos/               # raw/ data and join/<start>_<end>/
 │   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
 │   │   ├── hms/                # HMS batches
+│   │   ├── nlcd/               # Annual land-cover predictors
+│   │   ├── nei/                # County totals by observation year
+│   │   ├── tri/                # raw/, annual PCA scores, list_train_feat_tri_pca.qs
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined training Parquet data by 240-hour batch
@@ -71,6 +94,9 @@ output/
 │   ├── sites/                  # sf_grid_sites_sp.qs
 │   ├── index/                  # db_grid_index_sptmpl.qs and index_<start>_<end>.parquet
 │   ├── feat/                   # Spatiotemporal manifests and spatial source files
+│   │   ├── db_grid_feat_nlcd_sptmpl.qs
+│   │   ├── db_grid_feat_nei_sptmpl.qs
+│   │   ├── db_grid_feat_tri_sptmpl.qs
 │   │   ├── db_grid_feat_gmted_sp.parquet
 │   │   ├── db_grid_feat_koppengeiger_sp.parquet
 │   │   ├── db_grid_feat_ecoregions_sp.parquet
@@ -79,6 +105,9 @@ output/
 │   │   ├── geos/               # raw/ data and join/<start>_<end>/
 │   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
 │   │   ├── hms/                # HMS batches
+│   │   ├── nlcd/               # Annual predictors matching training columns
+│   │   ├── nei/                # County totals by observation year
+│   │   ├── tri/                # raw/ and PCA scores by year and site batch
 │   │   ├── gmted/              # Statistic/buffer cache files
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined grid Parquet data by 24-hour batch
@@ -95,12 +124,16 @@ output/
 
 Only this README is tracked under `output/`; generated data and plots remain ignored by [.gitignore](../.gitignore). A QS path manifest does not contain the Parquet data itself. Its referenced files must remain available to downstream rules.
 
+Snakemake does not inspect paths stored inside a QS manifest. If referenced Parquet files are removed while the manifest remains, the producer may still appear up to date. Explicitly force the affected producer with `--forcerun <rule>` or remove its manifest as part of a planned rebuild, then check a dry run before dispatch. For example, rebuilding grid GEOS joins requires scheduling `prepare_grid_feat_geos` as well as clearing the affected stale join caches.
+
+Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR reuse any nonempty join batch directory without validating its schema or completeness. Their raw files can be retained for a join-only rebuild when sites, source data, and extraction settings are unchanged. Changes to sites, radii, variables, or source contents require reviewing the relevant caches even when their filenames still match. NLCD checks column alignment, but this does not validate cached values against changed sites or rasters. TRI reruns reuse raw extraction caches and rewrite PCA scores using the current training recipes.
+
 For all six plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the five plotting rules with a shared `plot_slot` resource.
 
 ## Retention and cleanup
 
-Compare completed manifests with their referenced files after the producing jobs finish. A missing manifest during a run does not establish that its Parquet files are unused. Keep the current feature datasets, native boosters, and model metadata needed by downstream jobs.
+Compare completed manifests with their referenced files after the producing jobs finish. A missing manifest during a run does not establish that its Parquet files are unused: grid GEOS/HRRR can reuse finished join batches even before their final manifest has been written. Keep the current feature datasets, native boosters, model metadata, and TRI recipes needed by downstream jobs.
 
 The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
 
-Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older files behind after a rerun. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS and static caches unless recalculation is acceptable. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.
+Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older UUID-named files behind after a rerun. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS, TRI raw, and static caches unless recalculation is acceptable. Check that replacement annual files and manifests are complete before pruning the earlier year-only filenames. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.
