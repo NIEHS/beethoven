@@ -3,7 +3,7 @@
 
 ################################################################################
 # Load libraries and source local functions.
-library(amadeus)
+library(amadeusdb)
 library(kernlab)
 
 ################################################################################
@@ -16,49 +16,43 @@ sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 ################################################################################
 # Retain the air-release fields used by the legacy TRI reduction.
 chr_tri_variables <- c("FUGITIVE_AIR", "STACK_AIR")
-dir.create("output/train/feat/tri/raw", recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
-# Extract all configured decay ranges separately for each reporting year.
+# Extract or reuse all training sites across the configured reporting years.
 # Rebuild raw caches when sites, decay ranges, or source releases change.
-list_train_feat_tri_annual <- lapply(
-  int_init_years,
-  function(y) {
-    chr_parquet <- file.path(
-      "output/train/feat/tri/raw",
-      sprintf("tri_raw_%d0101_%d1231.parquet", y, y)
-    )
-    if (file.exists(chr_parquet)) {
-      message("Skipping TRI calculation for year: ", y)
-      return(data.table::as.data.table(arrow::read_parquet(chr_parquet)))
-    }
-
-    message("Performing TRI calculation for year: ", y)
-    dt_tri <- amadeus::calculate_tri(
-      from = amadeus::process_tri(
-        path = file.path(chr_config_dir, "tri"),
-        year = y,
-        variables = chr_tri_variables
-      ),
-      locs = sf_train_sites_sp[, "site_id"],
-      locs_id = "site_id",
-      decay_range = int_config_radii,
-      geom = FALSE
-    ) |>
-      data.table::as.data.table()
-    data.table::setnames(dt_tri, "time", "year")
-    arrow::write_parquet(dt_tri, chr_parquet)
-    dt_tri
-  }
+chr_raw_parquet <- amadeusdb::sedona_tri(
+  year = int_init_years,
+  input = file.path(chr_config_dir, "tri"),
+  output = "output/train/feat/tri/raw",
+  locs = sf_train_sites_sp[, "site_id"],
+  locs_id = "site_id",
+  variables = chr_tri_variables,
+  decay_range = int_config_radii,
+  radius = 0L,
+  batch = 1L
 )
 
 ################################################################################
-# Combine years and fill missing release fields with zero, as in the legacy PCA.
-dt_train_feat_tri_raw <- data.table::rbindlist(
-  list_train_feat_tri_annual,
-  use.names = TRUE,
-  fill = TRUE
-)
+# Read all annual training covariates and fill missing release values with zero.
+chr_raw_parquet <- unique(unlist(
+  lapply(chr_raw_parquet, function(p) {
+    if (dir.exists(p)) {
+      list.files(
+        p,
+        pattern = "\\.parquet$",
+        full.names = TRUE,
+        recursive = TRUE
+      )
+    } else {
+      p
+    }
+  }),
+  use.names = FALSE
+))
+stopifnot(length(chr_raw_parquet) > 0L)
+dt_train_feat_tri_raw <- sedonadb::sd_read_parquet(chr_raw_parquet) |>
+  sedonadb::sd_collect() |>
+  data.table::as.data.table()
 chr_tri_columns <- grep(
   "FUGITIVE|STACK",
   names(dt_train_feat_tri_raw),
@@ -71,7 +65,7 @@ stopifnot(
 
 ################################################################################
 # Fit five normalized kernel components per distance across all study years.
-# Fit jointly so component definitions are consistent between annual files.
+# Fit jointly so component definitions are consistent across reporting years.
 dt_train_feat_tri_sptmpl <- dt_train_feat_tri_raw[,
   c("site_id", "year"),
   with = FALSE
@@ -109,19 +103,16 @@ qs2::qs_save(
 )
 
 ################################################################################
-# Rewrite all annual components together whenever PCA is fitted.
-db_train_feat_tri_sptmpl <- vapply(
-  int_init_years,
-  function(y) {
-    chr_parquet <- file.path(
-      "output/train/feat/tri",
-      sprintf("tri_pca_%d0101_%d1231.parquet", y, y)
-    )
-    arrow::write_parquet(dt_train_feat_tri_sptmpl[year == y], chr_parquet)
-    chr_parquet
-  },
-  character(1)
+# Store fitted PCA values as .parquet file(s).
+chr_train_feat_tri <- "output/train/feat/tri/join/"
+chr_train_feat_tri1 <- list.files(chr_train_feat_tri, full.names = TRUE)
+sedonadb::sd_write_parquet(
+  dt_train_feat_tri_sptmpl,
+  path = chr_train_feat_tri,
+  single_file_output = FALSE
 )
+chr_train_feat_tri2 <- list.files(chr_train_feat_tri, full.names = TRUE)
+db_train_feat_tri_sptmpl <- setdiff(chr_train_feat_tri2, chr_train_feat_tri1)
 
 ################################################################################
 # Save the annual Parquet paths as the QS manifest consumed by c99_merge.

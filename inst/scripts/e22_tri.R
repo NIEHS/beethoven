@@ -21,7 +21,6 @@ list_train_feat_tri_pca <- qs2::qs_read(snakemake@input[[
 chr_tri_variables <- c("FUGITIVE_AIR", "STACK_AIR")
 chr_tri_columns <- list_train_feat_tri_pca$columns
 stopifnot(setequal(int_config_radii, list_train_feat_tri_pca$radii))
-dir.create("output/grid/feat/tri/raw", recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # Extract or reuse the full grid across all configured reporting years.
