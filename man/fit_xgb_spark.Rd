@@ -18,6 +18,7 @@ fit_xgb_spark(
   dvar,
   stage = "base",
   params = data.frame(),
+  passthrough = NULL,
   ...
 )
 }
@@ -79,6 +80,10 @@ and \code{max_depth} must be integers, with minima 1 and 0 respectively.
 \code{eta} must be at most 1; sampling fractions must be in (0, 1].
 Invalid grids are rejected before connecting to Spark. Lists are not
 accepted. \code{gamma}, \code{alpha}, and \code{max_bin} are fixed at 0, 0, and 256.}
+
+\item{passthrough}{Optional character vector of additional predictor names
+to retain in the final prediction output. Defaults to NULL. Input must
+have one row per site_id and time. Names are saved with model metadata.}
 
 \item{...}{Reserved for future use. Currently ignored.}
 }

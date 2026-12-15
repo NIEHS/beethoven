@@ -11,7 +11,8 @@ predict_xgb_spark(
   database = "duckdb",
   input = NULL,
   models,
-  pred = NULL
+  pred = NULL,
+  passthrough = models$passthrough
 )
 }
 \arguments{
@@ -34,6 +35,10 @@ the Spark driver.}
 overwrite mode. A usable path must be supplied despite the \code{NULL} default.
 The directory must be accessible to Spark and R and separate from input
 data and model files.}
+
+\item{passthrough}{Predictor names to retain in the prediction output.
+Defaults to models$passthrough, or NULL for older model metadata.
+Explicit NULL omits passthrough columns from the output.}
 }
 \value{
 A character vector of absolute \code{.parquet} part-file paths beneath
