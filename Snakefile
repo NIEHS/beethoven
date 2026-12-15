@@ -11,7 +11,10 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        db_train_obs_aqs_sptmpl="output/train/feat/db_train_obs_aqs_sptmpl.qs",
+        list_train_feat_schedule_daily_tmpl="output/train/schedule/list_train_feat_schedule_daily_tmpl.qs",
+        list_train_feat_schedule_annual_tmpl="output/train/schedule/list_train_feat_schedule_annual_tmpl.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

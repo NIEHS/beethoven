@@ -3,6 +3,8 @@
 rule prepare_train_obs_aqs:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
+        int_init_years="output/init/int_init_years.qs",
+        list_feat_index_tmpl="output/init/list_feat_index_tmpl.qs",
         list_feat_stamp_tmpl="output/init/list_feat_stamp_tmpl.qs",
         chr_feat_stamp_tmpl="output/init/chr_feat_stamp_tmpl.qs",
         list_dl_aqs="output/download/list_dl_aqs.qs",
@@ -20,7 +22,9 @@ rule prepare_train_obs_aqs:
 
     output:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
-        db_train_obs_aqs_sptmpl="output/train/feat/db_train_obs_aqs_sptmpl.qs"
+        db_train_obs_aqs_sptmpl="output/train/feat/db_train_obs_aqs_sptmpl.qs",
+        list_train_feat_schedule_daily_tmpl="output/train/schedule/list_train_feat_schedule_daily_tmpl.qs",
+        list_train_feat_schedule_annual_tmpl="output/train/schedule/list_train_feat_schedule_annual_tmpl.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
