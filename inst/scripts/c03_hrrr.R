@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate HRRR covariates at unique AQS locations (spatial only).
+# Calculate HRRR covariates for scheduled AQS sites and hours.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -9,9 +9,10 @@ library(beethoven)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
+list_train_feat_schedule_daily_tmpl <- qs2::qs_read(
+  snakemake@input[["list_train_feat_schedule_daily_tmpl"]]
+)
 chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
-sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
 # Define explicit path to GDAL directory.
@@ -70,28 +71,56 @@ stopifnot(all(df_iter_hrrr$variable %in% df_hrrr_metadata$layer_name))
 list_iter_hrrr <- split(df_iter_hrrr, seq_len(nrow(df_iter_hrrr)))
 
 ################################################################################
-# Extract and join HRRR variables within each initialized time batch.
+# Extract and join HRRR variables within each scheduled task.
 int_ndaemons <- 100L
-mirai::daemons(int_ndaemons)
 list_train_feat_hrrr_sptmpl <- lapply(
-  seq_along(list_feat_index_tmpl),
-  function(i) {
+  seq_along(list_train_feat_schedule_daily_tmpl),
+  function(int_i) {
+    list_task <- list_train_feat_schedule_daily_tmpl[[int_i]]
+    chr_completed <- beethoven::task_read("hrrr", list_task)
+    if (!is.null(chr_completed)) {
+      message("Skipping completed HRRR task: ", int_i)
+      return(chr_completed)
+    }
+    chr_directory <- beethoven::task_directory("hrrr", list_task)
+    chr_raw <- file.path(chr_directory, "raw")
+    dir.create(chr_raw, recursive = TRUE, showWarnings = FALSE)
     df_times <- data.frame(
       time = as.POSIXct(
-        list_feat_index_tmpl[[i]],
+        list_task$dates,
         format = "%Y-%m-%d %H:%M:%S",
         tz = "UTC"
       )
     )
     df_times$tchar <- format(df_times$time, "%Y%m%d%H%M", tz = "UTC")
-    message("Processing HRRR batch ", i, "/", length(list_feat_index_tmpl))
+    chr_raw_expected <- file.path(
+      chr_raw,
+      sprintf(
+        "hrrr_%s_%s_%s.parquet",
+        df_hrrr_metadata$short_name[
+          match(df_iter_hrrr$variable, df_hrrr_metadata$layer_name)
+        ],
+        min(df_times$tchar),
+        max(df_times$tchar)
+      )
+    )
+    if (any(!file.exists(chr_raw_expected))) {
+      mirai::daemons(int_ndaemons)
+      on.exit(mirai::daemons(0L), add = TRUE)
+    }
+    message(
+      "Processing HRRR task ",
+      int_i,
+      "/",
+      length(list_train_feat_schedule_daily_tmpl)
+    )
     list_batch_hrrr <- lapply(
       list_iter_hrrr,
       function(x) {
         chr_parquet <- amadeusdb::batch_prep(
           df = df_times,
           batch = list(seq_len(nrow(df_times))),
-          output = "output/train/feat/hrrr/raw/",
+          output = chr_raw,
           source = "hrrr",
           variable = df_hrrr_metadata$short_name[
             match(x$variable, df_hrrr_metadata$layer_name)
@@ -115,7 +144,7 @@ list_train_feat_hrrr_sptmpl <- lapply(
               forecast_hour = x$forecast_hour,
               accumulation = 1L
             ),
-            locs = sf_train_sites_sp,
+            locs = list_task$sites,
             locs_id = "site_id",
             radius = 0L
           )
@@ -128,20 +157,21 @@ list_train_feat_hrrr_sptmpl <- lapply(
       }
     )
     names(list_batch_hrrr) <- df_iter_hrrr$variable
-    amadeusdb::join_variables(
+    chr_joined <- amadeusdb::join_variables(
       input = list_batch_hrrr,
-      output = file.path(
-        "output/train/feat/hrrr/join",
-        chr_feat_stamp_tmpl[i]
-      ),
+      output = file.path(chr_directory, "join"),
       by = c("site_id", "time")
     )
+    beethoven::task_save("hrrr", list_task, chr_joined)
+    chr_joined
   }
 )
-mirai::daemons(0)
-names(list_train_feat_hrrr_sptmpl) <- chr_feat_stamp_tmpl
 
 ################################################################################
+list_train_feat_hrrr_sptmpl <- beethoven::source_manifest(
+  "hrrr",
+  chr_feat_stamp_tmpl
+)
 qs2::qs_save(
   list_train_feat_hrrr_sptmpl,
   snakemake@output[["db_train_feat_hrrr_sptmpl"]]

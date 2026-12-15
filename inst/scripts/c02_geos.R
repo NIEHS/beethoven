@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate GEOS covariates at unique AQS locations (spatial only).
+# Calculate GEOS covariates for scheduled AQS sites and hours.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -8,9 +8,10 @@ library(amadeusdb)
 ################################################################################
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
-list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
+list_train_feat_schedule_daily_tmpl <- qs2::qs_read(
+  snakemake@input[["list_train_feat_schedule_daily_tmpl"]]
+)
 chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
-sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 
 ################################################################################
 # Dynamic load of GDAL library to be used by SedonaDB.
@@ -59,22 +60,36 @@ df_iter_geos <- rbind(df_iter_aqc, df_iter_chm)
 list_iter_geos <- split(df_iter_geos, seq_len(nrow(df_iter_geos)))
 
 ################################################################################
-# Extract and join GEOS variables within each initialized time batch.
+# Extract and join GEOS variables within each scheduled task.
 list_train_feat_geos_sptmpl <- lapply(
-  seq_along(list_feat_index_tmpl),
-  function(i) {
-    chr_batch_hours <- list_feat_index_tmpl[[i]]
+  seq_along(list_train_feat_schedule_daily_tmpl),
+  function(int_i) {
+    list_task <- list_train_feat_schedule_daily_tmpl[[int_i]]
+    chr_completed <- beethoven::task_read("geos", list_task)
+    if (!is.null(chr_completed)) {
+      message("Skipping completed GEOS task: ", int_i)
+      return(chr_completed)
+    }
+    chr_directory <- beethoven::task_directory("geos", list_task)
+    chr_raw <- file.path(chr_directory, "raw")
+    dir.create(chr_raw, recursive = TRUE, showWarnings = FALSE)
+    chr_batch_hours <- list_task$dates
     chr_batch_dates <- unique(substr(chr_batch_hours, 1L, 10L))
-    message("Processing GEOS batch ", i, "/", length(list_feat_index_tmpl))
+    message(
+      "Processing GEOS task ",
+      int_i,
+      "/",
+      length(list_train_feat_schedule_daily_tmpl)
+    )
     list_batch_geos <- lapply(
       list_iter_geos,
       function(x) {
         amadeusdb::sedona_geos(
           date = beethoven::fl_dates(chr_batch_dates),
           input = file.path(chr_config_dir, "geos", x$asset),
-          output = "output/train/feat/geos/raw/",
+          output = chr_raw,
           variable = x$variable,
-          locs = sf_train_sites_sp,
+          locs = list_task$sites,
           locs_id = "site_id",
           batch = length(chr_batch_hours),
           radius = 0L
@@ -82,20 +97,22 @@ list_train_feat_geos_sptmpl <- lapply(
       }
     )
     names(list_batch_geos) <- df_iter_geos$variable
-    amadeusdb::join_variables(
+    chr_joined <- amadeusdb::join_variables(
       input = list_batch_geos,
-      output = file.path(
-        "output/train/feat/geos/join",
-        chr_feat_stamp_tmpl[i]
-      ),
+      output = file.path(chr_directory, "join"),
       by = c("site_id", "time", "level")
     )
+    beethoven::task_save("geos", list_task, chr_joined)
+    chr_joined
   }
 )
-names(list_train_feat_geos_sptmpl) <- chr_feat_stamp_tmpl
 
 ################################################################################
-# Save the named list of joined Parquet paths for downstream batch merging.
+# Retain completed files from every version under the current AQS batch names.
+list_train_feat_geos_sptmpl <- beethoven::source_manifest(
+  "geos",
+  chr_feat_stamp_tmpl
+)
 qs2::qs_save(
   list_train_feat_geos_sptmpl,
   snakemake@output[["db_train_feat_geos_sptmpl"]]

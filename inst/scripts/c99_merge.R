@@ -8,6 +8,14 @@ library(amadeusdb)
 
 ################################################################################
 # Import configured variables and inputs.
+chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
+sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
+chr_train_feat_schedule_state_tmpl <- snakemake@params[[
+  "chr_train_feat_schedule_state_tmpl"
+]]
+list_train_feat_schedule_state_tmpl <- qs2::qs_read(
+  chr_train_feat_schedule_state_tmpl
+)
 chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 db_train_obs_aqs_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_obs_aqs_sptmpl"
@@ -90,3 +98,16 @@ db_train_feat_sptmpl <- unlist(
 
 ################################################################################
 qs2::qs_save(db_train_feat_sptmpl, snakemake@output[["db_train_feat_sptmpl"]])
+################################################################################
+# Advance the completed baseline only after every source and final join succeed.
+list_train_feat_schedule_state_tmpl$completed <-
+  list(sites = sf_train_sites_sp, dates = sort(unique(chr_init_dates)))
+chr_state_temporary <- tempfile(
+  "state_",
+  tmpdir = dirname(chr_train_feat_schedule_state_tmpl)
+)
+qs2::qs_save(list_train_feat_schedule_state_tmpl, chr_state_temporary)
+file.rename(
+  chr_state_temporary,
+  chr_train_feat_schedule_state_tmpl
+)

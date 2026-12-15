@@ -29,12 +29,26 @@ Annual NLCD, NEI, and TRI datasets also use `_sptmpl` manifest names, with Parqu
 
 | Domain | Path | Contents |
 | --- | --- | --- |
-| Train and grid | `nlcd/nlcd_20180101_20181231.parquet` | 2018 land-cover predictors across configured radii |
-| Train and grid | `nei/nei_20180101_20181231.parquet` | Values assigned to observation year 2018 from the 2017 inventory |
-| Train and grid | `tri/raw/tri_2018_2018.parquet/` | Sedona TRI raw dataset for reporting year 2018, containing Parquet parts |
-| Train and grid | `tri/join/*.parquet` | Reduced predictors across all configured sites and years, with `site_id` and `year` retained in each row |
+| Grid | `nlcd/nlcd_20180101_20181231.parquet` | 2018 land-cover predictors across configured radii |
+| Grid | `nei/nei_20180101_20181231.parquet` | Values assigned to observation year 2018 from the 2017 inventory |
+| Grid | `tri/raw/tri_2018_2018.parquet/` | Sedona TRI raw dataset for reporting year 2018, containing Parquet parts |
+| Grid | `tri/join/*.parquet` | Reduced predictors across all configured sites and years, with `site_id` and `year` retained in each row |
+| Train | `nlcd/v1/2018/nlcd_20180101_20181231.parquet` | Initial annual NLCD task |
+| Train | `nei/v1/2018/nei_20180101_20181231.parquet` | Initial annual NEI task |
+| Train | `tri/v1/2018/raw/tri_2018_2018.parquet` | Annual TRI raw file or dataset directory |
+| Train | `tri/v1/join/*.parquet` | Migrated combined PCA baseline; later tasks use `tri/vN/<year>/join/` |
 
-NLCD and NEI date stamps identify inclusive calendar-year coverage (`YYYY0101_YYYY1231`), unlike the exclusive end of hourly batch stamps. NEI filenames use the observation year, not the carried-forward inventory year. TRI raw dataset names are supplied by `sedona_tri()` and use reporting-year endpoints; the scripts accept both dataset directories and single-file outputs. With `batch = 1L`, each raw dataset covers one year. Reduced TRI files have Sedona-generated names under `tri/join/` and can contain multiple years. Their manifests list the newly written files from the current run. Legacy TRI `tri_raw_*` and `tri_pca_*` outputs are not migrated into this layout by the scripts.
+NLCD and NEI date stamps identify inclusive calendar-year coverage (`YYYY0101_YYYY1231`), unlike the exclusive end of hourly batch stamps. NEI filenames use the observation year, not the carried-forward inventory year. TRI raw dataset names are supplied by `sedona_tri()` and use reporting-year endpoints; the scripts accept both dataset directories and single-file outputs. With `batch = 1L`, each raw dataset covers one year. Reduced TRI files have Sedona-generated names and can contain multiple years. Training manifests retain applicable scores across versions, using one fixed PCA basis. Grid manifests list the newly written files from their current run. Legacy TRI `tri_raw_*` and `tri_pca_*` outputs are not migrated into this layout by the scripts.
+
+## Training output versions
+
+GEOS, HRRR, HMS, NLCD, NEI, and TRI retain completed tasks below `output/train/feat/<source>/vN/`. Hourly/daily task directories use `<start>_<exclusive-end>` from the task's actual hours; annual directories use the year. GEOS/HRRR tasks contain `raw/` and `join/`. HMS retains its raw date-range Parquet file and writes site-filtered results under `join/`. NLCD/NEI write annual files directly in the task directory. New TRI tasks contain `raw/` and `join/`; the migrated multi-year PCA baseline remains in `tri/v1/join/`.
+
+Each completed task saves `list_train_feat_<source>_task_sptmpl.qs`, containing the exact request and final Parquet paths. These records survive replacement of top-level Snakemake manifests. The stable `db_train_feat_<source>_sptmpl.qs` manifests collect active files from all versions, including when a new schedule is empty. Use these manifests rather than recursively reading all raw, joined, and superseded files together.
+
+`output/train/schedule/` holds the two schedules and `list_train_feat_schedule_state_tmpl.qs`. The state records the current request/version and last completed request; only successful final training merging advances completion. The one-time `list_train_feat_migration_v1_tmpl.qs` records original manifest contents and the relocation map. It is a migration record, not an active data manifest.
+
+The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the public recipe output remains `tri/list_train_feat_tri_pca.qs` for grid consumers. Static data and AQS observation batches remain unversioned. Derived spacetime data also remain unversioned, with `list_train_feat_spacetime_request_sptmpl.qs` recording the full site set and trend period used by its cache.
 
 ## Manifests and data files
 
@@ -65,6 +79,7 @@ output/
 ├── download/                   # Download manifests; source files remain in input/
 ├── train/
 │   ├── sites/                  # sf_train_sites_sp.qs
+│   ├── schedule/               # Daily/hourly and annual tasks; persistent state
 │   ├── feat/                   # Spatiotemporal manifests and spatial source files
 │   │   ├── db_train_obs_aqs_sptmpl.qs
 │   │   ├── db_train_feat_nlcd_sptmpl.qs
@@ -76,12 +91,12 @@ output/
 │   │   ├── db_train_feat_groads_sp.parquet
 │   │   ├── db_train_feat_population_sp.parquet
 │   │   ├── aqs/                # aqs_<start>_<end>.parquet observations
-│   │   ├── geos/               # raw/ data and join/<start>_<end>/
-│   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
-│   │   ├── hms/                # HMS batches
-│   │   ├── nlcd/               # Annual land-cover predictors
-│   │   ├── nei/                # County totals by observation year
-│   │   ├── tri/                # raw/, join/ PCA scores, list_train_feat_tri_pca.qs
+│   │   ├── geos/               # vN/<start>_<end>/{raw,join}/ and task records
+│   │   ├── hrrr/               # vN/<start>_<end>/{raw,join}/ and task records
+│   │   ├── hms/                # vN/<start>_<end>/ raw files and join/
+│   │   ├── nlcd/               # vN/<year>/ land-cover predictors
+│   │   ├── nei/                # vN/<year>/ county inventory predictors
+│   │   ├── tri/                # vN/<year>/{raw,join}/; v1 baseline and PCA basis
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined training Parquet data by 240-hour batch
@@ -124,9 +139,9 @@ Only this README is tracked under `output/`; generated data and plots remain ign
 
 Snakemake does not inspect paths stored inside a QS manifest. If referenced Parquet files are removed while the manifest remains, the producer may still appear up to date. Explicitly force the affected producer with `--forcerun <rule>` or remove its manifest as part of a planned rebuild, then check a dry run before dispatch. For example, rebuilding grid GEOS joins requires scheduling `prepare_grid_feat_geos` as well as clearing the affected stale join caches.
 
-Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR reuse any nonempty join batch directory without validating its schema or completeness. Their raw files can be retained for a join-only rebuild when sites, source data, and extraction settings are unchanged. Changes to sites, radii, variables, or source contents require reviewing the relevant caches even when their filenames still match. NLCD checks column alignment, but this does not validate cached values against changed sites or rasters. TRI reruns reuse raw extraction caches; training refits PCA and grid processing reapplies the saved recipes, with both writing new reduced files under `tri/join/`.
+Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR reuse any nonempty join batch directory without validating its schema or completeness. Their raw files can be retained for a join-only rebuild when sites, source data, and extraction settings are unchanged. Changes to sites, radii, variables, or source contents require reviewing the relevant caches even when their filenames still match. NLCD checks column alignment, but this does not validate cached values against changed sites or rasters. Training TRI reuses completed tasks and applies the fixed saved recipes to new raw rows. Grid TRI continues to reuse raw caches and apply the training recipes.
 
-There is currently no shared site/time coverage index or automatic backfill for new sites. Extending the configured temporal range can introduce AQS sites absent from previously cached periods, even when the producer rule runs again. Existing filenames and manifests do not prove that all requested sites and times are covered. Extending the range can also change AQS POC selection and the fitted TRI PCA recipes, so review observation caches, reduced scores, and downstream products as well as raw covariates.
+Training scheduling compares requested sites/dates with the shared completed baseline, backfilling added sites over previous periods and scheduling all current sites over added periods. It assumes unchanged existing site coordinates, calculation settings, and source definitions. Task records verify request identity and referenced-file existence, not a fresh scan of every Parquet key or value. Changing variables, radii, source data, or existing locations requires an explicit cache/baseline rebuild. Grid scheduling remains based on fixed-site time batches.
 
 For all six plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the five plotting rules with a shared `plot_slot` resource.
 
@@ -136,4 +151,4 @@ Compare completed manifests with their referenced files after the producing jobs
 
 The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
 
-Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older UUID-named files behind after a rerun. TRI reduced-output writers append new files and record only those new paths in their replacement manifests; downstream consumers should use those manifests rather than every file under `tri/join/`. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS, TRI raw, and static caches unless recalculation is acceptable. Check replacement outputs and manifests before pruning legacy annual files. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.
+Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older UUID-named files behind after a rerun. Training task records select the current files for each task, and source manifests retain completed tasks across versions. Grid TRI manifests select only the current run's reduced files. Consumers should use these manifests rather than every file beneath a join directory. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS, TRI raw, and static caches unless recalculation is acceptable. Check replacement outputs and manifests before pruning legacy annual files. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.

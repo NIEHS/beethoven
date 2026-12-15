@@ -220,10 +220,9 @@ rownames(sf_train_sites_sp) <- NULL
 
 ################################################################################
 # Read scheduling state if it exists; otherwise initialize version 0.
-chr_train_feat_schedule_state_tmpl <- file.path(
-  "output/train/schedule",
-  "list_train_feat_schedule_state_tmpl.qs"
-)
+chr_train_feat_schedule_state_tmpl <- snakemake@params[[
+  "chr_train_feat_schedule_state_tmpl"
+]]
 list_train_feat_schedule_state_tmpl <- if (
   file.exists(chr_train_feat_schedule_state_tmpl)
 ) {

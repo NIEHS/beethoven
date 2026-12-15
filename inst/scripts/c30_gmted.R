@@ -44,26 +44,22 @@ list_train_feat_gmted_sp <- lapply(
       x$radius,
       ".parquet"
     )
-    if (file.exists(chr_parquet)) {
-      message("Skipping calculation for variable: ", x$variable)
-    } else {
-      message("Performing calculation for variable: ", x$variable)
-      df_x <- amadeus::calculate_gmted(
-        from = amadeus::process_gmted(
-          variable = c(x$variable, "7.5 arc-seconds"),
-          path = file.path(
-            chr_config_dir,
-            "gmted",
-            "data_files",
-            paste0(x$code, "75_grd")
-          )
-        ),
-        locs = sf_train_sites_sp,
-        locs_id = "site_id",
-        radius = x$radius
-      )
-      arrow::write_parquet(df_x, chr_parquet)
-    }
+    message("Performing calculation for variable: ", x$variable)
+    df_x <- amadeus::calculate_gmted(
+      from = amadeus::process_gmted(
+        variable = c(x$variable, "7.5 arc-seconds"),
+        path = file.path(
+          chr_config_dir,
+          "gmted",
+          "data_files",
+          paste0(x$code, "75_grd")
+        )
+      ),
+      locs = sf_train_sites_sp,
+      locs_id = "site_id",
+      radius = x$radius
+    )
+    arrow::write_parquet(df_x, chr_parquet)
     gc(verbose = FALSE)
     chr_parquet
   }

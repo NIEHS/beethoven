@@ -33,7 +33,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | download | `b` | `download_aqs`, `download_geos`, `download_hrrr`, `download_hms` | Download manifests under `output/download/`. |
 | download | `b` | `download_nlcd`, `download_nei`, `download_tri` | Annual-source download manifests under `output/download/`. |
 | download | `b` | `download_gmted`, `download_koppengeiger`, `download_ecoregions`, `download_groads`, `download_population` | Static-source download manifests under `output/download/`. |
-| train | `c` | `prepare_train_obs_aqs` | Monitoring locations under `output/train/sites/`, observation batches under `output/train/feat/aqs/`, and `db_train_obs_aqs_sptmpl.qs` under `output/train/feat/`. |
+| train | `c` | `prepare_train_obs_aqs` | Monitoring locations under `output/train/sites/`, observation batches under `output/train/feat/aqs/`, and `db_train_obs_aqs_sptmpl.qs` under `output/train/feat/`; daily/hourly and annual calculation schedules under `output/train/schedule/`. |
 | train | `c` | `prepare_train_feat_geos`, `prepare_train_feat_hrrr`, `prepare_train_feat_hms` | Source covariates and path manifests under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_nlcd`, `prepare_train_feat_nei`, `prepare_train_feat_tri` | Annual Parquet path manifests `db_train_feat_<source>_sptmpl.qs`; TRI also declares `output/train/feat/tri/list_train_feat_tri_pca.qs`. |
 | train | `c` | `prepare_train_feat_gmted` | `output/train/feat/db_train_feat_gmted_sp.qs`, referencing the joined spatial data under `gmted/join/`. |
@@ -61,7 +61,9 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 
 ## Dependencies and file tracking
 
-AQS preparation declares all 12 download manifests as inputs, so it waits for the four hourly/daily sources, three annual sources, and five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Training covariate rules depend on the resulting sites. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
+AQS preparation declares all 12 download manifests as inputs, so it waits for the four hourly/daily sources, three annual sources, and five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Static and derived covariate rules depend on the full resulting sites. GEOS, HRRR, and HMS consume `list_train_feat_schedule_daily_tmpl.qs`; NLCD, NEI, and TRI consume `list_train_feat_schedule_annual_tmpl.qs`. These six scripts call the installed `beethoven::task_directory()`, `task_read()`, `task_save()`, and `source_manifest()` functions for task-path and manifest bookkeeping. Reinstall the package after changing these functions before rerunning the pipeline. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
+
+`prepare_train_feat` advances the scheduling state's completed baseline only after all source dependencies and final joins succeed. The state and per-task records are persistent script-managed files, not disposable Snakemake outputs. A failed source or merge leaves the previous completed baseline intact.
 
 The initialization rules provide a shared calendar and separate batch definitions for training observations/features and the prediction grid. Downstream scripts select the corresponding domain's stamps and manifest entries. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions.
 
