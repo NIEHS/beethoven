@@ -24,6 +24,15 @@ db_train_feat_hms_sptmpl <- qs2::qs_read(snakemake@input[[
 db_train_feat_spacetime_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_spacetime_sptmpl"
 ]])
+db_train_feat_nlcd_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_nlcd_sptmpl"
+]])
+db_train_feat_nei_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_nei_sptmpl"
+]])
+db_train_feat_tri_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_tri_sptmpl"
+]])
 db_train_feat_gmted_sp <- qs2::qs_read(snakemake@input[[
   "db_train_feat_gmted_sp"
 ]])
@@ -57,6 +66,11 @@ db_train_feat_sptmpl <- unlist(
         ),
         daily = list(
           hms = db_train_feat_hms_sptmpl[[b]]
+        ),
+        annual = list(
+          nlcd = db_train_feat_nlcd_sptmpl,
+          nei = db_train_feat_nei_sptmpl,
+          tri = db_train_feat_tri_sptmpl
         ),
         static = list(
           gmted = db_train_feat_gmted_sp,

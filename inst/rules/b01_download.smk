@@ -69,6 +69,56 @@ rule download_hms:
         "../scripts/b10_hms.R"
 
 # --- Annual ---------------------------------------------------------------------------
+# --- NLCD -----------------------------------------------------------------------------
+rule download_nlcd:
+    input:
+        int_init_years="output/init/int_init_years.qs"
+
+    output:
+        list_dl_nlcd="output/download/list_dl_nlcd.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/b20_nlcd.R"
+
+# --- NEI ------------------------------------------------------------------------------
+rule download_nei:
+    input:
+        int_init_years="output/init/int_init_years.qs"
+
+    output:
+        list_dl_nei="output/download/list_dl_nei.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/b21_nei.R"
+
+# --- TRI ------------------------------------------------------------------------------
+rule download_tri:
+    input:
+        int_init_years="output/init/int_init_years.qs"
+
+    output:
+        list_dl_tri="output/download/list_dl_tri.qs"
+
+    params:
+        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/b22_tri.R"
 # --------------------------------------------------------------------------------------
 
 # --- Static ---------------------------------------------------------------------------

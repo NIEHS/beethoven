@@ -24,11 +24,36 @@ dyn.load(
 # Define GEOS variables and iteration list.
 df_iter_aqc <- data.frame(
   asset = "aqc_tavg_1hr_g1440x721_v1",
-  variable = c("CO", "NO2")
+  variable = c(
+    "CO", # Combustion tracer; already calculated
+    "NO2", # Combustion and nitrate precursor; already calculated
+    "O3", # Photochemical conditions
+    "SO2" # Sulfate precursor
+  )
 )
 df_iter_chm <- data.frame(
   asset = "chm_tavg_1hr_g1440x721_v1",
-  variable = c("PM25_RH35_GCC")
+  variable = c(
+    "PM25_RH35_GCC", # Total PM2.5; already calculated
+    "PM25_RH35_GOCART", # Alternative modeled total PM2.5
+    "PM25bc_RH35_GCC", # Black carbon
+    "PM25du_RH35_GCC", # Fine dust
+    "PM25ni_RH35_GCC", # Nitrate
+    "PM25oc_RH35_GCC", # Organic carbon
+    "PM25soa_RH35_GCC", # Secondary organic aerosol
+    "PM25ss_RH35_GCC", # Sea salt
+    "PM25su_RH35_GCC", # Sulfate
+    "NH3", # Ammonia: secondary inorganic aerosol precursor
+    "NH4", # Ammonium aerosol
+    "HNO3", # Nitric acid: nitrate formation
+    "N2O5", # Nighttime nitrate chemistry
+    "H2O2", # Oxidant relevant to sulfate formation
+    "HCHO", # Indicator of VOC oxidation
+    "ISOP", # Biogenic organic aerosol precursor
+    "TOLU", # Aromatic organic aerosol precursor
+    "XYLE", # Aromatic organic aerosol precursor
+    "PAN" # Reactive nitrogen transport and photochemical aging
+  )
 )
 df_iter_geos <- rbind(df_iter_aqc, df_iter_chm)
 list_iter_geos <- split(df_iter_geos, seq_len(nrow(df_iter_geos)))
