@@ -44,7 +44,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
 | grid | `e` | `prepare_grid_sites` | Sampled CONUS H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
 | grid | `e` | `prepare_grid_feat_geos`, `prepare_grid_feat_hrrr`, `prepare_grid_feat_hms` | Source covariates and path manifests under `output/grid/feat/`. |
-| grid | `e` | `prepare_grid_feat_nlcd`, `prepare_grid_feat_nei`, `prepare_grid_feat_tri` | Annual Parquet path manifests `db_grid_feat_<source>_sptmpl.qs`; grid TRI paths cover year/site batches. |
+| grid | `e` | `prepare_grid_feat_nlcd`, `prepare_grid_feat_nei`, `prepare_grid_feat_tri` | Annual Parquet path manifests `db_grid_feat_<source>_sptmpl.qs`; TRI references reduced files under `tri/join/` covering the full grid and configured years. |
 | grid | `e` | `prepare_grid_feat_gmted` | `output/grid/feat/db_grid_feat_gmted_sp.parquet`, containing the joined spatial data. |
 | grid | `e` | `prepare_grid_feat_koppengeiger`, `prepare_grid_feat_ecoregions`, `prepare_grid_feat_groads`, `prepare_grid_feat_population` | One `db_grid_feat_<source>_sp.parquet` file per source under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_spacetime` | Derived hourly covariates under `output/grid/feat/spacetime/` and their path manifest. |
@@ -57,7 +57,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` requests all six files produced by the five plotting rules: four PNGs and two GIFs.
+`rule all` currently requests `output/train/feat/db_train_feat_sptmpl.qs`, produced by `prepare_train_feat`. This endpoint covers downloads and merged training covariates. Select downstream rule or file targets explicitly to run modelling, grid preparation, prediction, or plotting. The five plotting rules together produce four PNGs and two GIFs; they remain available but are not current default endpoints.
 
 ## Dependencies and file tracking
 
@@ -75,11 +75,13 @@ Rules declare each single-file static Parquet output directly. For datasets hand
 
 ## Workflow graph
 
-[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from `rule all` by default, keeping every default endpoint in the figure as the workflow changes. It accepts rule or file targets as arguments for a smaller graph:
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from the current `rule all` by default. It accepts rule or file targets as arguments to select a different scope. The committed figure shows the full workflow through plotting; regenerating with no arguments now follows the merged-training-feature endpoint.
 
 ```bash
 bash inst/devel/snakevision.sh
 bash inst/devel/snakevision.sh predict_grid_meta
+bash inst/devel/snakevision.sh plot_evaluation plot_maps plot_timeseries \
+    plot_daliy_animation plot_hourly_animation
 ```
 
 The builder requests Snakemake's DOT rule graph and renders it with Snakevision; it does not execute pipeline jobs. It writes `man/figures/pipeline_rulegraph.dot` and [man/figures/pipeline_dag.svg](../../man/figures/pipeline_dag.svg). Regenerate the figure after changing rule dependencies. Initialization appears first, training preparation is grouped before grid preparation, and plotting rules appear at the bottom, subject to topological ordering. These display priorities do not add dependencies or change execution concurrency. The graph displays dependencies, not scheduling constraints such as `plot_slot` or the available CPU count. Rendering dependencies are listed in the [environment guide](../conda/README.md#dependency-scope).

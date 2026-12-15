@@ -27,16 +27,14 @@ Static covariate artifacts use `_sp`: `db_train_feat_<source>_sp` and `db_grid_f
 
 Annual NLCD, NEI, and TRI datasets also use `_sptmpl` manifest names, with Parquet rows keyed by `site_id` and `year`. The following examples are relative to `output/<domain>/feat/`:
 
-| Domain | File | Contents |
+| Domain | Path | Contents |
 | --- | --- | --- |
 | Train and grid | `nlcd/nlcd_20180101_20181231.parquet` | 2018 land-cover predictors across configured radii |
 | Train and grid | `nei/nei_20180101_20181231.parquet` | Values assigned to observation year 2018 from the 2017 inventory |
-| Train | `tri/raw/tri_raw_20180101_20181231.parquet` | Raw chemical-specific release predictors |
-| Train | `tri/tri_pca_20180101_20181231.parquet` | Reduced predictors from the fitted training recipes |
-| Grid | `tri/raw/tri_raw_20180101_20181231_0001.parquet` | Raw releases for the first site batch |
-| Grid | `tri/tri_pca_20180101_20181231_0001.parquet` | Training PCA transformation applied to that grid batch |
+| Train and grid | `tri/raw/tri_2018_2018.parquet/` | Sedona TRI raw dataset for reporting year 2018, containing Parquet parts |
+| Train and grid | `tri/join/*.parquet` | Reduced predictors across all configured sites and years, with `site_id` and `year` retained in each row |
 
-Annual date stamps identify inclusive calendar-year coverage (`YYYY0101_YYYY1231`), unlike the exclusive end of hourly batch stamps. NEI filenames use the observation year, not the carried-forward inventory year. Grid TRI adds a four-digit site-batch index for chunks of at most 1,000 sites; its manifest includes every year/site batch. These filenames replace the earlier year-only names such as `2018.parquet` and `2018_0001.parquet`. The scripts do not rename or reuse those older files automatically.
+NLCD and NEI date stamps identify inclusive calendar-year coverage (`YYYY0101_YYYY1231`), unlike the exclusive end of hourly batch stamps. NEI filenames use the observation year, not the carried-forward inventory year. TRI raw dataset names are supplied by `sedona_tri()` and use reporting-year endpoints; the scripts accept both dataset directories and single-file outputs. With `batch = 1L`, each raw dataset covers one year. Reduced TRI files have Sedona-generated names under `tri/join/` and can contain multiple years. Their manifests list the newly written files from the current run. Legacy TRI `tri_raw_*` and `tri_pca_*` outputs are not migrated into this layout by the scripts.
 
 ## Manifests and data files
 
@@ -83,7 +81,7 @@ output/
 │   │   ├── hms/                # HMS batches
 │   │   ├── nlcd/               # Annual land-cover predictors
 │   │   ├── nei/                # County totals by observation year
-│   │   ├── tri/                # raw/, annual PCA scores, list_train_feat_tri_pca.qs
+│   │   ├── tri/                # raw/, join/ PCA scores, list_train_feat_tri_pca.qs
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined training Parquet data by 240-hour batch
@@ -107,7 +105,7 @@ output/
 │   │   ├── hms/                # HMS batches
 │   │   ├── nlcd/               # Annual predictors matching training columns
 │   │   ├── nei/                # County totals by observation year
-│   │   ├── tri/                # raw/ and PCA scores by year and site batch
+│   │   ├── tri/                # raw/ and join/ PCA scores across sites and years
 │   │   ├── gmted/              # Statistic/buffer cache files
 │   │   ├── spacetime/          # Derived hourly spacetime data
 │   │   └── merge/              # Joined grid Parquet data by 24-hour batch
@@ -126,7 +124,9 @@ Only this README is tracked under `output/`; generated data and plots remain ign
 
 Snakemake does not inspect paths stored inside a QS manifest. If referenced Parquet files are removed while the manifest remains, the producer may still appear up to date. Explicitly force the affected producer with `--forcerun <rule>` or remove its manifest as part of a planned rebuild, then check a dry run before dispatch. For example, rebuilding grid GEOS joins requires scheduling `prepare_grid_feat_geos` as well as clearing the affected stale join caches.
 
-Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR reuse any nonempty join batch directory without validating its schema or completeness. Their raw files can be retained for a join-only rebuild when sites, source data, and extraction settings are unchanged. Changes to sites, radii, variables, or source contents require reviewing the relevant caches even when their filenames still match. NLCD checks column alignment, but this does not validate cached values against changed sites or rasters. TRI reruns reuse raw extraction caches and rewrite PCA scores using the current training recipes.
+Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR reuse any nonempty join batch directory without validating its schema or completeness. Their raw files can be retained for a join-only rebuild when sites, source data, and extraction settings are unchanged. Changes to sites, radii, variables, or source contents require reviewing the relevant caches even when their filenames still match. NLCD checks column alignment, but this does not validate cached values against changed sites or rasters. TRI reruns reuse raw extraction caches; training refits PCA and grid processing reapplies the saved recipes, with both writing new reduced files under `tri/join/`.
+
+There is currently no shared site/time coverage index or automatic backfill for new sites. Extending the configured temporal range can introduce AQS sites absent from previously cached periods, even when the producer rule runs again. Existing filenames and manifests do not prove that all requested sites and times are covered. Extending the range can also change AQS POC selection and the fitted TRI PCA recipes, so review observation caches, reduced scores, and downstream products as well as raw covariates.
 
 For all six plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the five plotting rules with a shared `plot_slot` resource.
 
@@ -136,4 +136,4 @@ Compare completed manifests with their referenced files after the producing jobs
 
 The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
 
-Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older UUID-named files behind after a rerun. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS, TRI raw, and static caches unless recalculation is acceptable. Check that replacement annual files and manifests are complete before pruning the earlier year-only filenames. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.
+Spark prediction writes replace their destination datasets. Source extraction instead reuses raw cache files, and joins can leave older UUID-named files behind after a rerun. TRI reduced-output writers append new files and record only those new paths in their replacement manifests; downstream consumers should use those manifests rather than every file under `tri/join/`. Prune superseded joined files against the newly completed manifests; retain reusable HRRR/GEOS, TRI raw, and static caches unless recalculation is acceptable. Check replacement outputs and manifests before pruning legacy annual files. Legacy development directories such as `output/base/` and old animation scratch/preview files are separate from the current artifact layout.

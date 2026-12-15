@@ -37,7 +37,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c10_hms.R](c10_hms.R) | Write daily HMS Parquet batches |
 | [c20_nlcd.R](c20_nlcd.R) | Calculate annual NLCD buffer covariates with common columns |
 | [c21_nei.R](c21_nei.R) | Assign NEI county totals to sites and observation years |
-| [c22_tri.R](c22_tri.R) | Calculate annual TRI releases and save fitted kernel PCA recipes |
+| [c22_tri.R](c22_tri.R) | Extract annual TRI with SedonaDB and save fitted kernel PCA recipes |
 | [c30_gmted.R](c30_gmted.R) | Extract GMTED statistics across buffers |
 | [c31_koppengeiger.R](c31_koppengeiger.R) | Calculate spatial climate-class covariates |
 | [c32_ecoregions.R](c32_ecoregions.R) | Calculate spatial ecoregion covariates |
@@ -55,7 +55,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e10_hms.R](e10_hms.R) | Extract daily grid HMS covariates |
 | [e20_nlcd.R](e20_nlcd.R) | Calculate annual grid NLCD with the training column schema |
 | [e21_nei.R](e21_nei.R) | Assign NEI county totals to grid sites and observation years |
-| [e22_tri.R](e22_tri.R) | Calculate grid TRI in site batches and apply training PCA recipes |
+| [e22_tri.R](e22_tri.R) | Extract TRI for the full grid with SedonaDB and apply training PCA recipes |
 | [e30_gmted.R](e30_gmted.R) | Extract grid elevation statistics by buffer |
 | [e31_koppengeiger.R](e31_koppengeiger.R) | Calculate grid climate-class covariates |
 | [e32_ecoregions.R](e32_ecoregions.R) | Calculate grid ecoregion covariates |
@@ -97,13 +97,13 @@ The workspace `devel.R` contains interactive checks and is not a pipeline stage.
 | AQS observations and training features | `int_config_batch240` | 240 hours (10 days) | `chr_feat_index_tmpl`, `list_feat_index_tmpl`, `list_feat_stamp_tmpl`, `chr_feat_stamp_tmpl` |
 | Prediction grid | `int_config_batch24` | 24 hours (one day) | `chr_grid_index_tmpl`, `list_grid_index_tmpl`, `list_grid_stamp_tmpl`, `chr_grid_stamp_tmpl` |
 
-Each set contains the full hourly sequence, grouped hours, start/end boundaries, and batch names, saved as `.qs` files under `output/init/`. Batch names use `YYYYMMDDHHMM_YYYYMMDDHHMM`; the start is inclusive and the end is exclusive. The final batch can be shorter. Both domains cover the same 17,520 hours in 2018–2019, using 73 training batches and 730 grid batches. Observations, hourly/daily source extraction, indices, and merging use the appropriate domain's definitions. Annual sources are calculated by year; grid TRI additionally splits sites into batches of 1,000. A different grid time-batch size does not require changing the training batch contents or recalculating annual source data for unchanged sites and years.
+Each set contains the full hourly sequence, grouped hours, start/end boundaries, and batch names, saved as `.qs` files under `output/init/`. Batch names use `YYYYMMDDHHMM_YYYYMMDDHHMM`; the start is inclusive and the end is exclusive. The final batch can be shorter. Both domains cover the same 17,520 hours in 2018–2019, using 73 training batches and 730 grid batches. Observations, hourly/daily source extraction, indices, and merging use the appropriate domain's definitions. Annual sources use reporting years independently of hourly batches. Both TRI scripts request one reporting year per raw dataset with `batch = 1L`, then fit or apply PCA across all requested sites and years. A different grid time-batch size does not require changing the training batch contents or recalculating annual source data for unchanged sites and years.
 
 ## Monitoring observations
 
 `c01_aqs.R` reads hourly observations in GMT through `amadeus::process_aqs()` and converts the timestamps to UTC. It downloads and caches the EPA method and qualifier lookup tables under the AQS input directory. Its QC filters require complete site/time/POC identifiers, finite measurements, `Micrograms/cubic meter (LC)` units, FRM/FEM method types, and values within the continuous method's published measurement range. Unknown method limits or qualifiers and most quality-assurance qualifiers are marked for review; null-data qualifiers and other failed checks are excluded. Only rows marked `keep` enter training. The QA qualifiers `V`, `1V`, and `VB` are exempt from the review filter.
 
-Among QC-passing rows, the script selects one parameter occurrence code (POC) per site across the full study period, preferring the most distinct observed hours and breaking ties with the lowest POC. Hours available only from other POCs are discarded. Exact duplicate output rows are removed before checking for unique site-time observations and deriving monitoring locations. Each observation batch is saved beneath `output/train/feat/aqs/`, with paths in `output/train/feat/db_train_obs_aqs_sptmpl.qs`. Existing batch files are reused, so regenerate them after changing QC or POC selection and rerun the affected downstream stages.
+Among QC-passing rows, the script selects one parameter occurrence code (POC) per site across the full study period, preferring the most distinct observed hours and breaking ties with the lowest POC. Hours available only from other POCs are discarded. Exact duplicate output rows are removed before checking for unique site-time observations and deriving monitoring locations. Each observation batch is saved beneath `output/train/feat/aqs/`, with paths in `output/train/feat/db_train_obs_aqs_sptmpl.qs`. Existing batch files are reused, so regenerate them after changing QC or POC selection and rerun the affected downstream stages. Extending the study period can change the selected POC and introduce new sites; existing batch filenames do not establish that their contents remain current.
 
 ## Covariates
 
@@ -121,11 +121,13 @@ NLCD training takes the union of columns across years, adding absent class colum
 
 NEI assigns the latest supported inventory to each observation year: 2017 for 2017–2019 and 2020 for 2020–2022. Each needed inventory is calculated once and written separately for its observation years. The current `amadeus` processing aggregates on-road emissions across pollutants into a county total in short tons and assigns it using 2020 county boundaries, without a radius buffer. Sites in the same county share a value, and unmatched sites retain `NA`. Both NEI scripts stop for study years outside 2017–2022; downloading the 2023 inventory does not yet enable processing it.
 
-TRI uses `int_config_radii` as exponential decay ranges, with a facility-search cutoff of five times each range. Training caches raw chemical-specific release predictors by year, combines all study years, and fills missing release values with zero. For each range, a `recipes` recipe removes zero-variance columns, normalizes the remaining predictors, and fits five kernel components with `step_kpca()`. This transformation is fitted jointly across the training sites and years before model CV. The fitted recipes, raw column names, years, and ranges are saved to the declared output `output/train/feat/tri/list_train_feat_tri_pca.qs`.
+Both TRI scripts call `amadeusdb::sedona_tri()` once with their full site set and configured years, selecting `FUGITIVE_AIR` and `STACK_AIR`. They pass `int_config_radii` as exponential decay ranges, use the default facility-search cutoff of five times each range, and leave locations unbuffered with `radius = 0L`. `batch = 1L` controls reporting years per raw dataset; distance blocking is managed inside `sedona_tri()`. The returned paths may identify individual Parquet files or dataset directories, which the scripts expand recursively before reading through SedonaDB.
 
-Grid TRI reuses those recipes through `recipes::bake()`, aligning raw columns and zero filling as in training. It processes 1,000 grid sites at a time within each year; this batch size is set in `e22_tri.R` and is independent of the 24-hour merge batches. Training refits PCA whenever its rule runs and rewrites all annual scores together. Grid reruns reapply the saved recipes and rewrite the reduced batches, while both domains reuse existing raw extraction caches.
+Training collects the raw chemical-specific predictors across all sites and study years into R and fills missing release values with zero. For each range, a `recipes` recipe removes zero-variance columns, normalizes the remaining predictors, and fits five kernel components with `step_kpca()`. This transformation is fitted jointly across the training sites and years before model CV. The fitted recipes, raw column names, years, and ranges are saved to the declared output `output/train/feat/tri/list_train_feat_tri_pca.qs`.
 
-Annual files include their source, calendar-year coverage, and, for grid TRI, a site-batch suffix. See [annual data filenames](../../output/README.md#annual-data-filenames) for examples. File-existence checks do not verify changed sites, radii, or source contents; follow the [cache rebuilding guidance](../../output/README.md#tracking-and-referenced-data) when those inputs change.
+Grid TRI selects the training input columns, adds absent columns as zero, and applies the saved recipes through `recipes::bake()` to the combined site-year table. Both scripts use SedonaDB to write reduced results under `output/<domain>/feat/tri/join/` with `single_file_output = FALSE`. Files can contain multiple reporting years. Each manifest records the files newly written by that run; older files remain on disk but are excluded from the new manifest.
+
+Training refits PCA whenever its rule runs, while grid reruns apply the saved training recipes. Both domains reuse existing raw extraction caches. A changed PCA recipe requires regenerated reduced scores and affected downstream results, even when the raw covariates remain reusable. See [annual data filenames](../../output/README.md#annual-data-filenames) for the current layout. File-existence checks do not verify changed sites, radii, or source contents; follow the [cache rebuilding guidance](../../output/README.md#tracking-and-referenced-data) when those inputs change.
 
 ### Static sources
 
@@ -159,12 +161,12 @@ The `e30_gmted.R` through `e34_population.R` scripts calculate the same static s
 
 `b02_geos.R` downloads GEOS-CF into `<chr_config_dir>/geos/<collection>/`. Both extraction scripts read those same collection directories, which contain `.nc4` files directly, without a `data_files` subdirectory. Filenames follow `GEOS-CF.v01.rpl.<collection>.<YYYYMMDD>_<HHMM>z.nc4`; the hourly-average collections use timestamps from `0030` through `2330`.
 
-Training and grid extraction currently retain the same 52 GEOS-CF variables:
+Training and grid extraction currently retain the same 23 GEOS-CF variables:
 
 | Collection | Active variables |
 | --- | --- |
 | `aqc_tavg_1hr_g1440x721_v1` | Four gases: `CO`, `NO2`, `O3`, `SO2` |
-| `chm_tavg_1hr_g1440x721_v1` | 48 variables, including total and component PM2.5, aerosols, and gas-phase chemistry; see [c02_geos.R](c02_geos.R) for the complete list |
+| `chm_tavg_1hr_g1440x721_v1` | 19 variables covering total and component PM2.5, aerosol precursors, and gas-phase chemistry; see [c02_geos.R](c02_geos.R) for the complete list |
 
 `c02_geos.R` defines the active variables and saves `list_iter_geos.qs`; `e02_geos.R` reads that same list to keep grid extraction aligned with training. Downloads retrieve the complete files for both collections.
 
@@ -260,7 +262,7 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 ## Evaluation and plots
 
-[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All five plotting rules are default endpoints and declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
+[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake when their targets are requested. The current `rule all` stops at merged training features. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All five plotting rules declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
 
 | Rule | Script | Files under `output/plots/` |
 | --- | --- | --- |

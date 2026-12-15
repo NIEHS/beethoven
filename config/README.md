@@ -21,13 +21,15 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 
 Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter final batch if needed. The current date range produces 73 training batches and 730 grid batches. Separate `*_feat_*` and `*_grid_*` initialization objects preserve the common study period while allowing different batch sizes. Changing a batch size requires regenerating the affected domain's temporal caches and manifests.
 
-Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Grid TRI uses 1,000-site chunks set directly in `e22_tri.R`; these are spatial chunks within each reporting year. TRI passes `int_config_radii` as `decay_range`, with the current `amadeus` calculation considering facilities within five times each range (5, 25, and 50 km). See [annual sources](../inst/scripts/README.md#annual-sources) for inventory mapping and PCA behavior.
+Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Both TRI scripts pass all sites and configured years to `amadeusdb::sedona_tri()`, with `batch = 1L` specifying reporting years per raw output dataset. The scripts collect the raw values across all sites and years for PCA fitting or application; they do not split sites into separate PCA batches. TRI passes `int_config_radii` as `decay_range`, with the default threshold considering facilities within five times each range (5, 25, and 50 km), and `radius = 0L` leaves the locations unbuffered. See [annual sources](../inst/scripts/README.md#annual-sources) for inventory mapping and PCA behavior.
 
 `d02_base.R` and `d04_meta.R` construct parameter tables with one row per saved CV repeat. Each stage repeats a single hyperparameter setting across its distinct CV repeats, giving 10 base and 5 meta learners. Settings and the base passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g04_daily.R` and `g05_hourly.R`.
 
 ## SLURM launcher
 
 [run.sh](../run.sh) enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
+
+The current default target is `output/train/feat/db_train_feat_sptmpl.qs`, the merged training feature manifest. Downstream stages require explicit targets such as `fit_meta`, `prepare_grid_feat`, `predict_grid_meta`, or the [plotting rules](../inst/rules/README.md#rules-and-outputs).
 
 `run.sh` requests one SLURM allocation on the `geo` partition with 100 CPUs and 500 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
 
@@ -38,7 +40,7 @@ snakemake --dry-run --cores 100 --keep-going --resources plot_slot=1 \
     --use-conda --use-apptainer -p
 ```
 
-Snakemake tracks declared manifests, not the Parquet paths stored inside them. Review [tracking and referenced data](../output/README.md#tracking-and-referenced-data) when rebuilding pruned caches or changing the covariate selection.
+Snakemake tracks declared manifests, not the Parquet paths stored inside them. Extending the date range can also introduce new AQS sites that are absent from existing caches; automatic backfill for those sites is not implemented. Review [tracking and referenced data](../output/README.md#tracking-and-referenced-data) when extending the study, rebuilding pruned caches, or changing the covariate selection.
 
 All five plotting rules declare `resources: plot_slot=1`, and `run.sh` supplies `--resources plot_slot=1`. This permits one plotting job at a time without imposing an order or blocking unrelated rules. It does not allocate memory or limit a plot's CPU threads. Direct Snakemake invocations need the same resource flag to enforce this limit.
 
@@ -73,6 +75,6 @@ GMTED starts seven local mirai workers, one per requested statistic, with the do
 
 Grid HRRR also sets `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, and `GDAL_NUM_THREADS` to `1` before starting workers. It replaces `amadeus`'s internal `calc_check_time()` in the script's R session with a no-op to bypass expensive per-row timestamp checks; explicit UTC conversion and filtering to each batch remain in the script. This does not recover missing source files.
 
-The GEOS/HMS extraction scripts use `amadeusdb` and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. Downloads and training HRRR still lack thread declarations matching their local pools, so Snakemake's core limit does not directly cap those child-process counts.
+The GEOS, HMS, and TRI extraction scripts use `amadeusdb` and do not start mirai pools. Spatial CV preparation and Spark fitting also do not start mirai pools. Downloads and training HRRR still lack thread declarations matching their local pools, so Snakemake's core limit does not directly cap those child-process counts.
 
 Generated source data, output data, runtime state, logs, Spark warehouse files, and container images are ignored by Git. The [output README](../output/README.md) is the exception under `output/`.
