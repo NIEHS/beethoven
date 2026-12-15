@@ -11,8 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        db_train_feat_tri_sptmpl="output/train/feat/db_train_feat_tri_sptmpl.qs",
-        list_train_feat_tri_pca="output/train/feat/tri/list_train_feat_tri_pca.qs"
+        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"
