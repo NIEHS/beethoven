@@ -55,7 +55,7 @@ task_read <- function(chr_source, list_task) {
     sprintf("list_train_feat_%s_task_sptmpl.qs", chr_source)
   )
   if (!file.exists(chr_record)) {
-    NULL
+    return(NULL)
   }
   list_record <- qs2::qs_read(chr_record)
   if (
@@ -63,7 +63,7 @@ task_read <- function(chr_source, list_task) {
       !all(file.exists(list_record$files)) ||
       !all(file.info(list_record$files)$size > 0)
   ) {
-    NULL
+    return(NULL)
   }
   list_record$files
 }

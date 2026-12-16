@@ -600,9 +600,10 @@ fit_xgb_spark <- function(
   get_sites <- function(x) {
     x |>
       dplyr::filter(!is.na(.data$site_id)) |>
-      dplyr::distinct(.data$site_id) |>
+      dplyr::select(tidyselect::all_of("site_id")) |>
+      dplyr::distinct() |>
       dplyr::collect() |>
-      dplyr::pull(.data$site_id)
+      dplyr::pull("site_id")
   }
   chr_allsites <- get_sites(tbl_feat_merge_persist)
   int_allsites <- length(chr_allsites)
