@@ -11,40 +11,18 @@ library(sedonadb)
 db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_sptmpl"
 ]])
+chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
+chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])
+chr_train_feat_xvar <- qs2::qs_read(snakemake@input[["chr_train_feat_xvar"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
 int_base_iter <- snakemake@params[["int_base_iter"]]
 
 ################################################################################
-# Extract column names from db_train_feat_sptmpl without full read in.
-tbl_train_feat_sptmpl <- sedonadb::sd_read_parquet(db_train_feat_sptmpl)
-sedonadb::sd_to_view(
-  tbl_train_feat_sptmpl,
-  "tbl_train_feat_sptmpl",
-  overwrite = TRUE
-)
-chr_train_feat_names <- sedonadb::sd_sql(
-  "SELECT * FROM tbl_train_feat_sptmpl LIMIT 0"
-) |>
-  sedonadb::sd_collect() |>
-  names()
-
-################################################################################
-# Define dependent variable.
-chr_train_yvar <- "Sample_Measurement"
-
-################################################################################
-# Define drop/identification variables.
-chr_train_dvar <- c("site_id", "time")
-
-################################################################################
 # Define common parameters across all base learner models.
 list_base_params_static <- list(
-  yvar = chr_train_yvar,
-  xvar = setdiff(
-    chr_train_feat_names,
-    c(chr_train_dvar, chr_train_yvar, "level")
-  ),
-  dvar = chr_train_dvar,
+  yvar = chr_train_feat_yvar,
+  xvar = chr_train_feat_xvar,
+  dvar = chr_train_feat_dvar,
   normalize = TRUE,
   nmodels = int_base_iter,
   metric = "mae",

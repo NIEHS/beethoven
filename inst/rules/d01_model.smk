@@ -1,6 +1,9 @@
 # --- Base learners --------------------------------------------------------------------
 rule prepare_base_cv:
     input:
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
         db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
 

@@ -293,6 +293,9 @@ rule prepare_train_feat:
         db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.parquet"
 
     output:
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
         db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
 
     params:
