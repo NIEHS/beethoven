@@ -29,3 +29,4 @@ time span crosses their boundaries. The consumer joins to the requested rows.
 \seealso{
 \code{\link{task_save}}, \code{\link{task_read}}
 }
+\keyword{Utility}

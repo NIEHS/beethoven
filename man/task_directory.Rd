@@ -28,3 +28,4 @@ list_task <- list(years = 2018L, sites = data.frame(site_id = "A"),
   version = "v1")
 task_directory("nlcd", list_task)
 }
+\keyword{Utility}

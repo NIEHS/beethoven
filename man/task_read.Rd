@@ -27,3 +27,4 @@ presence, without scanning the data for site/time coverage or changed values.
 \seealso{
 \code{\link{task_save}}, \code{\link{source_manifest}}
 }
+\keyword{Utility}

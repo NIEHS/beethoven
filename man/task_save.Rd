@@ -31,3 +31,4 @@ Repeating the save replaces the task record, leaving data files untouched.
 \seealso{
 \code{\link{task_read}}, \code{\link{source_manifest}}
 }
+\keyword{Utility}

@@ -1,3 +1,4 @@
+################################################################################
 # --- Locate a task within its source and output version -----------------------
 #' Locate a versioned training covariate task
 #'
@@ -17,6 +18,7 @@
 #' list_task <- list(years = 2018L, sites = data.frame(site_id = "A"),
 #'   version = "v1")
 #' task_directory("nlcd", list_task)
+#' @keywords Utility
 #' @export
 task_directory <- function(chr_source, list_task) {
   if (is.null(list_task$years)) {
@@ -31,6 +33,8 @@ task_directory <- function(chr_source, list_task) {
   }
   file.path("output/train/feat", chr_source, list_task$version, chr_task)
 }
+
+################################################################################
 # --- Reuse a task when its request and files still match ----------------------
 #' Read the output paths of a completed training task
 #'
@@ -43,6 +47,7 @@ task_directory <- function(chr_source, list_task) {
 #' @return Recorded output paths, or \code{NULL} if the record is absent,
 #'   the task differs, or a referenced file is missing or empty.
 #' @seealso \code{\link{task_save}}, \code{\link{source_manifest}}
+#' @keywords Utility
 #' @export
 task_read <- function(chr_source, list_task) {
   chr_record <- file.path(
@@ -62,6 +67,8 @@ task_read <- function(chr_source, list_task) {
   }
   list_record$files
 }
+
+################################################################################
 # --- Persist the files produced by a completed task ---------------------------
 #' Save the output paths of a completed training task
 #'
@@ -77,6 +84,7 @@ task_read <- function(chr_source, list_task) {
 #'
 #' @return Invisibly, the unique absolute output paths recorded for the task.
 #' @seealso \code{\link{task_read}}, \code{\link{source_manifest}}
+#' @keywords Utility
 #' @export
 task_save <- function(chr_source, list_task, chr_files) {
   chr_directory <- task_directory(chr_source, list_task)
@@ -94,6 +102,8 @@ task_save <- function(chr_source, list_task, chr_files) {
   file.rename(chr_temporary, chr_record)
   invisible(list_record$files)
 }
+
+################################################################################
 # --- Assemble completed task paths across output versions ---------------------
 #' Collect a cumulative training covariate manifest
 #'
@@ -113,6 +123,7 @@ task_save <- function(chr_source, list_task, chr_files) {
 #'   and each requested batch has a \code{NULL} entry. This function does not
 #'   write the manifest or validate output contents and file freshness.
 #' @seealso \code{\link{task_save}}, \code{\link{task_read}}
+#' @keywords Utility
 #' @export
 source_manifest <- function(chr_source, chr_feat_stamp_tmpl = NULL) {
   chr_records <- list.files(
