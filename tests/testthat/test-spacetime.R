@@ -1,6 +1,6 @@
 ################################################################################
 # Unit and integration tests for spacetime covariate functions.
-# Files: R/spacetime.R
+# Primary files: R/spacetime.R
 
 ################################################################################
 testthat::test_that("calculate_spacetime", {
@@ -43,7 +43,11 @@ testthat::test_that("calculate_spacetime", {
   # ----------------------------------------------------------------------------
   # Write every supplied site/date/hour combination and 61 numeric features.
   path <- beethoven::calculate_spacetime(
-    locs, dates, output, trend, hour = c(0, 6)
+    locs,
+    dates,
+    output,
+    trend,
+    hour = c(0, 6)
   )
   testthat::expect_true(file.exists(output))
   testthat::expect_identical(path, normalizePath(output, mustWork = TRUE))
@@ -54,10 +58,15 @@ testthat::test_that("calculate_spacetime", {
   testthat::expect_equal(result$site_id, rep(c("A", "B"), each = 4L))
   testthat::expect_equal(
     format(result$time, "%Y-%m-%d %H:%M:%S", tz = "UTC"),
-    rep(c(
-      "2024-01-01 00:00:00", "2024-01-01 06:00:00",
-      "2024-01-03 00:00:00", "2024-01-03 06:00:00"
-    ), 2L)
+    rep(
+      c(
+        "2024-01-01 00:00:00",
+        "2024-01-01 06:00:00",
+        "2024-01-03 00:00:00",
+        "2024-01-03 06:00:00"
+      ),
+      2L
+    )
   )
   features <- result[setdiff(names(result), c("site_id", "time"))]
   testthat::expect_true(all(vapply(features, is.numeric, logical(1))))
@@ -68,13 +77,18 @@ testthat::test_that("calculate_spacetime", {
   testthat::expect_equal(result$sp_lon, rep(c(-96, -84), each = 4L))
   testthat::expect_equal(result$sp_lat, rep(c(37.5, 33), each = 4L))
   testthat::expect_equal(
-    result$tm_diurnal_sin_1, rep(c(0, 1), 4L), tolerance = 1e-10
+    result$tm_diurnal_sin_1,
+    rep(c(0, 1), 4L),
+    tolerance = 1e-10
   )
   testthat::expect_equal(
-    result$tm_diurnal_cos_1, rep(c(1, 0), 4L), tolerance = 1e-10
+    result$tm_diurnal_cos_1,
+    rep(c(1, 0), 4L),
+    tolerance = 1e-10
   )
   testthat::expect_equal(
-    result$tm_trend_linear, rep(c(-1, -0.875, 0, 0.125), 2L)
+    result$tm_trend_linear,
+    rep(c(-1, -0.875, 0, 0.125), 2L)
   )
 
   # ----------------------------------------------------------------------------
@@ -134,10 +148,19 @@ testthat::test_that("calculate_spacetime", {
   # ----------------------------------------------------------------------------
   # Protect existing output unless overwrite is explicitly enabled.
   testthat::expect_error(beethoven::calculate_spacetime(
-    locs, dates, output, trend, hour = c(0, 6)
+    locs,
+    dates,
+    output,
+    trend,
+    hour = c(0, 6)
   ))
   beethoven::calculate_spacetime(
-    locs, dates[1], output, trend, hour = 0, overwrite = TRUE
+    locs,
+    dates[1],
+    output,
+    trend,
+    hour = 0,
+    overwrite = TRUE
   )
   testthat::expect_equal(nrow(read_output(output)), 2L)
 
@@ -147,26 +170,37 @@ testthat::test_that("calculate_spacetime", {
   duplicate_locs <- locs
   duplicate_locs$site_id <- c("A", "A")
   testthat::expect_error(beethoven::calculate_spacetime(
-    duplicate_locs, dates, invalid_output, trend, hour = 0
+    duplicate_locs,
+    dates,
+    invalid_output,
+    trend,
+    hour = 0
   ))
   testthat::expect_error(beethoven::calculate_spacetime(
-    locs, dates, invalid_output, trend, hour = c(0, 0)
+    locs,
+    dates,
+    invalid_output,
+    trend,
+    hour = c(0, 0)
   ))
 })
 
 ################################################################################
 testthat::test_that("spacetime_dates", {
   # ----------------------------------------------------------------------------
-  # Accept Date objects and both supported character formats, including leap day.
+  # Accept Date objects and supported character formats, including leap day.
   expected <- as.Date(c("2024-01-01", "2024-02-29"))
   testthat::expect_identical(
-    beethoven:::spacetime_dates(expected, "date"), expected
+    beethoven:::spacetime_dates(expected, "date"),
+    expected
   )
   testthat::expect_identical(
-    beethoven:::spacetime_dates(as.character(expected), "date"), expected
+    beethoven:::spacetime_dates(as.character(expected), "date"),
+    expected
   )
   testthat::expect_identical(
-    beethoven:::spacetime_dates(c("20240101", "20240229"), "date"), expected
+    beethoven:::spacetime_dates(c("20240101", "20240229"), "date"),
+    expected
   )
 
   # ----------------------------------------------------------------------------
@@ -183,7 +217,8 @@ testthat::test_that("spacetime_expressions", {
   # Expose the documented spatial, temporal, and interaction feature groups.
   expressions <- beethoven:::spacetime_expressions()
   testthat::expect_named(
-    expressions, c("spatial", "temporal", "interaction", "names")
+    expressions,
+    c("spatial", "temporal", "interaction", "names")
   )
   testthat::expect_length(expressions$spatial, 21L)
   testthat::expect_length(expressions$temporal, 36L)
@@ -193,7 +228,13 @@ testthat::test_that("spacetime_expressions", {
   # Feature names must be unique and include the coordinate and trend columns.
   testthat::expect_length(expressions$names, 61L)
   testthat::expect_equal(anyDuplicated(expressions$names), 0L)
-  testthat::expect_true(all(c(
-    "sp_lon", "sp_lat", "tm_trend_linear", "tm_trend_quadratic"
-  ) %in% expressions$names))
+  testthat::expect_true(all(
+    c(
+      "sp_lon",
+      "sp_lat",
+      "tm_trend_linear",
+      "tm_trend_quadratic"
+    ) %in%
+      expressions$names
+  ))
 })

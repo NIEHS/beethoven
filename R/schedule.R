@@ -22,8 +22,10 @@ task_directory <- function(chr_source, list_task) {
   if (is.null(list_task$years)) {
     time_bounds <- as.POSIXct(range(list_task$dates), tz = "UTC")
     time_bounds[2L] <- time_bounds[2L] + 3600
-    chr_task <- paste(format(time_bounds, "%Y%m%d%H%M", tz = "UTC"),
-      collapse = "_")
+    chr_task <- paste(
+      format(time_bounds, "%Y%m%d%H%M", tz = "UTC"),
+      collapse = "_"
+    )
   } else {
     chr_task <- as.character(list_task$years)
   }
@@ -48,13 +50,15 @@ task_read <- function(chr_source, list_task) {
     sprintf("list_train_feat_%s_task_sptmpl.qs", chr_source)
   )
   if (!file.exists(chr_record)) {
-    return(NULL)
+    NULL
   }
   list_record <- qs2::qs_read(chr_record)
-  if (!identical(list_record$task, list_task) ||
+  if (
+    !identical(list_record$task, list_task) ||
       !all(file.exists(list_record$files)) ||
-      !all(file.info(list_record$files)$size > 0)) {
-    return(NULL)
+      !all(file.info(list_record$files)$size > 0)
+  ) {
+    NULL
   }
   list_record$files
 }
@@ -82,7 +86,8 @@ task_save <- function(chr_source, list_task, chr_files) {
     files = unique(normalizePath(chr_files, winslash = "/", mustWork = TRUE))
   )
   chr_record <- file.path(
-    chr_directory, sprintf("list_train_feat_%s_task_sptmpl.qs", chr_source)
+    chr_directory,
+    sprintf("list_train_feat_%s_task_sptmpl.qs", chr_source)
   )
   chr_temporary <- tempfile("task_", tmpdir = chr_directory)
   qs2::qs_save(list_record, chr_temporary)
@@ -113,27 +118,45 @@ source_manifest <- function(chr_source, chr_feat_stamp_tmpl = NULL) {
   chr_records <- list.files(
     file.path("output/train/feat", chr_source),
     pattern = sprintf("^list_train_feat_%s_task_sptmpl\\.qs$", chr_source),
-    recursive = TRUE, full.names = TRUE
+    recursive = TRUE,
+    full.names = TRUE
   )
   list_records <- lapply(chr_records, qs2::qs_read)
   if (is.null(chr_feat_stamp_tmpl)) {
-    return(unique(unlist(lapply(list_records, `[[`, "files"),
-      use.names = FALSE)))
+    return(unique(unlist(
+      lapply(list_records, `[[`, "files"),
+      use.names = FALSE
+    )))
   }
-  chr_first <- vapply(list_records, function(list_record) {
-    min(list_record$task$dates)
-  }, character(1L))
-  chr_last <- vapply(list_records, function(list_record) {
-    max(list_record$task$dates)
-  }, character(1L))
+  chr_first <- vapply(
+    list_records,
+    function(list_record) {
+      min(list_record$task$dates)
+    },
+    character(1L)
+  )
+  chr_last <- vapply(
+    list_records,
+    function(list_record) {
+      max(list_record$task$dates)
+    },
+    character(1L)
+  )
   list_manifest <- lapply(chr_feat_stamp_tmpl, function(chr_stamp) {
-    chr_bounds <- format(as.POSIXct(
-      strsplit(chr_stamp, "_", fixed = TRUE)[[1L]],
-      format = "%Y%m%d%H%M", tz = "UTC"
-    ), "%Y-%m-%d %H:%M:%S", tz = "UTC")
+    chr_bounds <- format(
+      as.POSIXct(
+        strsplit(chr_stamp, "_", fixed = TRUE)[[1L]],
+        format = "%Y%m%d%H%M",
+        tz = "UTC"
+      ),
+      "%Y-%m-%d %H:%M:%S",
+      tz = "UTC"
+    )
     lgl_overlap <- chr_first < chr_bounds[2L] & chr_last >= chr_bounds[1L]
-    chr_files <- unique(unlist(lapply(list_records[lgl_overlap], `[[`, "files"),
-      use.names = FALSE))
+    chr_files <- unique(unlist(
+      lapply(list_records[lgl_overlap], `[[`, "files"),
+      use.names = FALSE
+    ))
     chr_files
   })
   names(list_manifest) <- chr_feat_stamp_tmpl

@@ -27,7 +27,7 @@ sedonadb::sd_read_parquet(db_train_pred_meta_oof_sptmpl) |>
   sedonadb::sd_to_view("plot_train_meta", overwrite = TRUE)
 chr_train_metrics_sql <- vapply(
   chr_meta_names,
-  function(model) {
+  function(x) {
     sprintf(
       paste0(
         'COUNT(%1$s) AS %1$s_n, ',
@@ -36,7 +36,7 @@ chr_train_metrics_sql <- vapply(
         'AVG(ABS(%1$s - "Sample_Measurement")) AS %1$s_mae, ',
         'AVG(%1$s - "Sample_Measurement") AS %1$s_bias'
       ),
-      model
+      x
     )
   },
   character(1)
@@ -47,15 +47,20 @@ df_train_meta_metrics <- sedonadb::sd_sql(paste0(
   ' FROM plot_train_meta WHERE "Sample_Measurement" IS NOT NULL'
 )) |>
   sedonadb::sd_collect()
-df_train_meta_eval <- dplyr::bind_rows(lapply(chr_meta_names, function(model) {
-  data.frame(
-    learner = model,
-    n = df_train_meta_metrics[[paste0(model, "_n")]],
-    rmse = sqrt(df_train_meta_metrics[[paste0(model, "_mse")]]),
-    mae = df_train_meta_metrics[[paste0(model, "_mae")]],
-    bias = df_train_meta_metrics[[paste0(model, "_bias")]]
+df_train_meta_eval <- dplyr::bind_rows(
+  lapply(
+    chr_meta_names,
+    function(x) {
+      data.frame(
+        learner = x,
+        n = df_train_meta_metrics[[paste0(x, "_n")]],
+        rmse = sqrt(df_train_meta_metrics[[paste0(x, "_mse")]]),
+        mae = df_train_meta_metrics[[paste0(x, "_mae")]],
+        bias = df_train_meta_metrics[[paste0(x, "_bias")]]
+      )
+    }
   )
-}))
+)
 
 ################################################################################
 # Use the same reproducible site-hour sample for all learner scatter panels.
@@ -89,24 +94,24 @@ df_train_pred_meta_oof_sample_sptmpl <- df_train_pred_meta_oof_sample_sptmpl |>
 # Both axes use ug/m3. Density is calculated separately within each learner.
 df_train_pred_meta_density_sptmpl <- dplyr::bind_rows(lapply(
   chr_meta_names,
-  function(model) {
-    df_model <- df_train_pred_meta_oof_sample_sptmpl |>
+  function(x) {
+    df_x <- df_train_pred_meta_oof_sample_sptmpl |>
       dplyr::transmute(
         site_id,
         time,
         actual,
-        prediction = .data[[model]],
-        learner = model
+        prediction = .data[[x]],
+        learner = x
       ) |>
       dplyr::filter(is.finite(actual), is.finite(prediction))
     num_nn_radius <- FNN::get.knn(
-      as.matrix(df_model[, c("actual", "prediction")]),
+      as.matrix(df_x[, c("actual", "prediction")]),
       k = int_plot_nn
     )$nn.dist[, int_plot_nn]
     # A positive distance floor keeps coincident pairs' density finite.
-    df_model$density <- int_plot_nn /
-      (nrow(df_model) * pi * pmax(num_nn_radius, sqrt(.Machine$double.eps))^2)
-    df_model
+    df_x$density <- int_plot_nn /
+      (nrow(df_x) * pi * pmax(num_nn_radius, sqrt(.Machine$double.eps))^2)
+    df_x
   }
 )) |>
   dplyr::arrange(time, site_id, learner)

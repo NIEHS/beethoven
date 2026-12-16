@@ -8,10 +8,7 @@ job <- function(job_id) {
   )
 }
 
-kb_to_gb <- function(kb) {
-  gb <- kb / (1024^2)
-  return(gb)
-}
+kb_to_gb <- function(kb) kb / (1024^2)
 
 geo <- function() system("srun --partition=geo --cpus-per-task=1 --pty top")
 

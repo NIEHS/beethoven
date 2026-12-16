@@ -1,6 +1,6 @@
 ################################################################################
 # Unit tests for Spark-enabled prediction.
-# Files: R/spark.R
+# Primary files: R/spark.R
 
 ################################################################################
 testthat::test_that("predict_xgb_spark", {
@@ -9,22 +9,40 @@ testthat::test_that("predict_xgb_spark", {
     full.names = TRUE
   )
   df_params <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "df_params.rds"
+    "..",
+    "testdata",
+    "fit",
+    "df_params.rds"
   ))
   list_fit_args <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "list_fit_args.rds"
+    "..",
+    "testdata",
+    "fit",
+    "list_fit_args.rds"
   ))
   list_cv_idx <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "list_cv_idx.rds"
+    "..",
+    "testdata",
+    "fit",
+    "list_cv_idx.rds"
   ))
   df_grid <- readRDS(testthat::test_path(
-    "..", "testdata", "predict", "df_grid.rds"
+    "..",
+    "testdata",
+    "predict",
+    "df_grid.rds"
   ))
   chr_grid <- testthat::test_path(
-    "..", "testdata", "predict", "grid-reordered.parquet"
+    "..",
+    "testdata",
+    "predict",
+    "grid-reordered.parquet"
   )
   chr_grid_ordered <- testthat::test_path(
-    "..", "testdata", "predict", "grid-ordered.parquet"
+    "..",
+    "testdata",
+    "predict",
+    "grid-ordered.parquet"
   )
   chr_test_dir <- withr::local_tempdir(
     pattern = "spark-predict-",
@@ -88,8 +106,12 @@ testthat::test_that("predict_xgb_spark", {
   # Return all parts from the requested output directory.
   testthat::expect_setequal(
     db_pred,
-    list.files(chr_pred, pattern = "\\.parquet$", recursive = TRUE,
-               full.names = TRUE)
+    list.files(
+      chr_pred,
+      pattern = "\\.parquet$",
+      recursive = TRUE,
+      full.names = TRUE
+    )
   )
 
   df_pred <- DBI::dbGetQuery(
@@ -102,9 +124,17 @@ testthat::test_that("predict_xgb_spark", {
   )
 
   # Return identifiers and the two named predictions, without a response column.
-  testthat::expect_named(df_pred, c(
-    "site_id", "time", "lon", "lat", "base_001", "base_002"
-  ))
+  testthat::expect_named(
+    df_pred,
+    c(
+      "site_id",
+      "time",
+      "lon",
+      "lat",
+      "base_001",
+      "base_002"
+    )
+  )
   # Predict the complete grid despite XGB_MAX_ROWS being set to seven.
   testthat::expect_equal(nrow(df_pred), 2400L)
   # Keep every grid observation unique across files and learners.
@@ -130,11 +160,15 @@ testthat::test_that("predict_xgb_spark", {
 
   list_fold_1 <- list_fit$model
   list_fold_1$index <- list_fold_1$index[
-    list_fold_1$index$fold == 1L, , drop = FALSE
+    list_fold_1$index$fold == 1L,
+    ,
+    drop = FALSE
   ]
   list_fold_2 <- list_fit$model
   list_fold_2$index <- list_fold_2$index[
-    list_fold_2$index$fold == 2L, , drop = FALSE
+    list_fold_2$index$fold == 2L,
+    ,
+    drop = FALSE
   ]
   db_fold_1 <- beethoven:::predict_xgb_spark(
     master = chr_master,
@@ -174,20 +208,24 @@ testthat::test_that("predict_xgb_spark", {
 
   # Align the first-fold reference predictions with the combined output.
   testthat::expect_identical(
-    df_fold_1[c("site_id", "time")], df_pred[c("site_id", "time")]
+    df_fold_1[c("site_id", "time")],
+    df_pred[c("site_id", "time")]
   )
   # Align the second-fold reference predictions with the combined output.
   testthat::expect_identical(
-    df_fold_2[c("site_id", "time")], df_pred[c("site_id", "time")]
+    df_fold_2[c("site_id", "time")],
+    df_pred[c("site_id", "time")]
   )
   # Average both fold predictions for repeat 1 using the saved feature order.
   testthat::expect_equal(
-    df_pred$base_001, (df_fold_1$base_001 + df_fold_2$base_001) / 2,
+    df_pred$base_001,
+    (df_fold_1$base_001 + df_fold_2$base_001) / 2,
     tolerance = 1e-7
   )
   # Average both fold predictions for repeat 2 using the saved feature order.
   testthat::expect_equal(
-    df_pred$base_002, (df_fold_1$base_002 + df_fold_2$base_002) / 2,
+    df_pred$base_002,
+    (df_fold_1$base_002 + df_fold_2$base_002) / 2,
     tolerance = 1e-7
   )
 })
@@ -199,13 +237,22 @@ testthat::test_that("predict_xgb_spark failures", {
     full.names = TRUE
   )
   df_params <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "df_params.rds"
+    "..",
+    "testdata",
+    "fit",
+    "df_params.rds"
   ))
   list_fit_args <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "list_fit_args.rds"
+    "..",
+    "testdata",
+    "fit",
+    "list_fit_args.rds"
   ))
   list_cv_idx <- readRDS(testthat::test_path(
-    "..", "testdata", "fit", "list_cv_idx.rds"
+    "..",
+    "testdata",
+    "fit",
+    "list_cv_idx.rds"
   ))
   chr_test_dir <- withr::local_tempdir(
     pattern = "spark-predict-",

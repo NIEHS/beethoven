@@ -37,22 +37,22 @@ date_trend[2] <- date_trend[2] + 1
 # Calculate and write each initialized batch.
 list_train_feat_spacetime_sptmpl <- lapply(
   seq_along(list_feat_index_tmpl),
-  function(i) {
+  function(x) {
     chr_parquet <- file.path(
       "output/train/feat/spacetime",
-      paste0("spacetime_", chr_feat_stamp_tmpl[i], ".parquet")
+      paste0("spacetime_", chr_feat_stamp_tmpl[x], ".parquet")
     )
     if (lgl_request_matches && file.exists(chr_parquet)) {
-      message("Skipping spacetime batch: ", chr_feat_stamp_tmpl[i])
+      message("Skipping spacetime batch: ", chr_feat_stamp_tmpl[x])
     } else {
       message(
         "Calculating spacetime batch ",
-        i,
+        x,
         "/",
         length(list_feat_index_tmpl)
       )
       chr_batch_dates <- unique(
-        substr(list_feat_index_tmpl[[i]], 1L, 10L)
+        substr(list_feat_index_tmpl[[x]], 1L, 10L)
       )
       beethoven::calculate_spacetime(
         locs = sf_train_sites_sp,

@@ -14,4 +14,7 @@ importFrom(data.table,
   as.data.table,
   merge.data.table
 )
-importFrom(rlang,.data)
+importFrom(rlang,
+  ":=",
+  .data
+)

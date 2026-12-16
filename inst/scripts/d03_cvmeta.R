@@ -36,16 +36,19 @@ rset_meta_cv_sp <- spatialsample::spatial_block_cv(
 # Extract site_id per repeat and fold for pass to Spark in model train/test/fit.
 list_meta_cv_idx <- lapply(
   split(seq_len(nrow(rset_meta_cv_sp)), rset_meta_cv_sp$id),
-  function(i) {
+  function(x) {
     stats::setNames(
-      lapply(i, function(j) {
-        split_j <- rset_meta_cv_sp$splits[[j]]
-        list(
-          analysis = rsample::analysis(split_j)$site_id,
-          assessment = rsample::assessment(split_j)$site_id
-        )
-      }),
-      rset_meta_cv_sp$id2[i]
+      lapply(
+        x,
+        function(y) {
+          split_y <- rset_meta_cv_sp$splits[[y]]
+          list(
+            analysis = rsample::analysis(split_y)$site_id,
+            assessment = rsample::assessment(split_y)$site_id
+          )
+        }
+      ),
+      rset_meta_cv_sp$id2[x]
     )
   }
 )

@@ -89,6 +89,10 @@ Keep each source's number consistent across tiers where it is used: GEOS is `02`
 
 The workspace `devel.R` contains interactive checks and is not a pipeline stage. Archived workflows and standalone historical experiments are outside this naming policy.
 
+The local [`.lintr`](.lintr) checks object and function argument names in this directory for a representation prefix followed by lowercase snake case. Allowed prefixes are `chr`, `int`, `num`, `dbl`, `lgl`, `bin`, `df`, `dt`, `sf`, `list`, `mat`, `tbl`, `db`, `fn`, `date`, `time`, `rast`, `vect`, `recipe`, `rset`, `split`, and `plot`. Bare `x` and `y` are allowed for anonymous iteration callbacks, including nested iterations; the name-based exception also permits these names in assignments. This checks naming syntax; it does not verify runtime classes, the full artifact naming order, or loop iterator names.
+
+Run `lintr::lint_dir("inst/scripts")` from the repository root to check the scripts without executing them. CI runs the same check and fails when lints are found. This directory enables the default linters with the custom naming rule above and disables `object_length_linter` to accommodate descriptive artifact names. The package check, `lintr::lint_package()`, uses the default linters for `R/` and `tests/`, including the default naming style for public functions. It excludes `inst/`; the separate script check covers this directory without including archived workflows.
+
 ## Calendar and batches
 
 `initiate_calendar` depends on `config/config.yaml`, supplies dates and years to the download rules, and saves date-chunk metadata. Its script receives the configured start/end dates through `snakemake@params`. Updating the configuration file can schedule initialization even when previous parameter metadata is unavailable. `initiate_batch` expands those dates to UTC hours and writes separate batch definitions for the two domains:

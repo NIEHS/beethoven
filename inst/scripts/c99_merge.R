@@ -62,18 +62,18 @@ db_train_feat_population_sp <- snakemake@input[[
 db_train_feat_sptmpl <- unlist(
   lapply(
     chr_feat_stamp_tmpl,
-    function(b) {
-      message("Merging training batch: ", b)
+    function(x) {
+      message("Merging training batch: ", x)
       amadeusdb::join_covariates(
-        input = db_train_obs_aqs_sptmpl[[b]],
-        output = file.path("output/train/feat/merge", b),
+        input = db_train_obs_aqs_sptmpl[[x]],
+        output = file.path("output/train/feat/merge", x),
         hourly = list(
-          geos = db_train_feat_geos_sptmpl[[b]],
-          hrrr = db_train_feat_hrrr_sptmpl[[b]],
-          spacetime = db_train_feat_spacetime_sptmpl[[b]]
+          geos = db_train_feat_geos_sptmpl[[x]],
+          hrrr = db_train_feat_hrrr_sptmpl[[x]],
+          spacetime = db_train_feat_spacetime_sptmpl[[x]]
         ),
         daily = list(
-          hms = db_train_feat_hms_sptmpl[[b]]
+          hms = db_train_feat_hms_sptmpl[[x]]
         ),
         annual = list(
           nlcd = db_train_feat_nlcd_sptmpl,

@@ -1,11 +1,4 @@
-linters: linters_with_defaults(
-    commented_code_linter = NULL,
-    object_usage_linter = NULL,
-    return_linter = NULL,
-    indentation_linter = NULL
-  )
+linters: linters_with_defaults()
 exclusions: list(
-    "tests",
-    "inst",
-    "_targets.R"
+    "inst"
   )

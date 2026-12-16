@@ -30,3 +30,9 @@ jobs:
         shell: Rscript {0}
         env:
           LINTR_ERROR_ON_LINT: true
+
+      - name: Lint pipeline scripts
+        run: lintr::lint_dir("inst/scripts")
+        shell: Rscript {0}
+        env:
+          LINTR_ERROR_ON_LINT: true
