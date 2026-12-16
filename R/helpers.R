@@ -27,6 +27,21 @@ scancel <- function(job = NULL) {
 
 beethoven <- function(file = "run.sh") system(paste0("sbatch ", file))
 
+progress <- function() {
+  message(
+    paste0(
+      readLines(
+        grep(
+          "\\.err$",
+          list.files("slurm", full.names = TRUE),
+          value = TRUE
+        )
+      ),
+      collapse = "\n"
+    )
+  )
+}
+
 dry <- function(file = "inst/devel/dry.sh") system(paste0("sh ", file))
 
 dag <- function(file = "inst/devel/snakevision.sh") {
