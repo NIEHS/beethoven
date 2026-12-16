@@ -14,12 +14,14 @@
 #   assemble/df_unlabeled.rds       Edge cases without the response column.
 #   assemble/df_missing_lon.rds     Edge cases without the longitude column.
 #   assemble/list_assemble_args.rds Predictor names, response, and row limit.
-#   predict/grid-ordered.parquet    Unlabeled grid in canonical feature/key order.
+#   predict/grid-ordered.parquet    Unlabeled grid in canonical feature/key
+#                                   order.
 #   predict/grid-reordered.parquet  Same grid with reordered features and rows.
 #   predict/df_grid.rds             Expected grid identifiers, sorted by key.
 #
-# Read R objects with readRDS(). Point fit_xgb_spark(input = ...) at fit/parquet/.
-# Register assembler data.frames in Spark before calling assemble_xgb_features().
+# Read R objects with readRDS(). Point fit_xgb_spark(input = ...) at
+# fit/parquet/. Register assembler data.frames in Spark before calling
+# assemble_xgb_features().
 # Coordinates are identifiers here: dvar excludes lon/lat from predictors so
 # the feature vector contains exactly temp, humid, and smoke in that order.
 # Pass yvar = NULL to assemble the same predictors without a response label.
@@ -34,7 +36,13 @@ stopifnot(
 
 fixture_dir <- file.path("tests", "testdata")
 stopifnot(file.exists(file.path(fixture_dir, "generate.R")))
-for (directory in c("shared", "fit/parquet", "fit/failures", "assemble", "predict")) {
+for (directory in c(
+  "shared",
+  "fit/parquet",
+  "fit/failures",
+  "assemble",
+  "predict"
+)) {
   dir.create(
     file.path(fixture_dir, directory),
     recursive = TRUE,
@@ -133,7 +141,8 @@ for (i in seq_len(4L)) {
 writeBin(
   readBin(
     file.path(fixture_dir, "fit", "parquet", "part-001.parquet"),
-    what = "raw", n = 64L
+    what = "raw",
+    n = 64L
   ),
   file.path(fixture_dir, "fit", "failures", "truncated.parquet")
 )
@@ -172,7 +181,13 @@ write_parquet_fixture(
 # Prediction inputs use new site IDs and omit the response. Keep both column
 # and row orders so tests can check feature order and key alignment together.
 df_grid <- df_spark_sptmpl[c(
-  "site_id", "time", "lon", "lat", "temp", "humid", "smoke"
+  "site_id",
+  "time",
+  "lon",
+  "lat",
+  "temp",
+  "humid",
+  "smoke"
 )]
 df_grid$site_id <- paste0("grid_", df_grid$site_id)
 df_grid <- df_grid[order(df_grid$site_id, df_grid$time), ]
@@ -260,7 +275,8 @@ saveRDS(
 # Small assembler-only variants of the canonical schema. Row keys and response
 # values remain valid. The three predictor columns exercise these rows:
 # 1: all zeros; 2: zero temperature; 3: negative temperature; 4: zero humidity;
-# 5: missing temperature; 6: missing humidity; 7: smoke-only; 8: NaN temperature.
+# 5: missing temperature; 6: missing humidity; 7: smoke-only;
+# 8: NaN temperature.
 # smoke remains integer 0/1 throughout. Keep these separate from clean fit data.
 df_edge_cases <- df_spark_sptmpl[seq_len(8L), ]
 df_edge_cases$temp <- c(0, 0, -5, 25, NA_real_, 17.5, 0, NaN)

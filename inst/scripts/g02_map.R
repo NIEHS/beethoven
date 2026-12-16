@@ -77,7 +77,8 @@ num_grid_plot_limits <- range(
 )
 
 ################################################################################
-# Choose three reproducible random cells with predictions; label them on the map.
+# Choose three reproducible random cells with predictions.
+# Label them on the map.
 set.seed(20261117)
 df_grid_plot_sites_sp <- data.frame(
   site_id = sample(df_grid_pred_meta_mean_sp$site_id, size = 3),

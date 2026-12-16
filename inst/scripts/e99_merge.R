@@ -52,18 +52,18 @@ db_grid_feat_population_sp <- snakemake@input[[
 db_grid_feat_sptmpl <- unlist(
   lapply(
     chr_grid_stamp_tmpl,
-    function(b) {
-      message("Merging griding batch: ", b)
+    function(x) {
+      message("Merging grid batch: ", x)
       amadeusdb::join_covariates(
-        input = db_grid_index_sptmpl[[b]],
-        output = file.path("output/grid/feat/merge", b),
+        input = db_grid_index_sptmpl[[x]],
+        output = file.path("output/grid/feat/merge", x),
         hourly = list(
-          geos = db_grid_feat_geos_sptmpl[[b]],
-          hrrr = db_grid_feat_hrrr_sptmpl[[b]],
-          spacetime = db_grid_feat_spacetime_sptmpl[[b]]
+          geos = db_grid_feat_geos_sptmpl[[x]],
+          hrrr = db_grid_feat_hrrr_sptmpl[[x]],
+          spacetime = db_grid_feat_spacetime_sptmpl[[x]]
         ),
         daily = list(
-          hms = db_grid_feat_hms_sptmpl[[b]]
+          hms = db_grid_feat_hms_sptmpl[[x]]
         ),
         annual = list(
           nlcd = db_grid_feat_nlcd_sptmpl,

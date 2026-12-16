@@ -317,7 +317,7 @@ spark_environment <- function(
 #'    reuse.
 #' @seealso [spark_environment()], [assemble_xgb_features()],
 #' [predict_xgb_spark()]
-#' @importFrom rlang .data
+#' @importFrom rlang .data :=
 #' @keywords Baselearner
 #' @export
 fit_xgb_spark <- function(
@@ -342,13 +342,23 @@ fit_xgb_spark <- function(
   config <- spark_environment(workspace = workspace, database = database)
   # Validate passthrough columns before opening a Spark connection.
   checkmate::assert_character(
-    passthrough, any.missing = FALSE, unique = TRUE, null.ok = TRUE
+    passthrough,
+    any.missing = FALSE,
+    unique = TRUE,
+    null.ok = TRUE
   )
   checkmate::assert_subset(passthrough, xvar)
   checkmate::assert_disjunct(
     passthrough,
     c(
-      "site_id", "time", "lon", "lat", yvar, "label", "features", "prediction",
+      "site_id",
+      "time",
+      "lon",
+      "lat",
+      yvar,
+      "label",
+      "features",
+      "prediction",
       sprintf("%s_%03d", stage, seq_along(rset))
     )
   )
@@ -589,10 +599,11 @@ fit_xgb_spark <- function(
   # Site information for model/fold-specific messages.
   get_sites <- function(x) {
     x |>
-      dplyr::filter(!is.na(site_id)) |>
-      dplyr::distinct(site_id) |>
+      dplyr::filter(!is.na(.data$site_id)) |>
+      dplyr::select(tidyselect::all_of("site_id")) |>
+      dplyr::distinct() |>
       dplyr::collect() |>
-      dplyr::pull(site_id)
+      dplyr::pull("site_id")
   }
   chr_allsites <- get_sites(tbl_feat_merge_persist)
   int_allsites <- length(chr_allsites)
@@ -846,7 +857,7 @@ fit_xgb_spark <- function(
   )
   # ----------------------------------------------------------------------------
   # Return only the newly written .parquet file path(s) and evaluation.
-  return(list(
+  list(
     pred = setdiff(chr_pred2, chr_pred1),
     eval = data.frame(dplyr::bind_rows(list_base_xgb_eval)),
     model = list(
@@ -856,7 +867,7 @@ fit_xgb_spark <- function(
       stage = stage,
       passthrough = passthrough
     )
-  ))
+  )
 }
 
 ################################################################################
@@ -1154,7 +1165,10 @@ predict_xgb_spark <- function(
   list_model_index <- split(models$index, models$index$rset)
   chr_ids <- c("site_id", "time", "lon", "lat")
   checkmate::assert_character(
-    passthrough, any.missing = FALSE, unique = TRUE, null.ok = TRUE
+    passthrough,
+    any.missing = FALSE,
+    unique = TRUE,
+    null.ok = TRUE
   )
   checkmate::assert_subset(passthrough, models$xvar)
   checkmate::assert_disjunct(

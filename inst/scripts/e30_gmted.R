@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate GMTED covariates at unique AQS locations (spatial only).
+# Calculate GMTED covariates at H3 grid locations (spatial only).
 
 ################################################################################
 # Load libraries and source local functions.

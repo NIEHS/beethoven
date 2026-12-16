@@ -137,8 +137,7 @@ process_geos_bulk <-
           globals = c("other_args", "data_variables")
         )
       )
-    rast_10d_summary <- Reduce(c, rast_10d_summary)
-    return(rast_10d_summary)
+    Reduce(c, rast_10d_summary)
   }
 
 
@@ -163,16 +162,16 @@ search_function <- function(package, search) {
 #' @return A data.frame containing the parameters of the functions.
 #' @importFrom dplyr as_tibble bind_rows
 df_params <- function(functions) {
-  params <- lapply(functions, function(x) {
-    args <-
+  params <- lapply(
+    functions,
+    function(x) {
       dplyr::as_tibble(
         lapply(as.list(formals(get(x))), \(p) list(p)),
         .name_repair = "minimal"
       )
-    return(args)
-  })
-  paramsdf <- Reduce(dplyr::bind_rows, params)
-  return(paramsdf)
+    }
+  )
+  Reduce(dplyr::bind_rows, params)
 }
 
 
@@ -685,10 +684,10 @@ restore_rset_full <-
               on = c("site_id", "time"),
               how = "left"
             )
-          return(x)
+          x
         }
       )
-    return(rset)
+    rset
   }
 
 
@@ -743,7 +742,7 @@ restore_fit_best <-
                 SIMPLIFY = FALSE
               )
             template$.metric <- combined_lr
-            return(template)
+            template
           }
         )
     }
@@ -756,8 +755,7 @@ restore_fit_best <-
 
     # fit the entire data
     model_fit <- parsnip::fit(model_best, data = df_full)
-    pred <- predict(model_fit, data = df_full)
-    return(pred)
+    predict(model_fit, data = df_full)
   }
 
 # nocov end

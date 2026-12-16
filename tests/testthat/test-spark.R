@@ -1,6 +1,6 @@
 ################################################################################
 # Unit tests for Spark auxiliary functions.
-# Files: R/spark.R
+# Primary files: R/spark.R
 
 ################################################################################
 testthat::test_that("env_flag", {
@@ -360,13 +360,16 @@ testthat::test_that("Spark functions configure and own their connections", {
   cases <- list(
     fit = list(
       fun = beethoven::fit_xgb_spark,
-      args = c(common, list(
-        model = "/unused/models",
-        rset = list(list()),
-        xvar = "feature",
-        yvar = "response",
-        dvar = c("site_id", "time", "lon", "lat")
-      ))
+      args = c(
+        common,
+        list(
+          model = "/unused/models",
+          rset = list(list()),
+          xvar = "feature",
+          yvar = "response",
+          dvar = c("site_id", "time", "lon", "lat")
+        )
+      )
     ),
     predict = list(
       fun = beethoven:::predict_xgb_spark,

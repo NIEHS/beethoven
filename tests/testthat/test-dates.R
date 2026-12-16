@@ -1,6 +1,6 @@
 ################################################################################
 # Unit and integration tests for date-related functions.
-# Files: R/dates.R
+# Primary files: R/dates.R
 
 ################################################################################
 testthat::test_that("split_dates", {
@@ -50,7 +50,10 @@ testthat::test_that("split_dates preserves calendar boundaries and types", {
   )
   testthat::expect_identical(
     beethoven::split_dates(
-      c("2020-02-28", "2020-03-01"), 2, year = FALSE, julian = TRUE
+      c("2020-02-28", "2020-03-01"),
+      2,
+      year = FALSE,
+      julian = TRUE
     ),
     list(`1` = c("2020059", "2020060"), `2` = "2020061")
   )

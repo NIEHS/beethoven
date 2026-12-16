@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate HMS covariates at Uber H3 locations (spatial only).
+# Calculate daily HMS covariates at H3 grid locations.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -24,9 +24,9 @@ dyn.load(
 # Calculate daily HMS covariates within each initialized time batch.
 list_grid_feat_hms_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
-  function(i) {
-    chr_batch_dates <- unique(substr(list_grid_index_tmpl[[i]], 1L, 10L))
-    message("Processing HMS batch ", i, "/", length(list_grid_index_tmpl))
+  function(x) {
+    chr_batch_dates <- unique(substr(list_grid_index_tmpl[[x]], 1L, 10L))
+    message("Processing HMS batch ", x, "/", length(list_grid_index_tmpl))
     amadeusdb::sedona_hms(
       date = as.character(beethoven::fl_dates(chr_batch_dates)),
       input = file.path(chr_config_dir, "hms", "data_files"),

@@ -1,5 +1,8 @@
 # --- Calendar initialization ----------------------------------------------------------
 rule initiate_calendar:
+    input:
+        chr_config_file="config/config.yaml"
+
     output:
         chr_init_dates="output/init/chr_init_dates.qs",
         int_init_years="output/init/int_init_years.qs",

@@ -1,0 +1,14 @@
+linters: linters_with_defaults(
+    object_length_linter = NULL,
+    object_name_linter = object_name_linter(
+      styles = character(),
+      regexes = c(
+        type_prefix = paste0(
+          "^(chr|int|num|dbl|lgl|bin|df|dt|sf|list|mat|tbl|db|fn|",
+          "date|time|rast|vect|recipe|rset|split|plot)_",
+          "[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+        ),
+        iteration_argument = "^[xy]$"
+      )
+    )
+  )

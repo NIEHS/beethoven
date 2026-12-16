@@ -28,29 +28,29 @@ dir.create("output/grid/feat/nlcd", recursive = TRUE, showWarnings = FALSE)
 # Rebuild cached files when sites, radii, or source rasters change.
 db_grid_feat_nlcd_sptmpl <- vapply(
   int_init_years,
-  function(y) {
+  function(x) {
     chr_parquet <- file.path(
       "output/grid/feat/nlcd",
-      sprintf("nlcd_%d0101_%d1231.parquet", y, y)
+      sprintf("nlcd_%d0101_%d1231.parquet", x, x)
     )
     if (file.exists(chr_parquet)) {
-      message("Skipping NLCD calculation for year: ", y)
+      message("Skipping NLCD calculation for year: ", x)
       dt_nlcd <- data.table::as.data.table(arrow::read_parquet(chr_parquet))
     } else {
-      message("Performing NLCD calculation for year: ", y)
+      message("Performing NLCD calculation for year: ", x)
       rast_nlcd <- amadeus::process_nlcd(
         path = file.path(chr_config_dir, "nlcd"),
-        year = y
+        year = x
       )
       list_grid_feat_nlcd_radii <- lapply(
         int_config_radii,
-        function(r) {
+        function(y) {
           amadeus::calculate_nlcd(
             from = rast_nlcd,
             locs = sf_grid_sites_sp,
             locs_id = "site_id",
             geom = FALSE,
-            radius = r
+            radius = y
           )
         }
       )
@@ -63,7 +63,6 @@ db_grid_feat_nlcd_sptmpl <- vapply(
         data.table::as.data.table()
       data.table::setnames(dt_nlcd, "time", "year")
     }
-
     # Fill absent classes with zero while retaining existing missing values.
     chr_grid_columns <- names(dt_nlcd)
     for (j in setdiff(chr_nlcd_columns, chr_grid_columns)) {

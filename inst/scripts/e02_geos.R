@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate GEOS covariates at Uber H3 locations (spatial only).
+# Calculate hourly GEOS covariates at H3 grid locations.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -25,11 +25,11 @@ dyn.load(
 # Extract and join GEOS variables within each initialized time batch.
 list_grid_feat_geos_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
-  function(i) {
+  function(x) {
     # Reuse existing joined Parquet files for this batch.
     chr_join_dir <- file.path(
       "output/grid/feat/geos/join",
-      chr_grid_stamp_tmpl[i]
+      chr_grid_stamp_tmpl[x]
     )
     chr_join_parquet <- list.files(
       chr_join_dir,
@@ -38,21 +38,21 @@ list_grid_feat_geos_sptmpl <- lapply(
       recursive = TRUE
     )
     if (length(chr_join_parquet) > 0L) {
-      message("Skipping existing GEOS join batch ", i)
+      message("Skipping existing GEOS join batch ", x)
       return(chr_join_parquet)
     }
     # Extract or reuse raw GEOS variables for this batch.
-    chr_batch_hours <- list_grid_index_tmpl[[i]]
+    chr_batch_hours <- list_grid_index_tmpl[[x]]
     chr_batch_dates <- unique(substr(chr_batch_hours, 1L, 10L))
-    message("Processing GEOS batch ", i, "/", length(list_grid_index_tmpl))
+    message("Processing GEOS batch ", x, "/", length(list_grid_index_tmpl))
     list_batch_geos <- lapply(
       list_iter_geos,
-      function(x) {
+      function(y) {
         amadeusdb::sedona_geos(
           date = beethoven::fl_dates(chr_batch_dates),
-          input = file.path(chr_config_dir, "geos", x$asset),
+          input = file.path(chr_config_dir, "geos", y$asset),
           output = "output/grid/feat/geos/raw/",
-          variable = x$variable,
+          variable = y$variable,
           locs = sf_grid_sites_sp,
           locs_id = "site_id",
           batch = length(chr_batch_hours),

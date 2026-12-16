@@ -5,9 +5,16 @@ export(fit_xgb_spark)
 export(fl_dates)
 export(reduce_list)
 export(reduce_merge)
+export(source_manifest)
 export(split_dates)
+export(task_directory)
+export(task_read)
+export(task_save)
 importFrom(data.table,
   as.data.table,
   merge.data.table
 )
-importFrom(rlang,.data)
+importFrom(rlang,
+  ":=",
+  .data
+)

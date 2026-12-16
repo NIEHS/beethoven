@@ -1,6 +1,6 @@
 ################################################################################
 # Unit tests for Spark-enabled XGBoost fitting.
-# Files: R/spark.R
+# Primary files: R/spark.R
 
 ################################################################################
 testthat::test_that("fit_xgb_spark", {
@@ -535,8 +535,8 @@ testthat::test_that("fit_xgb_spark", {
   )
 
   # ----------------------------------------------------------------------------
-  # Omit params entirely to use defaults; keep one fold per repeat and two rounds.
-  # Supply the cached local JAR explicitly to exercise XGBOOST_JARS as well.
+  # Omit params entirely to use defaults; keep one fold per repeat and two
+  # rounds. Supply the cached local JAR explicitly to exercise XGBOOST_JARS.
   withr::local_envvar(c(
     XGB_NUM_ROUND = "2",
     XGBOOST_JARS = normalizePath(
@@ -1164,7 +1164,7 @@ testthat::test_that("fit_xgb_spark failures", {
   )
 
   # ----------------------------------------------------------------------------
-  # Reuse malformed fixtures; only missing paths and empty directories are local.
+  # Reuse bad fixtures; only missing paths and empty directories are local.
   chr_missing_input <- file.path(chr_test_dir, "missing.parquet")
   chr_empty_dir <- file.path(chr_test_dir, "empty")
   dir.create(chr_empty_dir)

@@ -1,6 +1,6 @@
 ################################################################################
 # Unit and integration tests for list reduction functions.
-# Files: R/reduce.R
+# Primary files: R/reduce.R
 
 ################################################################################
 testthat::test_that("reduce_merge", {
@@ -82,10 +82,16 @@ testthat::test_that("reduce_merge", {
 
   left <- beethoven::reduce_merge(tables, by = "site_id")
   inner <- beethoven::reduce_merge(
-    tables, by = "site_id", all.x = FALSE, all.y = FALSE
+    tables,
+    by = "site_id",
+    all.x = FALSE,
+    all.y = FALSE
   )
   right <- beethoven::reduce_merge(
-    tables, by = "site_id", all.x = FALSE, all.y = TRUE
+    tables,
+    by = "site_id",
+    all.x = FALSE,
+    all.y = TRUE
   )
 
   testthat::expect_equal(

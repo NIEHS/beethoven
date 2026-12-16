@@ -4,7 +4,7 @@
 \alias{reduce_list}
 \title{Combine dynamically branched sublists based on common column names}
 \usage{
-reduce_list(df_list)
+reduce_list(list)
 }
 \arguments{
 \item{df_list}{list(1). List of data frames with common column names.

@@ -55,7 +55,7 @@ split_dates <- function(
     dates_julian <- dates_split
   }
 
-  return(dates_julian)
+  dates_julian
 }
 
 ################################################################################
@@ -69,7 +69,7 @@ fl_dates <- function(
 ) {
   first <- dates[1]
   last <- dates[length(dates)]
-  return(c(first, last))
+  c(first, last)
 }
 
 ################################################################################

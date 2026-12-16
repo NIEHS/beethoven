@@ -1,6 +1,6 @@
 ###############################################################################
 ######################             BEETHOVEN             ######################
-# 01 December 2026
+# 15 December 2026
 # Mitchell Manware
 
 ###############################################################################
@@ -14,7 +14,7 @@ chr_config_dir: "beethoven/beethoven/input/"
 # defined date range.
 chr_config_daterange:
   start: "2018-01-01"
-  end: "2019-12-31"
+  end: "2020-01-10"
 
 ###############################################################################
 # Number of consecutive UTC hours per batch for hourly covariate calculation
@@ -45,5 +45,4 @@ int_meta_iter: 5
 ###############################################################################
 # Uber H3 grid resolution for prediction grid resolution. Resolution 8 is
 # roughly equal to 1km x 1km grid, having hexagonal area of 0.737 km^2.
-# Set to lower resolution (6; ~36.129 km^2) for development work.
 int_grid_res: 8

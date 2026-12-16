@@ -9,7 +9,8 @@ assemble_xgb_features(
   chr_feat_merge_sptmpl,
   chr_feat_merge_xvar,
   yvar = NULL,
-  config
+  config,
+  passthrough = NULL
 )
 }
 \arguments{
@@ -29,6 +30,8 @@ Use \code{NULL} when assembling prediction data without a response.}
 \item{config}{Configuration list, such as that returned by
 \code{\link[=spark_environment]{spark_environment()}}, containing \code{int_maxrows}. A value of 0 applies no
 row limit; a positive value applies SQL \code{LIMIT} without an ordering clause.}
+
+\item{passthrough}{Optional predictor names to retain as ordinary columns.}
 }
 \value{
 A registered Spark table with columns \code{site_id}, \code{time}, \code{lon},

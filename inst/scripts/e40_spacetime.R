@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate spatiotemporal covariates at Uber H3 locations (spatial only).
+# Calculate hourly spacetime covariates at H3 grid locations.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -21,22 +21,22 @@ date_trend[2] <- date_trend[2] + 1
 # Calculate and write each initialized batch.
 list_grid_feat_spacetime_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
-  function(i) {
+  function(x) {
     chr_parquet <- file.path(
       "output/grid/feat/spacetime",
-      paste0("spacetime_", chr_grid_stamp_tmpl[i], ".parquet")
+      paste0("spacetime_", chr_grid_stamp_tmpl[x], ".parquet")
     )
     if (file.exists(chr_parquet)) {
-      message("Skipping spacetime batch: ", chr_grid_stamp_tmpl[i])
+      message("Skipping spacetime batch: ", chr_grid_stamp_tmpl[x])
     } else {
       message(
         "Calculating spacetime batch ",
-        i,
+        x,
         "/",
         length(list_grid_index_tmpl)
       )
       chr_batch_dates <- unique(
-        substr(list_grid_index_tmpl[[i]], 1L, 10L)
+        substr(list_grid_index_tmpl[[x]], 1L, 10L)
       )
       beethoven::calculate_spacetime(
         locs = sf_grid_sites_sp,

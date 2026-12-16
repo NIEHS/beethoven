@@ -13,11 +13,6 @@ sf_grid_sites_sp <- qs2::qs_read(snakemake@input[["sf_grid_sites_sp"]])
 db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
   snakemake@input[["db_grid_pred_meta_mean_sptmpl"]]
 )
-# chr_config_dir <- "input"
-# sf_grid_sites_sp <- qs2::qs_read("output/grid/sites/sf_grid_sites_sp.qs")
-# db_grid_pred_meta_mean_sptmpl <- qs2::qs_read(
-#   "output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs"
-# )
 
 ################################################################################
 # Import CONUS state boundaries and project locations for plotting.
@@ -75,7 +70,8 @@ df_grid_pred_meta_daily_sptmpl <- sedonadb::sd_sql(paste0(
   dplyr::left_join(df_grid_plot_sites_sp, by = "site_id")
 
 ################################################################################
-# Keep a fixed colour scale and retain every calendar day in chronological order.
+# Keep a fixed colour scale.
+# Retain every calendar day in chronological order.
 # Use coordinate columns rather than repeating sf geometry across all days.
 num_grid_plot_limits <- range(df_grid_pred_meta_daily_sptmpl$mean, na.rm = TRUE)
 stopifnot(all(is.finite(num_grid_plot_limits)))
@@ -93,7 +89,8 @@ df_grid_pred_meta_daily_sptmpl$day <- factor(
 )
 
 ################################################################################
-# Draw all sites in grey beneath each day's values so missing data remain visible.
+# Draw all sites in grey beneath each day's values.
+# This keeps missing data visible.
 plot_grid_meta_daily <- ggplot2::ggplot(df_grid_pred_meta_daily_sptmpl) +
   ggplot2::geom_point(
     data = df_grid_plot_sites_sp,
@@ -150,7 +147,6 @@ gganimate::animate(
   bg = "white",
   renderer = gganimate::gifski_renderer(
     file = snakemake@output[["gg_grid_meta_daily"]],
-    # file = "../test/gg_grid_meta_daily_jjas2018.gif",
     loop = TRUE
   )
 )

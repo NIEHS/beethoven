@@ -9,6 +9,8 @@ library(amadeus)
 # Import configured variables and inputs.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
 chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
+int_init_years <- qs2::qs_read(snakemake@input[["int_init_years"]])
+list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
 list_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["list_feat_stamp_tmpl"]])
 chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 
@@ -209,36 +211,151 @@ sf_train_sites_sp <- sf::st_as_sf(
   coords = c("lon", "lat"),
   crs = "EPSG:4326"
 )
+sf_train_sites_sp <- sf_train_sites_sp[
+  order(sf_train_sites_sp$site_id),
+  ,
+  drop = FALSE
+]
+rownames(sf_train_sites_sp) <- NULL
+
+################################################################################
+# Read scheduling state if it exists; otherwise initialize version 0.
+chr_train_feat_schedule_state_tmpl <- snakemake@params[[
+  "chr_train_feat_schedule_state_tmpl"
+]]
+list_train_feat_schedule_state_tmpl <- if (
+  file.exists(chr_train_feat_schedule_state_tmpl)
+) {
+  qs2::qs_read(chr_train_feat_schedule_state_tmpl)
+} else {
+  list(
+    version = 0L,
+    requested = NULL,
+    completed = NULL
+  )
+}
+
+################################################################################
+# Assign a new output version when the requested sites or dates change.
+# Repeating the same request retains its version for interrupted-run recovery.
+list_train_feat_schedule_request_tmpl <- list(
+  sites = sf_train_sites_sp,
+  dates = sort(unique(chr_init_dates))
+)
+if (
+  !identical(
+    list_train_feat_schedule_request_tmpl,
+    list_train_feat_schedule_state_tmpl$requested
+  )
+) {
+  list_train_feat_schedule_state_tmpl$version <-
+    list_train_feat_schedule_state_tmpl$version + 1L
+  list_train_feat_schedule_state_tmpl$requested <-
+    list_train_feat_schedule_request_tmpl
+}
+chr_train_feat_version <- paste0(
+  "v",
+  list_train_feat_schedule_state_tmpl$version
+)
+
+################################################################################
+# Identify sites and periods absent from the completed request.
+# Existing site locations and calculation settings are assumed unchanged.
+chr_completed_sites <- if (
+  is.null(list_train_feat_schedule_state_tmpl$completed)
+) {
+  character()
+} else {
+  list_train_feat_schedule_state_tmpl$completed$sites$site_id
+}
+chr_completed_dates <- if (
+  is.null(list_train_feat_schedule_state_tmpl$completed)
+) {
+  character()
+} else {
+  list_train_feat_schedule_state_tmpl$completed$dates
+}
+sf_added_sites_sp <- sf_train_sites_sp[
+  !sf_train_sites_sp$site_id %in% chr_completed_sites,
+  ,
+  drop = FALSE
+]
+int_completed_years <- unique(as.integer(
+  substr(chr_completed_dates, 1L, 4L)
+))
+
+################################################################################
+# Schedule added sites for previous dates and all sites for added dates.
+# Preserve hourly timestamps so GEOS, HRRR, and HMS can share this profile.
+list_train_feat_schedule_daily_tmpl <- list()
+for (int_i in seq_along(list_feat_index_tmpl)) {
+  chr_times <- list_feat_index_tmpl[[int_i]]
+  lgl_previous <- substr(chr_times, 1L, 10L) %in% chr_completed_dates
+  list_task_dates <- list(
+    previous = chr_times[lgl_previous],
+    added = chr_times[!lgl_previous]
+  )
+  for (chr_group in names(list_task_dates)) {
+    sf_task_sites_sp <- if (chr_group == "previous") {
+      sf_added_sites_sp
+    } else {
+      sf_train_sites_sp
+    }
+    chr_task_dates <- list_task_dates[[chr_group]]
+    if (!nrow(sf_task_sites_sp) || !length(chr_task_dates)) {
+      next
+    }
+    int_task <- length(list_train_feat_schedule_daily_tmpl) + 1L
+    list_train_feat_schedule_daily_tmpl[[int_task]] <- list(
+      dates = chr_task_dates,
+      sites = sf_task_sites_sp,
+      version = chr_train_feat_version
+    )
+    names(list_train_feat_schedule_daily_tmpl)[int_task] <-
+      chr_feat_stamp_tmpl[int_i]
+  }
+}
+
+################################################################################
+# Schedule added sites for existing years and all sites for added years.
+list_train_feat_schedule_annual_tmpl <- list()
+for (int_year in int_init_years) {
+  sf_task_sites_sp <- if (int_year %in% int_completed_years) {
+    sf_added_sites_sp
+  } else {
+    sf_train_sites_sp
+  }
+  if (!nrow(sf_task_sites_sp)) {
+    next
+  }
+  list_train_feat_schedule_annual_tmpl[[as.character(int_year)]] <- list(
+    years = int_year,
+    sites = sf_task_sites_sp,
+    version = chr_train_feat_version
+  )
+}
 
 ################################################################################
 # Separate AQS observations across initialized time batches.
-# Existing batches are reused; regenerate them after changing QC or POC filters.
 list_train_obs_aqs_sptmpl <- lapply(
   seq_along(list_feat_stamp_tmpl),
-  function(i) {
+  function(int_i) {
     chr_parquet <- file.path(
       "output/train/feat/aqs",
-      paste0("aqs_", chr_feat_stamp_tmpl[i], ".parquet")
+      paste0("aqs_", chr_feat_stamp_tmpl[int_i], ".parquet")
     )
-    if (file.exists(chr_parquet)) {
-      message("Skipping AQS batch: ", chr_feat_stamp_tmpl[i])
-    } else {
-      message(
-        "Calculating AQS batch ",
-        i,
-        "/",
-        length(list_feat_stamp_tmpl)
-      )
-      time_bounds <- as.POSIXct(
-        list_feat_stamp_tmpl[[i]][c("start", "end")],
-        format = "%Y%m%d%H%M",
-        tz = "UTC"
-      )
-      arrow::write_parquet(
-        dt_train_obs_aqs_sptmpl[time >= time_bounds[1] & time < time_bounds[2]],
-        chr_parquet
-      )
-    }
+    time_bounds <- as.POSIXct(
+      list_feat_stamp_tmpl[[int_i]][c("start", "end")],
+      format = "%Y%m%d%H%M",
+      tz = "UTC"
+    )
+    message("Writing AQS batch: ", chr_feat_stamp_tmpl[int_i])
+    arrow::write_parquet(
+      dt_train_obs_aqs_sptmpl[
+        time >= time_bounds[1] & time < time_bounds[2]
+      ],
+      chr_parquet
+    )
     chr_parquet
   }
 )
@@ -249,4 +366,17 @@ qs2::qs_save(sf_train_sites_sp, snakemake@output[["sf_train_sites_sp"]])
 qs2::qs_save(
   list_train_obs_aqs_sptmpl,
   snakemake@output[["db_train_obs_aqs_sptmpl"]]
+)
+qs2::qs_save(
+  list_train_feat_schedule_daily_tmpl,
+  snakemake@output[["list_train_feat_schedule_daily_tmpl"]]
+)
+qs2::qs_save(
+  list_train_feat_schedule_annual_tmpl,
+  snakemake@output[["list_train_feat_schedule_annual_tmpl"]]
+)
+# Persist the request and version without marking scheduled work completed.
+qs2::qs_save(
+  list_train_feat_schedule_state_tmpl,
+  chr_train_feat_schedule_state_tmpl
 )

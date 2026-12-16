@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate HRRR covariates at Uber H3 locations (spatial only).
+# Calculate hourly HRRR covariates at H3 grid locations.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -30,7 +30,7 @@ Sys.setenv(
 # Bypass expensive per-row timestamp validation.
 utils::assignInNamespace(
   x = "calc_check_time",
-  value = function(covar, POSIXt = TRUE) invisible(TRUE),
+  value = function(covar, POSIXt = TRUE) invisible(TRUE), # nolint
   ns = "amadeus"
 )
 
@@ -44,11 +44,11 @@ int_ndaemons <- as.integer(snakemake@threads)
 mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
-  function(i) {
+  function(x) {
     # Reuse existing joined Parquet files for this batch.
     chr_join_dir <- file.path(
       "output/grid/feat/hrrr/join",
-      chr_grid_stamp_tmpl[i]
+      chr_grid_stamp_tmpl[x]
     )
     chr_join_parquet <- list.files(
       chr_join_dir,
@@ -57,47 +57,47 @@ list_grid_feat_hrrr_sptmpl <- lapply(
       recursive = TRUE
     )
     if (length(chr_join_parquet) > 0L) {
-      message("Skipping existing HRRR join batch ", i)
+      message("Skipping existing HRRR join batch ", x)
       return(chr_join_parquet)
     }
     # Extract or reuse raw HRRR variables for this batch.
     df_times <- data.frame(
       time = as.POSIXct(
-        list_grid_index_tmpl[[i]],
+        list_grid_index_tmpl[[x]],
         format = "%Y-%m-%d %H:%M:%S",
         tz = "UTC"
       )
     )
     df_times$tchar <- format(df_times$time, "%Y%m%d%H%M", tz = "UTC")
-    message("Processing HRRR batch ", i, "/", length(list_grid_index_tmpl))
+    message("Processing HRRR batch ", x, "/", length(list_grid_index_tmpl))
     list_batch_hrrr <- lapply(
       list_iter_hrrr,
-      function(x) {
+      function(y) {
         chr_parquet <- amadeusdb::batch_prep(
           df = df_times,
           batch = list(seq_len(nrow(df_times))),
           output = "output/grid/feat/hrrr/raw/",
           source = "hrrr",
           variable = df_hrrr_metadata$short_name[
-            match(x$variable, df_hrrr_metadata$layer_name)
+            match(y$variable, df_hrrr_metadata$layer_name)
           ],
           time_id = "tchar"
         )
         if (length(chr_parquet) == 1L && file.exists(chr_parquet)) {
-          message("Skipping calculation for variable: ", x$variable)
+          message("Skipping calculation for variable: ", y$variable)
         } else {
-          message("Performing calculation for variable: ", x$variable)
+          message("Performing calculation for variable: ", y$variable)
           # f01's first valid hour can come from the previous day's last cycle.
           chr_source_dates <- as.character(as.Date(
-            beethoven::fl_dates(df_times$time - 3600 * x$forecast_hour),
+            beethoven::fl_dates(df_times$time - 3600 * y$forecast_hour),
             tz = "UTC"
           ))
-          df_x <- amadeus:::calculate_hrrr(
+          df_y <- amadeus:::calculate_hrrr(
             from = amadeus:::process_hrrr(
               date = chr_source_dates,
               path = file.path(chr_config_dir, "hrrr", "conus"),
-              variable = x$variable,
-              forecast_hour = x$forecast_hour,
+              variable = y$variable,
+              forecast_hour = y$forecast_hour,
               accumulation = 1L
             ),
             locs = sf_grid_sites_sp,
@@ -105,9 +105,9 @@ list_grid_feat_hrrr_sptmpl <- lapply(
             radius = 0L
           )
           # Date-based reads may include hours outside this batch.
-          df_x <- df_x[df_x$time %in% df_times$time, , drop = FALSE]
-          df_x$level <- NULL
-          arrow::write_parquet(df_x, chr_parquet)
+          df_y <- df_y[df_y$time %in% df_times$time, , drop = FALSE]
+          df_y$level <- NULL
+          arrow::write_parquet(df_y, chr_parquet)
         }
         chr_parquet
       }

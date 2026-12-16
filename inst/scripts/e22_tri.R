@@ -40,18 +40,21 @@ chr_raw_parquet <- amadeusdb::sedona_tri(
 ################################################################################
 # Read all annual grid covariates and match the saved training inputs.
 chr_raw_parquet <- unique(unlist(
-  lapply(chr_raw_parquet, function(p) {
-    if (dir.exists(p)) {
-      list.files(
-        p,
-        pattern = "\\.parquet$",
-        full.names = TRUE,
-        recursive = TRUE
-      )
-    } else {
-      p
+  lapply(
+    chr_raw_parquet,
+    function(x) {
+      if (dir.exists(x)) {
+        list.files(
+          x,
+          pattern = "\\.parquet$",
+          full.names = TRUE,
+          recursive = TRUE
+        )
+      } else {
+        x
+      }
     }
-  }),
+  ),
   use.names = FALSE
 ))
 stopifnot(length(chr_raw_parquet) > 0L)
