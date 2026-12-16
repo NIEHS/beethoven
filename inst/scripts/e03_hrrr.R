@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate HRRR covariates at Uber H3 locations (spatial only).
+# Calculate hourly HRRR covariates at H3 grid locations.
 
 ################################################################################
 # Load libraries and source local functions.

@@ -55,7 +55,10 @@ df_iter_f00 <- data.frame(
     "SFC=Ground or water surface; Downward long-wave radiation flux [W/(m^2)]",
 
     # Atmospheric-column moisture and clouds.
-    "EATM=Entire atmosphere (considered as a single layer); Precipitable water [kg/(m^2)]",
+    paste0(
+      "EATM=Entire atmosphere (considered as a single layer); ",
+      "Precipitable water [kg/(m^2)]"
+    ),
     "LCY=Low cloud level; Low cloud cover [%]",
     "EATM=Entire Atmosphere; Total cloud cover [%]"
   )

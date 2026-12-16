@@ -1,8 +1,10 @@
 ################################################################################
 # Calculate annual NEI covariates for scheduled AQS sites and years.
+
 ################################################################################
 # Load libraries.
 library(amadeus)
+
 ################################################################################
 # Import configured inputs and map observation years to inventory years.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
@@ -32,6 +34,7 @@ chr_task_parquet <- vapply(
   character(1L)
 )
 lgl_missing <- !file.exists(chr_task_parquet)
+
 ################################################################################
 # Read each required inventory once; completed tasks need no source reads.
 list_nei_inventory <- list()
@@ -47,6 +50,7 @@ if (any(lgl_missing)) {
       )
   }
 }
+
 ################################################################################
 # Calculate county covariates only for the sites in each scheduled task.
 for (int_i in seq_along(list_train_feat_schedule_annual_tmpl)) {
@@ -83,6 +87,7 @@ for (int_i in seq_along(list_train_feat_schedule_annual_tmpl)) {
   }
   beethoven::task_save("nei", list_task, chr_parquet)
 }
+
 ################################################################################
 # Save the cumulative annual manifest, including when the schedule is empty.
 db_train_feat_nei_sptmpl <- beethoven::source_manifest("nei")

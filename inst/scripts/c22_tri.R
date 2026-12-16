@@ -1,9 +1,11 @@
 ################################################################################
 # Calculate scheduled annual TRI covariates using one fixed kernel PCA basis.
+
 ################################################################################
 # Load libraries.
 library(amadeusdb)
 library(kernlab)
+
 ################################################################################
 # Import the annual schedule and the persistent training transformation.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
@@ -13,6 +15,7 @@ list_train_feat_schedule_annual_tmpl <- qs2::qs_read(
 )
 chr_tri_variables <- c("FUGITIVE_AIR", "STACK_AIR")
 chr_tri_basis <- "output/train/feat/tri/v1/list_train_feat_tri_pca.qs"
+
 ################################################################################
 # Extract only unfinished tasks, preserving existing annual raw datasets.
 list_tri_pending <- lapply(
@@ -67,6 +70,7 @@ list_tri_pending <- lapply(
   }
 )
 list_tri_pending <- Filter(Negate(is.null), list_tri_pending)
+
 ################################################################################
 # Read pending raw rows only; a completed rerun does not collect or refit TRI.
 list_tri_data <- lapply(list_tri_pending, function(list_pending) {
@@ -119,6 +123,7 @@ if (file.exists(chr_tri_basis)) {
   dir.create(dirname(chr_tri_basis), recursive = TRUE, showWarnings = FALSE)
   qs2::qs_save(list_train_feat_tri_pca, chr_tri_basis)
 }
+
 ################################################################################
 # Apply the saved basis to new rows so scores remain comparable across versions.
 for (int_i in seq_along(list_tri_pending)) {
@@ -168,6 +173,7 @@ for (int_i in seq_along(list_tri_pending)) {
   chr_after <- list.files(chr_join, pattern = "\\.parquet$", full.names = TRUE)
   beethoven::task_save("tri", list_task, setdiff(chr_after, chr_before))
 }
+
 ################################################################################
 # Keep the public recipe output and cumulative annual manifest at stable paths.
 qs2::qs_save(

@@ -1,5 +1,5 @@
 ################################################################################
-# Calculate Ecoregions covariates at unique AQS locations (spatial only).
+# Calculate Ecoregions covariates at H3 grid locations (spatial only).
 
 ################################################################################
 # Load libraries and source local functions.

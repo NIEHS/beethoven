@@ -1,8 +1,10 @@
 ################################################################################
 # Calculate annual NLCD covariates for scheduled AQS sites and years.
+
 ################################################################################
 # Load libraries.
 library(amadeus)
+
 ################################################################################
 # Import configured variables and the annual schedule.
 chr_config_dir <- snakemake@params[["chr_config_dir"]]
@@ -10,6 +12,7 @@ int_config_radii <- snakemake@params[["int_config_radii"]]
 list_train_feat_schedule_annual_tmpl <- qs2::qs_read(
   snakemake@input[["list_train_feat_schedule_annual_tmpl"]]
 )
+
 ################################################################################
 # Reuse completed tasks or calculate all radii for the scheduled sites.
 list_train_feat_nlcd_annual <- lapply(
@@ -58,6 +61,7 @@ list_train_feat_nlcd_annual <- lapply(
     chr_parquet
   }
 )
+
 ################################################################################
 # Keep the same land-cover columns across completed years and output versions.
 db_train_feat_nlcd_sptmpl <- beethoven::source_manifest("nlcd")
@@ -83,6 +87,7 @@ for (int_i in seq_along(list_train_feat_nlcd_annual)) {
   data.table::setcolorder(dt_nlcd, chr_nlcd_columns)
   arrow::write_parquet(dt_nlcd, db_train_feat_nlcd_sptmpl[int_i])
 }
+
 ################################################################################
 # Save the cumulative annual manifest, including when the schedule is empty.
 qs2::qs_save(

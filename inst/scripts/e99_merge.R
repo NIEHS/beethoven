@@ -53,7 +53,7 @@ db_grid_feat_sptmpl <- unlist(
   lapply(
     chr_grid_stamp_tmpl,
     function(b) {
-      message("Merging griding batch: ", b)
+      message("Merging grid batch: ", b)
       amadeusdb::join_covariates(
         input = db_grid_index_sptmpl[[b]],
         output = file.path("output/grid/feat/merge", b),

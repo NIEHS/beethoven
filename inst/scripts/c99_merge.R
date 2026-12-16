@@ -58,7 +58,7 @@ db_train_feat_population_sp <- snakemake@input[[
 ]]
 
 ################################################################################
-# Merge corresponding hourly, daily, and static inputs one batch at a time.
+# Merge hourly, daily, annual, and static inputs one batch at a time.
 db_train_feat_sptmpl <- unlist(
   lapply(
     chr_feat_stamp_tmpl,
@@ -98,10 +98,13 @@ db_train_feat_sptmpl <- unlist(
 
 ################################################################################
 qs2::qs_save(db_train_feat_sptmpl, snakemake@output[["db_train_feat_sptmpl"]])
+
 ################################################################################
 # Advance the completed baseline only after every source and final join succeed.
-list_train_feat_schedule_state_tmpl$completed <-
-  list(sites = sf_train_sites_sp, dates = sort(unique(chr_init_dates)))
+list_train_feat_schedule_state_tmpl$completed <- list(
+  sites = sf_train_sites_sp,
+  dates = sort(unique(chr_init_dates))
+)
 chr_state_temporary <- tempfile(
   "state_",
   tmpdir = dirname(chr_train_feat_schedule_state_tmpl)

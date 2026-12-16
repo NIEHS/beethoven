@@ -11,6 +11,7 @@ chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
 list_feat_index_tmpl <- qs2::qs_read(snakemake@input[["list_feat_index_tmpl"]])
 chr_feat_stamp_tmpl <- qs2::qs_read(snakemake@input[["chr_feat_stamp_tmpl"]])
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
+
 ################################################################################
 # Reuse derived batches only while their sites and full trend period match.
 chr_train_feat_spacetime_request_sptmpl <- file.path(
