@@ -30,7 +30,7 @@ chr_train_metrics_sql <- vapply(
   function(x) {
     sprintf(
       paste0(
-        'COUNT(%1$s) AS %1$s_n, ',
+        "COUNT(%1$s) AS %1$s_n, ",
         'AVG((%1$s - "Sample_Measurement") * ',
         '(%1$s - "Sample_Measurement")) AS %1$s_mse, ',
         'AVG(ABS(%1$s - "Sample_Measurement")) AS %1$s_mae, ',
@@ -64,10 +64,11 @@ df_train_meta_eval <- dplyr::bind_rows(
 
 ################################################################################
 # Use the same reproducible site-hour sample for all learner scatter panels.
-# First select every 97th hour, with a different offset per site, across the full
-# period; then randomly sample up to int_plot_n rows for plotting.
+# First select every 97th hour across the full period, with a different
+# offset per site; then randomly sample up to int_plot_n rows for plotting.
 # Spark Parquet timestamps use microseconds; 3,600,000,000 converts to hours.
-# This limits plotting/nearest-neighbour work; the metrics above use all OOF rows.
+# This limits plotting/nearest-neighbour work.
+# The metrics above use all OOF rows.
 chr_train_sample_sql <- paste0(
   "SELECT site_id, time, ",
   '"Sample_Measurement" AS actual, ',
@@ -157,7 +158,8 @@ plot_meta_observed <- ggplot2::ggplot(
     y = expression(Predicted ~ PM[2.5] ~ (mu * g / m^3)),
     caption = sprintf(
       paste0(
-        "Points: up to %s sampled site-hours per learner.\nMetrics: all OOF pairs.\n"
+        "Points: up to %s sampled site-hours per learner.\n",
+        "Metrics: all OOF pairs.\n"
       ),
       format(nrow(df_train_pred_meta_oof_sample_sptmpl), big.mark = ",")
     )

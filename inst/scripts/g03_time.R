@@ -40,8 +40,9 @@ df_grid_plot_sites_sp <- data.frame(
 )
 
 ################################################################################
-# 3. Hourly ensemble means at the three selected H3 cells, ordered by time in UTC.
-# Read only those cells and preserve the complete hourly series, without sampling.
+# 3. Hourly ensemble means at the three selected H3 cells, ordered in UTC.
+# Read only those cells and preserve the complete hourly series.
+# Do not sample the series.
 df_grid_pred_meta_selected_sptmpl <- sedonadb::sd_sql(paste0(
   "SELECT site_id, time, (",
   paste(chr_meta_names, collapse = " + "),
@@ -98,7 +99,10 @@ plot_grid_meta_timeseries <- ggplot2::ggplot(
     x = "Time (UTC)",
     y = expression(PM[2.5] ~ (mu * g / m^3)),
     caption = sprintf(
-      "Each value is the mean of %s meta predictions; missing hours break the line.",
+      paste0(
+        "Each value is the mean of %s meta predictions; ",
+        "missing hours break the line."
+      ),
       length(chr_meta_names)
     )
   ) +
