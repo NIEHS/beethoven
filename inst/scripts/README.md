@@ -47,11 +47,13 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c34_population.R](c34_population.R) | Calculate and merge population by buffer |
 | [c40_spacetime.R](c40_spacetime.R) | Derive monitoring-site spacetime covariates |
 | [c90_merge.R](c90_merge.R) | Merge features to Parquet and save the pre-imputation manifest |
-| [c91_impute.R](c91_impute.R) | Impute missing predictors and publish the final training manifest and variable names |
+| [c91_split.R](c91_split.R) | Separate retained training sites and withheld test sites and their feature datasets |
+| [c92_impute.R](c92_impute.R) | Impute training predictors and save the fitted imputation model |
 | [d01_cvbase.R](d01_cvbase.R) | Generate base spatial CV indices |
 | [d02_base.R](d02_base.R) | Fit Spark XGBoost base learners |
 | [d03_cvmeta.R](d03_cvmeta.R) | Generate meta spatial CV indices |
 | [d04_meta.R](d04_meta.R) | Fit Spark XGBoost meta learners |
+| [d05_eval.R](d05_eval.R) | Impute withheld predictors with the training fit, predict base/meta learners, and save test metrics |
 | [e01_grid.R](e01_grid.R) | Sample CONUS H3 sites and write index batches |
 | [e02_geos.R](e02_geos.R) | Extract and join grid GEOS-CF Parquet batches |
 | [e03_hrrr.R](e03_hrrr.R) | Extract and join grid HRRR variables |
@@ -68,7 +70,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e90_merge.R](e90_merge.R) | Merge grid covariates to Parquet |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
-| [g01_eval.R](g01_eval.R) | Evaluate and plot training OOF predictions |
+| [g01_eval.R](g01_eval.R) | Plot meta predictions against observations at withheld sites |
 | [g02_map.R](g02_map.R) | Map grid predictions |
 | [g03_time.R](g03_time.R) | Plot prediction time series |
 | [g04_daily.R](g04_daily.R) | Animate daily ensemble predictions for June–September 2018 |
@@ -86,7 +88,8 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 | `30–39` | Static data | `b30_gmted.R`, `b31_koppengeiger.R`, `b32_ecoregions.R`, `b33_groads.R`, `b34_population.R` |
 | `40–49` | Derived covariates | `c40_spacetime.R`, `e40_spacetime.R` |
 | `90` | Merge | `c90_merge.R`, `e90_merge.R` |
-| `91` | Imputation | `c91_impute.R` |
+| `91` | Training/test split | `c91_split.R` |
+| `92` | Training imputation | `c92_impute.R` |
 
 Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, NLCD through TRI use `20–22`, GMTED through population use `30–34`, and spacetime is `40`. Annual sources enter the `annual` merge inputs with one row per site and observation year. Population uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
 
@@ -224,9 +227,11 @@ The spacetime scripts use the full configured date range as a fixed trend refere
 
 ## Training imputation
 
-`c91_impute.R` reads `db_train_feat_merge_sptmpl.qs` and collects the referenced merged dataset into memory through SedonaDB. It defines `Sample_Measurement` as the outcome, `site_id` and `time` as identifier/drop columns, and all remaining columns except `level` as predictors. It converts the predictors to a dense matrix, fits `softImpute::softImpute(type = "svd")`, and fills missing entries with `softImpute::complete()`. The completed predictor columns replace their counterparts in a copy of the merged table, preserving the collected row order, observed predictor values, identifiers, outcome, and `level` column when present.
+`c91_split.R` separates the merged observations by site into retained training and withheld test datasets. It writes each partition's feature manifest and site object under `output/{train,test}/feat/` and `output/{train,test}/sites/`. Both CV stages use only the retained training sites.
 
-Each execution writes a new multi-file Parquet dataset under `output/train/feat/impute/run_<unique-id>/`. The script saves only that run's paths to `output/train/feat/db_train_feat_sptmpl.qs` and saves `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` alongside it. These are the existing handoffs to CV preparation and base fitting. Imputation processes the full merged dataset on each execution and runs before CV preparation. The merged data remain available for an imputation-only retry, and older imputation directories remain separate from the current manifest. See the [output guide](../../output/README.md#manifests-and-data-files) for the two training manifests.
+`c92_impute.R` reads `db_train_feat_split_sptmpl.qs` and collects the retained training dataset through SedonaDB. It defines `Sample_Measurement` as the outcome, `site_id` and `time` as identifier/drop columns, and all remaining columns except `level` as predictors. It converts the predictors to a dense matrix and calls `beethoven::impute(type = "svd")`, which fits softImpute and completes the training matrix. The completed columns replace their counterparts while preserving observed predictor values, identifiers, the outcome, and row order.
+
+Each execution writes a new multi-file Parquet dataset under `output/train/feat/impute/run_<unique-id>/`. The script saves that run's paths to `db_train_feat_sptmpl.qs`, the three `chr_train_feat_*var.qs` objects, and the fitted imputer as `list_train_feat_fits.qs` under `output/train/feat/`. Training imputation precedes internal CV. `d05_eval.R` applies the saved column factors to withheld rows without refitting them or using the withheld outcome. Existing unscaled softImpute fit lists remain supported. Reinstall the package after changing `R/impute.R` before dispatching scripts that call `beethoven::impute()`.
 
 ## Grid preparation
 
@@ -242,7 +247,7 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 ## Spark modelling
 
-`d01_cvbase.R` reads the imputed training-data manifest and the outcome, identifier/drop, and predictor-name objects written by `c91_impute.R`. It carries those variable definitions into the shared base-model parameters; `d02_base.R` reads the same imputed-data manifest for fitting.
+`d01_cvbase.R` reads the imputed training-data manifest and the outcome, identifier/drop, and predictor-name objects written by `c92_impute.R`. It carries those variable definitions into the shared base-model parameters; `d02_base.R` reads the same imputed-data manifest for fitting.
 
 Both CV scripts project monitoring locations to CRS 5070 and use five spatial folds, square 100,000-meter cells, and a 50,000-meter buffer. `int_base_iter` and `int_meta_iter` control the numbers of saved CV repeats (currently 10 and 5). The fitting scripts create one parameter row and one learner per repeat. The saved indices contain analysis and assessment `site_id` values by repeat and fold; Spark selects all available times for those sites.
 
@@ -260,7 +265,7 @@ Both CV scripts project monitoring locations to CRS 5070 and use five spatial fo
 
 These settings retain all available training rows and columns for each tree. The stages save 50 base and 25 meta native boosters across their five-fold repeats. Learners vary by spatial partition rather than hyperparameters in this configuration. The helper does not select a winning learner automatically, and the plotting scripts average all available meta learners equally.
 
-The fitting and prediction scripts source `R/spark.R`. `fit_xgb_spark()` fits one model per supplied learner and fold, saves its native booster under `output/model/<learner>/`, and predicts assessment sites. It materializes fold predictions before releasing fold caches, stacks predictions within each learner, and writes a per-learner dataset under `data_by_model/`. Those datasets are read back and joined by `site_id` and `time` into the combined OOF dataset under `data/`. The metadata identifies learners using the `rset` field. The returned list contains prediction paths, metrics, and model metadata, saved separately by the scripts.
+The fitting and prediction scripts use the exported `beethoven::fit_xgb_spark()` and `beethoven::predict_xgb_spark()` functions. Reinstall `beethoven` after changing these functions so pipeline jobs use the updated package. `fit_xgb_spark()` fits one model per supplied learner and fold, saves its native booster under `output/model/<learner>/`, and predicts assessment sites. It materializes fold predictions before releasing fold caches, stacks predictions within each learner, and writes a per-learner dataset under `data_by_model/`. Those datasets are read back and joined by `site_id` and `time` into the combined OOF dataset under `data/`. The metadata identifies learners using the `rset` field. The returned list contains prediction paths, metrics, and model metadata, saved separately by the scripts.
 
 `predict_xgb_spark()` reloads the native fold models and assembles predictors in the saved order. Each fold appends predictions to the same rows; fold averages are calculated row by row, retaining one `base_NNN` or `meta_NNN` column per learner. Prediction flows from input partitions to Parquet output without caching the full dense grid or shuffling rows to aggregate and join learner results. Base grid predictions feed the meta grid prediction step. Feature assembly uses dense vectors to preserve explicit zeros and retains missing predictors as NaN. Grid prediction does not require the outcome column and ignores the optional fitting row limit. The prediction helper reads the complete feature manifest; the 24-hour preparation batches do not create separate prediction jobs.
 
@@ -286,17 +291,19 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 ## Evaluation and plots
 
-[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake when their targets are requested. The current `rule all` stops at merged training features. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All five plotting rules declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
+`fit_eval` dispatches `d05_eval.R` after the split, training imputation, and both fitting stages. All feature, model, and fit objects are named Snakemake inputs. Its outputs are the imputed test-feature manifest, the base/meta test-prediction manifests, and base/meta evaluation tables in QS and CSV formats under `output/test/`. Parquet datasets remain referenced through their manifests. Metrics include per-learner and equal-weight ensemble RMSE, MAE, bias, R², and valid/missing pair counts. Outcomes are excluded from imputation and prediction, then joined by `site_id` and `time` for evaluation.
+
+[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake when their targets are requested. The current `rule all` stops at meta fitting; explicitly target `fit_eval` for withheld evaluation or `plot_evaluation` for evaluation and its plot. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All five plotting rules declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
 
 | Rule | Script | Files under `output/plots/` |
 | --- | --- | --- |
-| `plot_evaluation` | `g01_eval.R` | `gg_train_meta_oof_observed.png` |
+| `plot_evaluation` | `g01_eval.R` | `gg_test_meta_mean_observed.png` |
 | `plot_maps` | `g02_map.R` | `gg_grid_meta_mean.png`, `gg_grid_meta_members.png` |
 | `plot_timeseries` | `g03_time.R` | `gg_grid_meta_timeseries.png` |
 | `plot_daliy_animation` | `g04_daily.R` | `gg_grid_meta_daily.gif` |
 | `plot_hourly_animation` | `g05_hourly.R` | `gg_grid_meta_hourly.gif` |
 
-`g01_eval.R` reads the OOF meta prediction manifest and model metadata. It takes learner names from `list_meta_xgb_model$index$prediction`, calculates RMSE, MAE, and bias over the OOF data in SedonaDB, and plots up to 5,000 sampled site-hours per learner with 30-nearest-neighbour density coloring. The scatter sample is shared across learners; the metrics use the full OOF data. Evaluation depends on training predictions and model metadata, so it can run before grid prediction finishes.
+`g01_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full withheld-set evaluation in `d05_eval.R`. Plotting therefore waits for `fit_eval` and has no grid-prediction dependency.
 
 `g02_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g03_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
 

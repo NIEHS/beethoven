@@ -584,7 +584,7 @@ testthat::test_that("fit_xgb_spark", {
   testthat::expect_true(all(file.exists(list_default_xgb_fit$model$index$path)))
 
   # Reuse these boosters to exercise XGBOOST_JARS in prediction too.
-  db_default_pred <- beethoven:::predict_xgb_spark(
+  db_default_pred <- beethoven::predict_xgb_spark(
     master = chr_master,
     home = chr_home,
     workspace = chr_workspace,

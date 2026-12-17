@@ -2,10 +2,12 @@
 rule plot_evaluation:
     input:
         list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs"),
-        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs"
+        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+        dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs"
 
     output:
-        gg_train_meta_oof_observed="output/plots/gg_train_meta_oof_observed.png"
+        gg_test_meta_mean_observed="output/plots/gg_test_meta_mean_observed.png"
 
     resources:
         plot_slot=1

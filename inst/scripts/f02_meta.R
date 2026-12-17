@@ -2,9 +2,8 @@
 # Predict meta learners at Uber H3 hexagon grid locations.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(beethoven)
-source("R/spark.R")
 
 ################################################################################
 # Import configured variables and inputs.

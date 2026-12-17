@@ -16,4 +16,3 @@ Invisibly, \code{NULL}. Called for its cache-release side effect.
 Calls Spark's \code{unpersist} method with blocking enabled for each table,
 waiting for cached blocks to be removed before continuing.
 }
-\keyword{internal}

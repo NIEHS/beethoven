@@ -2,11 +2,10 @@
 # Fit spark-dispatched XGBoost meta learner models.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(DBI)
 library(dplyr)
 library(sparklyr)
-source("R/spark.R")
 
 ################################################################################
 # Import configured variables and inputs.

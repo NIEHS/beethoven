@@ -23,4 +23,3 @@ Converts a nonempty environment variable with \code{\link[base:as.integer]{base:
 checks the lower bound. Values that cannot be converted or are below
 \code{minimum} raise an error.
 }
-\keyword{internal}

@@ -1,5 +1,4 @@
 ################################################################################
-# --- Fit or reuse a low-rank imputation model ---------------------------------
 #' Impute predictors using a fitted low-rank matrix model
 #'
 #' Fit and complete a training matrix with softImpute, or fill missing
@@ -49,8 +48,13 @@
 #' list_test <- impute(mat_test, fit = list_train$fit)
 #' list_test$imputed
 #' @export
-impute <- function(x, fit = NULL, ...) {
-  # --- Validate the predictor matrix ------------------------------------------
+impute <- function(
+  x,
+  fit = NULL,
+  ...
+) {
+  # ----------------------------------------------------------------------------
+  # Validate the predictor matrix.
   checkmate::assert_matrix(x, mode = "numeric", min.cols = 1L)
   checkmate::assert_false(any(is.infinite(x)))
   checkmate::assert_false(any(grepl("^biScale", names(attributes(x)))))
@@ -58,7 +62,8 @@ impute <- function(x, fit = NULL, ...) {
   if (!is.null(colnames(x))) {
     checkmate::assert_names(colnames(x), type = "unique")
   }
-  # --- Fit and complete the training matrix -----------------------------------
+  # ----------------------------------------------------------------------------
+  # Fit and complete the training matrix.
   if (is.null(fit)) {
     checkmate::assert_matrix(x, min.rows = 2L, min.cols = 2L)
     checkmate::assert_true(all(colSums(!is.na(x)) > 0L))
@@ -68,13 +73,17 @@ impute <- function(x, fit = NULL, ...) {
     checkmate::assert_true(all(is.finite(mat_imputed)))
     return(list(imputed = mat_imputed, fit = list_fit))
   }
-  # --- Validate the saved fit and predictor order -----------------------------
+  # ----------------------------------------------------------------------------
+  # Validate the saved fit and predictor order.
   checkmate::assert_list(list(...), len = 0L)
   checkmate::assert_list(fit)
   checkmate::assert_names(names(fit), must.include = c("u", "d", "v"))
   checkmate::assert_false(any(grepl("^biScale", names(attributes(fit)))))
   checkmate::assert_numeric(
-    fit$d, lower = 0, any.missing = FALSE, finite = TRUE
+    fit$d,
+    lower = 0,
+    any.missing = FALSE,
+    finite = TRUE
   )
   mat_vectors <- as.matrix(fit$v)
   checkmate::assert_matrix(
@@ -91,7 +100,8 @@ impute <- function(x, fit = NULL, ...) {
   }
   num_lambda <- attr(fit, "lambda", exact = TRUE)
   checkmate::assert_number(num_lambda, lower = 0, finite = TRUE)
-  # --- Retain complete rows and handle a zero-rank model ----------------------
+  # ----------------------------------------------------------------------------
+  # Retain complete rows and handle a zero-rank model.
   mat_imputed <- x
   int_missing_rows <- which(rowSums(is.na(x)) > 0L)
   if (!length(int_missing_rows)) {
@@ -102,7 +112,8 @@ impute <- function(x, fit = NULL, ...) {
     mat_imputed[is.na(mat_imputed)] <- 0
     return(list(imputed = mat_imputed, fit = fit))
   }
-  # --- Group new rows by their missing predictor columns ----------------------
+  # ----------------------------------------------------------------------------
+  # Group new rows by their missing predictor columns.
   mat_basis <- sweep(
     mat_vectors[, lgl_components, drop = FALSE],
     2L,
@@ -117,7 +128,8 @@ impute <- function(x, fit = NULL, ...) {
       function(x) paste(which(x), collapse = ",")
     )
   )
-  # --- Estimate new row scores with the training column factors fixed ---------
+  # ----------------------------------------------------------------------------
+  # Estimate new row scores with the training column factors fixed.
   for (int_rows in list_missing_rows) {
     int_missing <- which(is.na(x[int_rows[[1L]], ]))
     int_observed <- setdiff(seq_len(ncol(x)), int_missing)
@@ -141,7 +153,8 @@ impute <- function(x, fit = NULL, ...) {
       mat_basis[int_missing, , drop = FALSE]
     )
   }
-  # --- Return completed predictors and the unchanged training fit -------------
+  # ----------------------------------------------------------------------------
+  # Return completed predictors and the unchanged training fit.
   checkmate::assert_true(all(is.finite(mat_imputed)))
   list(imputed = mat_imputed, fit = fit)
 }

@@ -73,25 +73,30 @@ rule fit_meta:
         "../scripts/d04_meta.R"
 
 # --- Evaluate -------------------------------------------------------------------------
-# rule fit_eval:
-#     input:
-#         db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
-#         sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",
-#         chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
-#         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
-#         chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-#         list_train_feat_fits="output/train/feat/list_train_feat_fits.qs",
-#         list_base_xgb_model="output/model/base/list_base_xgb_model.qs"
-#         list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
+rule fit_eval:
+    input:
+        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
+        sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
+        list_train_feat_fits="output/train/feat/list_train_feat_fits.qs",
+        list_base_xgb_model="output/model/base/list_base_xgb_model.qs",
+        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
 
-#     output:
-#         dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
-#         dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs"
+    output:
+        db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
+        db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+        dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
+        dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs",
+        dt_test_eval_base_csv="output/test/eval/base/dt_test_eval_base.csv",
+        dt_test_eval_meta_csv="output/test/eval/meta/dt_test_eval_meta.csv"
 
-#     conda:
-#         "beethoven"
+    conda:
+        "beethoven"
 
-#     script:
-#         "../scripts/d05_eval.R"
+    script:
+        "../scripts/d05_eval.R"
 
 # --------------------------------------------------------------------------------------

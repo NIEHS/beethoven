@@ -53,4 +53,3 @@ an array so zero values remain explicit when passed to XGBoost.
 \seealso{
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, \code{\link[=predict_xgb_spark]{predict_xgb_spark()}}, \code{\link[=spark_environment]{spark_environment()}}
 }
-\keyword{internal}

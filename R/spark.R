@@ -12,7 +12,7 @@
 #' @param default logical(1). Value returned when the variable is unset or
 #' empty.
 #' @return A single logical value.
-#' @keywords internal
+#' @export
 env_flag <- function(name, default = FALSE) {
   value <- tolower(Sys.getenv(name, unset = ""))
   if (!nzchar(value)) {
@@ -35,7 +35,7 @@ env_flag <- function(name, default = FALSE) {
 #'
 #' @param x Character vector of table or column names.
 #' @return A character vector of quoted identifiers.
-#' @keywords internal
+#' @export
 sql_identifier <- function(x) {
   paste0("`", gsub("`", "``", x, fixed = TRUE), "`")
 }
@@ -49,7 +49,7 @@ sql_identifier <- function(x) {
 #'
 #' @param x Character vector of values to quote.
 #' @return A character vector of quoted string literals.
-#' @keywords internal
+#' @export
 sql_string <- function(x) {
   paste0("'", gsub("'", "''", x, fixed = TRUE), "'")
 }
@@ -67,7 +67,7 @@ sql_string <- function(x) {
 #'   `minimum`.
 #' @param minimum integer(1). Smallest permitted environment-variable value.
 #' @return A single integer.
-#' @keywords internal
+#' @export
 env_integer <- function(name, default, minimum = 1L) {
   value <- Sys.getenv(name, unset = "")
   if (!nzchar(value)) {
@@ -139,7 +139,7 @@ env_integer <- function(name, default, minimum = 1L) {
 #'   `int_maxfeatures`, `chr_database`, `chr_xgboost_package`,
 #'   `chr_resultspath`, `int_nworkers`, `int_nthreads`, and `chr_warehouse`.
 #' @seealso [env_integer()]
-#' @keywords internal
+#' @export
 spark_environment <- function(
   workspace = Sys.getenv("HOME"),
   database = "sedonadb"
@@ -887,7 +887,7 @@ fit_xgb_spark <- function(
 #'   and `"var"` (explained variance). Defaults to the first four.
 #' @return A data frame with one row per requested metric and columns `rset`,
 #'   `fold`, `metric`, and `value`, in the requested metric order.
-#' @keywords internal
+#' @export
 evaluate <- function(
   sc,
   r,
@@ -943,7 +943,7 @@ evaluate <- function(
 #'
 #' @param tables List of Spark tables accepted by [sparklyr::spark_dataframe()].
 #' @return Invisibly, `NULL`. Called for its cache-release side effect.
-#' @keywords internal
+#' @export
 unpersist <- function(tables) {
   for (t in tables) {
     sparklyr::invoke(
@@ -986,7 +986,7 @@ unpersist <- function(tables) {
 #'   column contains dense vectors with one entry per supplied predictor, in
 #'   the supplied order.
 #' @seealso [fit_xgb_spark()], [predict_xgb_spark()], [spark_environment()]
-#' @keywords internal
+#' @export
 assemble_xgb_features <- function(
   sc,
   chr_feat_merge_sptmpl,
@@ -1149,7 +1149,7 @@ assemble_xgb_features <- function(
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
 #' @seealso [fit_xgb_spark()], [assemble_xgb_features()]
-#' @keywords internal
+#' @export
 predict_xgb_spark <- function(
   master,
   home,

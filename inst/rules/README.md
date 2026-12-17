@@ -40,9 +40,11 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | train | `c` | `prepare_train_feat_koppengeiger`, `prepare_train_feat_ecoregions`, `prepare_train_feat_groads`, `prepare_train_feat_population` | One `db_train_feat_<source>_sp.parquet` file per source under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_spacetime` | Derived hourly covariates under `output/train/feat/spacetime/` and their path manifest. |
 | train | `c` | `prepare_train_feat_merge` | `output/train/feat/db_train_feat_merge_sptmpl.qs`, referencing merged batches under `output/train/feat/merge/`. |
-| train | `c` | `prepare_train_feat_impute` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing the current `output/train/feat/impute/run_*/` dataset; `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` under `output/train/feat/`. |
+| train | `c` | `prepare_train_feat_split` | Separate training/test feature manifests and site objects under `output/{train,test}/feat/` and `output/{train,test}/sites/`. |
+| train | `c` | `prepare_train_feat_impute` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing the current `output/train/feat/impute/run_*/` dataset; variable-name objects and `list_train_feat_fits.qs` under `output/train/feat/`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
+| model | `d` | `fit_eval` | Withheld feature and base/meta prediction manifests under `output/test/feat/` and `output/test/pred/{base,meta}/mean/`; QS/CSV evaluation tables under `output/test/eval/{base,meta}/`. |
 | grid | `e` | `prepare_grid_sites` | Sampled CONUS H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
 | grid | `e` | `prepare_grid_feat_geos`, `prepare_grid_feat_hrrr`, `prepare_grid_feat_hms` | Source covariates and path manifests under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_nlcd`, `prepare_grid_feat_nei`, `prepare_grid_feat_tri` | Annual Parquet path manifests `db_grid_feat_<source>_sptmpl.qs`; TRI references reduced files under `tri/join/` covering the full grid and configured years. |
@@ -52,13 +54,13 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | grid | `e` | `prepare_grid_feat` | `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing `output/grid/feat/merge/`. |
 | predict | `f` | `predict_grid_base` | `output/grid/pred/base/mean/db_grid_pred_base_mean_sptmpl.qs`. |
 | predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`. |
-| plot | `g` | `plot_evaluation` | Observed-versus-predicted OOF meta evaluation PNG under `output/plots/`. |
+| plot | `g` | `plot_evaluation` | Withheld-site meta evaluation plot `output/plots/gg_test_meta_mean_observed.png`. |
 | plot | `g` | `plot_maps` | Ensemble and per-learner grid mean PNGs under `output/plots/`. |
 | plot | `g` | `plot_timeseries` | Hourly ensemble time-series PNG under `output/plots/`. |
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` currently requests `output/train/feat/db_train_feat_merge_sptmpl.qs`, produced by `prepare_train_feat_merge`. This endpoint covers downloads, covariate calculation, and merging. Select `prepare_train_feat_impute` to continue through training-feature imputation and publish `db_train_feat_sptmpl.qs`. Select downstream rule or file targets explicitly to run modelling, grid preparation, prediction, or plotting. The five plotting rules together produce four PNGs and two GIFs; they remain available but are not current default endpoints.
+`rule all` currently requests the meta-fitting predictions, metrics, and model metadata produced by `fit_meta`. Select `fit_eval` explicitly to predict and evaluate withheld sites, or `plot_evaluation` to run that evaluation and render its plot. Grid preparation, prediction, and other plotting targets remain available explicitly. The five plotting rules together produce four PNGs and two GIFs.
 
 ## Dependencies and file tracking
 
@@ -70,7 +72,7 @@ AQS preparation declares all 12 download manifests as inputs, so it waits for th
 
 Both `prepare_train_obs_aqs` and `prepare_train_feat_merge` supply `output/train/schedule/list_train_feat_schedule_state_tmpl.qs` through `params.chr_train_feat_schedule_state_tmpl`. Their R scripts read the path from `snakemake@params`: AQS preparation updates the requested state, and the final merge updates completion. Because both scripts update this shared file, it is not declared as an input or output of either rule. Passing its path through `params` makes the location explicit; changes to the file's contents alone do not trigger reruns. The two schedule files remain declared AQS outputs and temporal-source inputs.
 
-`prepare_train_feat_impute` runs `c91_impute.R` with `db_train_feat_merge_sptmpl.qs` as its sole input. It writes the imputed-data manifest and the outcome, identifier/drop, and predictor-name objects consumed by base CV preparation and fitting. It does not update the scheduling state. When upstream inputs remain up to date, a failed imputation can rerun from the saved merged data without recalculating covariates or repeating the merge. Grid preparation continues to use `prepare_grid_feat`, now dispatched through `e90_merge.R`, and publishes its merged-data manifest directly.
+`prepare_train_feat_split` runs `c91_split.R` to publish separate retained-training and withheld-test manifests and site objects. `prepare_train_feat_impute` runs `c92_impute.R` on the training split, publishing the completed training-data manifest, variable definitions, and saved imputation fit. `fit_eval` consumes the withheld split, saved fit, variable definitions, and both model lists; it publishes test-feature and prediction manifests and QS/CSV metrics without fitting new learners. These stages do not update the scheduling state. Grid preparation continues to use `prepare_grid_feat`, dispatched through `e90_merge.R`, and publishes its merged-data manifest directly.
 
 The initialization rules provide a shared calendar and separate batch definitions for training observations/features and the prediction grid. Downstream scripts select the corresponding domain's stamps and manifest entries. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions and [configuration and execution](../../config/README.md#slurm-launcher) for restarting interrupted requests.
 
@@ -80,7 +82,7 @@ The initialization rules provide a shared calendar and separate batch definition
 
 Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations. The training TRI recipe file is an explicit rule output and grid TRI input, so updating it schedules the grid transformation again. Deleting Parquet files without invalidating or forcing their manifest-producing rule does not schedule reconstruction automatically; see [tracking and referenced data](../../output/README.md#tracking-and-referenced-data).
 
-`plot_evaluation` depends on training OOF meta predictions and model metadata. The other four plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
+`plot_evaluation` depends on the withheld meta prediction manifest and metrics from `fit_eval`, the withheld feature manifest containing observations, and model metadata. It joins observations by site/time and labels panels with the saved full-test metrics. The other four plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
 
 ## Workflow graph
 

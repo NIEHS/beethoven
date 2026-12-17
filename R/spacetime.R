@@ -240,8 +240,13 @@ calculate_spacetime <- function(
 
 ################################################################################
 #' Parse dates for spatiotemporal covariates
-#' @keywords internal
-#' @noRd
+#'
+#' Validate dates supplied to [calculate_spacetime()]. Character inputs may
+#' use `YYYY-MM-DD` or `YYYYMMDD` format.
+#' @param x A nonempty `Date` or character vector without missing values.
+#' @param name Argument name to include in validation error messages.
+#' @return A `Date` vector in the original order.
+#' @export
 spacetime_dates <- function(x, name) {
   if (is.character(x)) {
     checkmate::assert_character(
@@ -261,8 +266,13 @@ spacetime_dates <- function(x, name) {
 
 ################################################################################
 #' SQL expressions from the hourly PM2.5 benchmark
-#' @keywords internal
-#' @noRd
+#'
+#' Construct the spatial, temporal, and interaction expressions used by
+#' [calculate_spacetime()]. These reference the intermediate columns defined
+#' in that function's SQL query.
+#' @return A list of character vectors: `spatial` (21 expressions),
+#'   `temporal` (36), `interaction` (4), and `names` (61 output names).
+#' @export
 spacetime_expressions <- function() {
   earth_radius_km <- 6371.0088
   reference_latitude <- 37.5

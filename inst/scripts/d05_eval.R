@@ -2,26 +2,25 @@
 # Predict and evaluate at permanently withheld monitoring sites.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(beethoven)
-source("R/spark.R")
 
 ################################################################################
 # Read test features, split membership, and training preprocessing artifacts.
 db_test_feat_split_sptmpl <- qs2::qs_read(
-  "output/test/feat/db_test_feat_split_sptmpl.qs"
+  snakemake@input[["db_test_feat_split_sptmpl"]]
 )
 sf_test_sites_split_sp <- qs2::qs_read(
-  "output/test/sites/sf_test_sites_split_sp.qs"
+  snakemake@input[["sf_test_sites_split_sp"]]
 )
-chr_train_feat_xvar <- qs2::qs_read("output/train/feat/chr_train_feat_xvar.qs")
-chr_train_feat_yvar <- qs2::qs_read("output/train/feat/chr_train_feat_yvar.qs")
-chr_train_feat_dvar <- qs2::qs_read("output/train/feat/chr_train_feat_dvar.qs")
+chr_train_feat_xvar <- qs2::qs_read(snakemake@input[["chr_train_feat_xvar"]])
+chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
+chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])
 list_train_feat_fits <- qs2::qs_read(
-  "output/train/feat/list_train_feat_fits.qs"
+  snakemake@input[["list_train_feat_fits"]]
 )
-list_base_xgb_model <- qs2::qs_read("output/model/base/list_base_xgb_model.qs")
-list_meta_xgb_model <- qs2::qs_read("output/model/meta/list_meta_xgb_model.qs")
+list_base_xgb_model <- qs2::qs_read(snakemake@input[["list_base_xgb_model"]])
+list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
 
 ################################################################################
 # Collect test predictors and retain outcomes separately for evaluation only.
@@ -54,7 +53,10 @@ data.table::set(
 
 ################################################################################
 # Write the prepared test features and publish only this run's Parquet paths.
-chr_test_feat_impute_sptmpl <- "output/test/feat/impute"
+chr_test_feat_impute_sptmpl <- file.path(
+  dirname(snakemake@output[["db_test_feat_sptmpl"]]),
+  "impute"
+)
 dir.create(chr_test_feat_impute_sptmpl, recursive = TRUE, showWarnings = FALSE)
 chr_test_feat_impute_run_sptmpl <- tempfile(
   "run_",
@@ -70,7 +72,7 @@ db_test_feat_sptmpl <- list.files(
   full.names = TRUE,
   pattern = "\\.parquet$"
 )
-qs2::qs_save(db_test_feat_sptmpl, "output/test/feat/db_test_feat_sptmpl.qs")
+qs2::qs_save(db_test_feat_sptmpl, snakemake@output[["db_test_feat_sptmpl"]])
 rm(
   dt_test_feat_split_sptmpl,
   list_test_feat_impute_sptmpl,
@@ -100,11 +102,14 @@ db_test_pred_base_mean_sptmpl <- beethoven::predict_xgb_spark(
   database = "duckdb",
   input = db_test_feat_sptmpl,
   models = list_base_xgb_model,
-  pred = "output/test/pred/base/mean/data/"
+  pred = file.path(
+    dirname(snakemake@output[["db_test_pred_base_mean_sptmpl"]]),
+    "data"
+  )
 )
 qs2::qs_save(
   db_test_pred_base_mean_sptmpl,
-  "output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs"
+  snakemake@output[["db_test_pred_base_mean_sptmpl"]]
 )
 
 ################################################################################
@@ -116,11 +121,14 @@ db_test_pred_meta_mean_sptmpl <- beethoven::predict_xgb_spark(
   database = "duckdb",
   input = db_test_pred_base_mean_sptmpl,
   models = list_meta_xgb_model,
-  pred = "output/test/pred/meta/mean/data/"
+  pred = file.path(
+    dirname(snakemake@output[["db_test_pred_meta_mean_sptmpl"]]),
+    "data"
+  )
 )
 qs2::qs_save(
   db_test_pred_meta_mean_sptmpl,
-  "output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs"
+  snakemake@output[["db_test_pred_meta_mean_sptmpl"]]
 )
 
 ################################################################################
@@ -195,16 +203,24 @@ dt_test_eval_base <- list_test_eval$base
 dt_test_eval_meta <- list_test_eval$meta
 
 ################################################################################
-# Save evaluation tables and print results for interactive review.
-dir.create("output/test/eval/base", recursive = TRUE, showWarnings = FALSE)
-dir.create("output/test/eval/meta", recursive = TRUE, showWarnings = FALSE)
-qs2::qs_save(dt_test_eval_base, "output/test/eval/base/dt_test_eval_base.qs")
-qs2::qs_save(dt_test_eval_meta, "output/test/eval/meta/dt_test_eval_meta.qs")
+# Save evaluation tables to the declared workflow outputs.
+dir.create(
+  dirname(snakemake@output[["dt_test_eval_base"]]),
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+dir.create(
+  dirname(snakemake@output[["dt_test_eval_meta"]]),
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+qs2::qs_save(dt_test_eval_base, snakemake@output[["dt_test_eval_base"]])
+qs2::qs_save(dt_test_eval_meta, snakemake@output[["dt_test_eval_meta"]])
 data.table::fwrite(
   dt_test_eval_base,
-  "output/test/eval/base/dt_test_eval_base.csv"
+  snakemake@output[["dt_test_eval_base_csv"]]
 )
 data.table::fwrite(
   dt_test_eval_meta,
-  "output/test/eval/meta/dt_test_eval_meta.csv"
+  snakemake@output[["dt_test_eval_meta_csv"]]
 )

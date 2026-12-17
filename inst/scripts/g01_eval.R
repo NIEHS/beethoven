@@ -1,5 +1,5 @@
 ################################################################################
-# Evaluate OOF meta predictions against observed training PM2.5.
+# Plot meta predictions against observed PM2.5 at withheld sites.
 
 ################################################################################
 # Load libraries and source local functions.
@@ -8,9 +8,13 @@ library(ggplot2)
 ################################################################################
 # Import configured variables and inputs.
 list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
-db_train_pred_meta_oof_sptmpl <- qs2::qs_read(
-  snakemake@input[["db_train_pred_meta_oof_sptmpl"]]
+db_test_feat_split_sptmpl <- qs2::qs_read(
+  snakemake@input[["db_test_feat_split_sptmpl"]]
 )
+db_test_pred_meta_mean_sptmpl <- qs2::qs_read(
+  snakemake@input[["db_test_pred_meta_mean_sptmpl"]]
+)
+dt_test_eval_meta <- qs2::qs_read(snakemake@input[["dt_test_eval_meta"]])
 
 ################################################################################
 # Plot settings.
@@ -20,46 +24,42 @@ int_plot_n <- 5000L
 int_plot_nn <- 30L
 
 ################################################################################
-# 1. OOF predictions versus observed training PM2.5, one panel per meta learner.
-# The OOF dataset already retains the matched outcome as Sample_Measurement.
-# Summarize all rows in SedonaDB before collecting the small evaluation table.
-sedonadb::sd_read_parquet(db_train_pred_meta_oof_sptmpl) |>
-  sedonadb::sd_to_view("plot_train_meta", overwrite = TRUE)
-chr_train_metrics_sql <- vapply(
-  chr_meta_names,
-  function(x) {
-    sprintf(
-      paste0(
-        "COUNT(%1$s) AS %1$s_n, ",
-        'AVG((%1$s - "Sample_Measurement") * ',
-        '(%1$s - "Sample_Measurement")) AS %1$s_mse, ',
-        'AVG(ABS(%1$s - "Sample_Measurement")) AS %1$s_mae, ',
-        'AVG(%1$s - "Sample_Measurement") AS %1$s_bias'
-      ),
-      x
-    )
-  },
-  character(1)
+# Match withheld predictions to observations without collecting all covariates.
+# Test prediction files contain no outcome; join by site/time in SedonaDB.
+sedonadb::sd_read_parquet(db_test_feat_split_sptmpl) |>
+  sedonadb::sd_select(tidyselect::all_of(c(
+    "site_id",
+    "time",
+    list_meta_xgb_model$yvar
+  ))) |>
+  sedonadb::sd_to_view("plot_test_observations", overwrite = TRUE)
+sedonadb::sd_read_parquet(db_test_pred_meta_mean_sptmpl) |>
+  sedonadb::sd_select(tidyselect::all_of(c(
+    "site_id",
+    "time",
+    chr_meta_names
+  ))) |>
+  sedonadb::sd_to_view("plot_test_predictions", overwrite = TRUE)
+chr_test_yvar_sql <- paste0(
+  '"',
+  gsub('"', '""', list_meta_xgb_model$yvar, fixed = TRUE),
+  '"'
 )
-df_train_meta_metrics <- sedonadb::sd_sql(paste0(
-  "SELECT MIN(time) AS time_start, MAX(time) AS time_end, ",
-  paste(chr_train_metrics_sql, collapse = ", "),
-  ' FROM plot_train_meta WHERE "Sample_Measurement" IS NOT NULL'
+sedonadb::sd_sql(paste0(
+  "SELECT pred.site_id, pred.time, obs.",
+  chr_test_yvar_sql,
+  " AS actual, ",
+  paste(paste0("pred.", chr_meta_names), collapse = ", "),
+  " FROM plot_test_predictions AS pred ",
+  "INNER JOIN plot_test_observations AS obs ",
+  "ON pred.site_id = obs.site_id AND pred.time = obs.time"
 )) |>
-  sedonadb::sd_collect()
-df_train_meta_eval <- dplyr::bind_rows(
-  lapply(
-    chr_meta_names,
-    function(x) {
-      data.frame(
-        learner = x,
-        n = df_train_meta_metrics[[paste0(x, "_n")]],
-        rmse = sqrt(df_train_meta_metrics[[paste0(x, "_mse")]]),
-        mae = df_train_meta_metrics[[paste0(x, "_mae")]],
-        bias = df_train_meta_metrics[[paste0(x, "_bias")]]
-      )
-    }
-  )
+  sedonadb::sd_to_view("plot_test_meta", overwrite = TRUE)
+
+################################################################################
+# Use the full withheld-set metrics already calculated by d05_eval.R.
+df_test_meta_eval <- as.data.frame(
+  dt_test_eval_meta[match(chr_meta_names, dt_test_eval_meta$learner), ]
 )
 
 ################################################################################
@@ -68,35 +68,34 @@ df_train_meta_eval <- dplyr::bind_rows(
 # offset per site; then randomly sample up to int_plot_n rows for plotting.
 # Spark Parquet timestamps use microseconds; 3,600,000,000 converts to hours.
 # This limits plotting/nearest-neighbour work.
-# The metrics above use all OOF rows.
-chr_train_sample_sql <- paste0(
-  "SELECT site_id, time, ",
-  '"Sample_Measurement" AS actual, ',
+# The saved metrics use all valid withheld site-hour pairs.
+chr_test_sample_sql <- paste0(
+  "SELECT site_id, time, actual, ",
   paste(chr_meta_names, collapse = ", "),
-  " FROM plot_train_meta WHERE ",
+  " FROM plot_test_meta WHERE ",
   "(CAST(site_id AS BIGINT) + ",
   "CAST(CAST(time AS BIGINT) / 3600000000 AS BIGINT)) % ",
   int_plot_stride,
   " = 0 ORDER BY time, site_id"
 )
-df_train_pred_meta_oof_sample_sptmpl <- sedonadb::sd_sql(
-  chr_train_sample_sql
+df_test_pred_meta_mean_sample_sptmpl <- sedonadb::sd_sql(
+  chr_test_sample_sql
 ) |>
   sedonadb::sd_collect()
 set.seed(20261117)
-df_train_pred_meta_oof_sample_sptmpl <- df_train_pred_meta_oof_sample_sptmpl |>
+df_test_pred_meta_mean_sample_sptmpl <- df_test_pred_meta_mean_sample_sptmpl |>
   dplyr::slice_sample(
-    n = min(int_plot_n, nrow(df_train_pred_meta_oof_sample_sptmpl))
+    n = min(int_plot_n, nrow(df_test_pred_meta_mean_sample_sptmpl))
   ) |>
   dplyr::arrange(time, site_id)
 
 ################################################################################
 # Two-dimensional k-nearest-neighbour density in observed/predicted coordinates.
 # Both axes use ug/m3. Density is calculated separately within each learner.
-df_train_pred_meta_density_sptmpl <- dplyr::bind_rows(lapply(
+df_test_pred_meta_density_sptmpl <- dplyr::bind_rows(lapply(
   chr_meta_names,
   function(x) {
-    df_x <- df_train_pred_meta_oof_sample_sptmpl |>
+    df_x <- df_test_pred_meta_mean_sample_sptmpl |>
       dplyr::transmute(
         site_id,
         time,
@@ -105,12 +104,17 @@ df_train_pred_meta_density_sptmpl <- dplyr::bind_rows(lapply(
         learner = x
       ) |>
       dplyr::filter(is.finite(actual), is.finite(prediction))
+    int_nn <- min(int_plot_nn, nrow(df_x) - 1L)
+    if (int_nn < 1L) {
+      df_x$density <- rep(1, nrow(df_x))
+      return(df_x)
+    }
     num_nn_radius <- FNN::get.knn(
       as.matrix(df_x[, c("actual", "prediction")]),
-      k = int_plot_nn
-    )$nn.dist[, int_plot_nn]
+      k = int_nn
+    )$nn.dist[, int_nn]
     # A positive distance floor keeps coincident pairs' density finite.
-    df_x$density <- int_plot_nn /
+    df_x$density <- int_nn /
       (nrow(df_x) * pi * pmax(num_nn_radius, sqrt(.Machine$double.eps))^2)
     df_x
   }
@@ -119,20 +123,20 @@ df_train_pred_meta_density_sptmpl <- dplyr::bind_rows(lapply(
 chr_meta_labels <- stats::setNames(
   sprintf(
     "%s\nRMSE %.2f | MAE %.2f",
-    gsub("meta_", "Meta: ", df_train_meta_eval$learner),
-    df_train_meta_eval$rmse,
-    df_train_meta_eval$mae
+    gsub("meta_", "Meta: ", df_test_meta_eval$learner),
+    df_test_meta_eval$rmse,
+    df_test_meta_eval$mae
   ),
-  df_train_meta_eval$learner
+  df_test_meta_eval$learner
 )
-num_train_plot_limits <- range(
-  df_train_pred_meta_density_sptmpl$actual,
-  df_train_pred_meta_density_sptmpl$prediction
+num_test_plot_limits <- range(
+  df_test_pred_meta_density_sptmpl$actual,
+  df_test_pred_meta_density_sptmpl$prediction
 )
 
 ################################################################################
-plot_meta_observed <- ggplot2::ggplot(
-  df_train_pred_meta_density_sptmpl,
+plot_test_meta_mean_observed <- ggplot2::ggplot(
+  df_test_pred_meta_density_sptmpl,
   ggplot2::aes(x = actual, y = prediction, colour = density)
 ) +
   ggplot2::geom_point(size = 0.25, alpha = 0.7) +
@@ -149,26 +153,26 @@ plot_meta_observed <- ggplot2::ggplot(
     name = "NN density"
   ) +
   ggplot2::coord_equal(
-    xlim = num_train_plot_limits,
-    ylim = num_train_plot_limits
+    xlim = num_test_plot_limits,
+    ylim = num_test_plot_limits
   ) +
   ggplot2::labs(
-    title = "Out-of-fold meta predictions versus observed PM2.5",
+    title = "Withheld-site meta predictions versus observed PM2.5",
     x = expression(Observed ~ PM[2.5] ~ (mu * g / m^3)),
     y = expression(Predicted ~ PM[2.5] ~ (mu * g / m^3)),
     caption = sprintf(
       paste0(
         "Points: up to %s sampled site-hours per learner.\n",
-        "Metrics: all OOF pairs.\n"
+        "Metrics: all valid withheld-site pairs.\n"
       ),
-      format(nrow(df_train_pred_meta_oof_sample_sptmpl), big.mark = ",")
+      format(nrow(df_test_pred_meta_mean_sample_sptmpl), big.mark = ",")
     )
   ) +
   ggplot2::theme_minimal() +
   ggplot2::theme(strip.text = ggplot2::element_text(size = 8))
 ggplot2::ggsave(
-  filename = snakemake@output[["gg_train_meta_oof_observed"]],
-  plot = plot_meta_observed,
+  filename = snakemake@output[["gg_test_meta_mean_observed"]],
+  plot = plot_test_meta_mean_observed,
   device = ragg::agg_png,
   width = 12,
   height = 15,

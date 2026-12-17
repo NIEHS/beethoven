@@ -42,7 +42,7 @@ testthat::test_that("assemble_xgb_features", {
     overwrite = TRUE
   )
 
-  tbl_labeled <- beethoven:::assemble_xgb_features(
+  tbl_labeled <- beethoven::assemble_xgb_features(
     sc = sc,
     chr_feat_merge_sptmpl = "assembler_input",
     chr_feat_merge_xvar = list_args$chr_feat_merge_xvar,
@@ -145,7 +145,7 @@ testthat::test_that("assemble_xgb_features", {
     name = "assembler_unlabeled",
     overwrite = TRUE
   )
-  tbl_unlabeled <- beethoven:::assemble_xgb_features(
+  tbl_unlabeled <- beethoven::assemble_xgb_features(
     sc = sc,
     chr_feat_merge_sptmpl = "assembler_unlabeled",
     chr_feat_merge_xvar = c("smoke", "humid", "temp"),
@@ -197,7 +197,7 @@ testthat::test_that("assemble_xgb_features", {
   # Place the negative temperature in the requested third position.
   testthat::expect_equal(df_unlabeled$feature_3[3], -5)
 
-  tbl_limited <- beethoven:::assemble_xgb_features(
+  tbl_limited <- beethoven::assemble_xgb_features(
     sc = sc,
     chr_feat_merge_sptmpl = "assembler_input",
     chr_feat_merge_xvar = list_args$chr_feat_merge_xvar,
@@ -266,7 +266,7 @@ testthat::test_that("assemble_xgb_features failures", {
 
   # Reject an unregistered input table.
   testthat::expect_error(
-    beethoven:::assemble_xgb_features(
+    beethoven::assemble_xgb_features(
       sc = sc,
       chr_feat_merge_sptmpl = "missing_assembler_table",
       chr_feat_merge_xvar = list_args$chr_feat_merge_xvar,
@@ -278,7 +278,7 @@ testthat::test_that("assemble_xgb_features failures", {
 
   # Reject a predictor column that is absent from the table.
   testthat::expect_error(
-    beethoven:::assemble_xgb_features(
+    beethoven::assemble_xgb_features(
       sc = sc,
       chr_feat_merge_sptmpl = "assembler_input",
       chr_feat_merge_xvar = c("temp", "missing_feature", "smoke"),
@@ -290,7 +290,7 @@ testthat::test_that("assemble_xgb_features failures", {
 
   # Reject a response column that is absent from the table.
   testthat::expect_error(
-    beethoven:::assemble_xgb_features(
+    beethoven::assemble_xgb_features(
       sc = sc,
       chr_feat_merge_sptmpl = "assembler_input",
       chr_feat_merge_xvar = list_args$chr_feat_merge_xvar,
@@ -302,7 +302,7 @@ testthat::test_that("assemble_xgb_features failures", {
 
   # Require the longitude identifier even when it is not a predictor.
   testthat::expect_error(
-    beethoven:::assemble_xgb_features(
+    beethoven::assemble_xgb_features(
       sc = sc,
       chr_feat_merge_sptmpl = "assembler_missing_lon",
       chr_feat_merge_xvar = list_args$chr_feat_merge_xvar,
@@ -314,7 +314,7 @@ testthat::test_that("assemble_xgb_features failures", {
 
   # Reject a string column supplied as a numeric predictor.
   testthat::expect_error(
-    beethoven:::assemble_xgb_features(
+    beethoven::assemble_xgb_features(
       sc = sc,
       chr_feat_merge_sptmpl = "assembler_input",
       chr_feat_merge_xvar = c("site_id", "humid", "smoke"),
