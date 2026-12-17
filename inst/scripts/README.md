@@ -67,7 +67,8 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e33_groads.R](e33_groads.R) | Calculate grid roads covariates by buffer |
 | [e34_population.R](e34_population.R) | Calculate grid population by buffer |
 | [e40_spacetime.R](e40_spacetime.R) | Derive grid spacetime covariates |
-| [e90_merge.R](e90_merge.R) | Merge grid covariates to Parquet |
+| [e90_merge.R](e90_merge.R) | Merge grid covariates to Parquet and save the pre-imputation manifest |
+| [e92_impute.R](e92_impute.R) | Apply the saved training imputation fit to grid predictors in row batches |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
 | [g01_eval.R](g01_eval.R) | Plot meta predictions against observations at withheld sites |
@@ -89,7 +90,7 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 | `40–49` | Derived covariates | `c40_spacetime.R`, `e40_spacetime.R` |
 | `90` | Merge | `c90_merge.R`, `e90_merge.R` |
 | `91` | Training/test split | `c91_split.R` |
-| `92` | Training imputation | `c92_impute.R` |
+| `92` | Imputation | `c92_impute.R`, `e92_impute.R` |
 
 Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, NLCD through TRI use `20–22`, GMTED through population use `30–34`, and spacetime is `40`. Annual sources enter the `annual` merge inputs with one row per site and observation year. Population uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
 
@@ -223,7 +224,7 @@ Training HRRR starts 100 mirai workers only for a task with missing expected raw
 
 Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data, HMS as daily data, NLCD/NEI/TRI as annual data, and all five static sources to `amadeusdb::join_covariates()`. Annual values match by `site_id` and the year of each hourly observation or grid timestamp; they are repeated across the matching hours during the merge.
 
-The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Training reuses existing Parquet files only when the saved sites and full trend period match; otherwise it regenerates all batches. Grid spacetime uses file-existence checks. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a dataset manifest. `c90_merge.R` saves `output/train/feat/db_train_feat_merge_sptmpl.qs` for imputation; `e90_merge.R` saves `output/grid/feat/db_grid_feat_sptmpl.qs` for prediction.
+The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Training reuses existing Parquet files only when the saved sites and full trend period match; otherwise it regenerates all batches. Grid spacetime uses file-existence checks. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a dataset manifest. `c90_merge.R` saves `output/train/feat/db_train_feat_merge_sptmpl.qs` for splitting; `e90_merge.R` saves `output/grid/feat/db_grid_feat_merge_sptmpl.qs` for grid imputation.
 
 ## Training imputation
 
@@ -242,6 +243,8 @@ Grid prediction uses a fixed CONUS sample of up to 100,000 H3 center points. For
 The script generates all H3 cell IDs within that boundary at `int_grid_res` (currently resolution 8), removes duplicate and missing IDs, and samples up to 100,000 cells without replacement using the fixed R seed `20260904`. The sample size and seed are currently set in the script. Sampling occurs after `polygon_to_cells()` and before conversion to `sf` center points and hourly expansion. It reduces downstream processing but does not shorten the initial CONUS H3 enumeration.
 
 The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. They are saved as `output/grid/sites/sf_grid_sites_sp.qs` and expanded across each initialized 24-hour grid batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. The same sampled sites are reused across all time batches. Grid-site preparation has no model dependency and can proceed alongside training. GEOS, HRRR, and GMTED extraction reuse their training-stage variable lists. Grid NLCD depends on the training NLCD schema, and grid TRI depends on the fitted training PCA recipes. NEI uses the same inventory-year mapping in both domains.
+
+`e92_impute.R` reads compressed Parquet through DuckDB and streams decoded Arrow record batches in chunks of at most 50,000 rows, configured by `int_grid_impute_batch` in the rule. It selects the saved training identifier and predictor columns, passes predictors in training order to `beethoven::impute(fit = list_train_feat_fits)`, and preserves identifiers and observed values. The saved training factors are reused without refitting; results do not depend on the row-batch boundaries. Each completed chunk is written with `sedonadb::sd_write_parquet()` as a separate part under `output/grid/feat/impute/run_<unique-id>/`. The script saves `db_grid_feat_sptmpl.qs` only after all chunks finish, referencing only that run. `f01_base.R` reads this imputed manifest before base predictions feed `f02_meta.R`.
 
 Changes to the boundary, resolution, or sampled sites require regenerating the contents of `output/grid/sites/`, `index/`, `feat/`, and `pred/`. This includes cached Parquet data as well as `.qs` manifests, because extraction scripts reuse existing cache files. Downloaded source data, training outputs, and fitted models can be retained when only prediction locations change.
 

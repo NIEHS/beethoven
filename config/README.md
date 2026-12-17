@@ -31,7 +31,7 @@ Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Training 
 
 [run.sh](../run.sh) enables both `--use-apptainer` and `--use-conda`. All current script rules declare the named Conda environment `beethoven`; none selects a container image.
 
-The current default target is `output/train/feat/db_train_feat_merge_sptmpl.qs`, the merged training feature manifest produced by `prepare_train_feat_merge`. Select `prepare_train_feat_impute` to continue through imputation and publish `output/train/feat/db_train_feat_sptmpl.qs` for modelling. Other downstream stages require explicit targets such as `fit_meta`, `prepare_grid_feat`, `predict_grid_meta`, or the [plotting rules](../inst/rules/README.md#rules-and-outputs).
+The default targets cover training preparation, base/meta fitting, withheld-site evaluation, and its plot. Grid stages require explicit targets such as `prepare_grid_feat_impute`, `predict_grid_meta`, or the grid [plotting rules](../inst/rules/README.md#rules-and-outputs). Grid imputation applies the saved training fit in chunks of at most 50,000 rows; adjust `params.int_grid_impute_batch` in `inst/rules/e01_grid.smk` to change that memory bound without changing temporal extraction batches.
 
 `run.sh` requests one SLURM allocation on the `geo` partition with 100 CPUs and 500 GB of memory. Logs are written to `slurm/beethoven_<jobid>.out` and `.err`. The Snakemake core limit comes from the first script argument, then `SLURM_CPUS_PER_TASK`, then a fallback of `1`. The launcher does not request GPUs or pass `--nv`. Spark fitting connects from this allocation to the separately configured cluster, whose executor settings are independent of the launcher allocation.
 

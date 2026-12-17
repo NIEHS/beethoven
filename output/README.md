@@ -54,14 +54,22 @@ The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the publ
 
 A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED, merged datasets, and imputed training data retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
 
-Training preparation has two dataset manifests under `output/train/feat/`:
+Training preparation publishes these dataset manifests under `output/train/feat/`:
 
 | Manifest | Producer | Referenced data | Consumer |
 | --- | --- | --- | --- |
-| `db_train_feat_merge_sptmpl.qs` | `c90_merge.R` | Merged data before imputation under `merge/<start>_<end>/` | `c91_impute.R`; default workflow endpoint |
-| `db_train_feat_sptmpl.qs` | `c91_impute.R` | Current imputed dataset under `impute/run_<unique-id>/` | Base CV preparation and fitting |
+| `db_train_feat_merge_sptmpl.qs` | `c90_merge.R` | Merged data before splitting under `merge/<start>_<end>/` | `c91_split.R` |
+| `db_train_feat_split_sptmpl.qs` | `c91_split.R` | Retained training rows | `c92_impute.R` |
+| `db_train_feat_sptmpl.qs` | `c92_impute.R` | Current imputed dataset under `impute/run_<unique-id>/` | Base CV preparation and fitting |
 
-`c91_impute.R` also writes `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` under the same directory. These store the outcome, identifier/drop, and predictor column names, respectively. Each imputation run writes to a new directory, and the final manifest references only that run's Parquet parts. The `run_` suffix identifies an imputation execution independently of the source schedules' `vN` versions. Grid merging in `e90_merge.R` continues to publish `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing `output/grid/feat/merge/`.
+`c92_impute.R` also writes `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, `chr_train_feat_xvar.qs`, and the saved imputation model `list_train_feat_fits.qs` under the same directory. The three character-vector objects store the outcome, identifier/drop, and predictor column names, respectively. Each imputation run writes to a new directory, and the final manifest references only that run's Parquet parts. The `run_` suffix identifies an imputation execution independently of the source schedules' `vN` versions. Grid preparation follows the same merge/imputation separation, without a site split:
+
+| Manifest under `output/grid/feat/` | Producer | Referenced data | Consumer |
+| --- | --- | --- | --- |
+| `db_grid_feat_merge_sptmpl.qs` | `e90_merge.R` | Merged grid batches under `merge/` | `e92_impute.R` |
+| `db_grid_feat_sptmpl.qs` | `e92_impute.R` | Current imputed parts under `impute/run_<unique-id>/` | `f01_base.R` |
+
+Grid imputation applies the saved training fit and predictor order in bounded row chunks. It writes one Parquet part per chunk and publishes only the completed run's paths; older run directories are not included in the final manifest.
 
 `output/train/feat/tri/list_train_feat_tri_pca.qs` stores fitted `recipes` objects and their raw input columns, study years, and decay ranges. It is a declared training-rule output and required grid-rule input, rather than a Parquet path manifest. Keep it with the annual TRI scores so the grid uses the same transformation as training.
 
@@ -130,7 +138,8 @@ output/
 │   │   ├── db_grid_feat_ecoregions_sp.parquet
 │   │   ├── db_grid_feat_groads_sp.parquet
 │   │   ├── db_grid_feat_population_sp.parquet
-│   │   ├── db_grid_feat_sptmpl.qs
+│   │   ├── db_grid_feat_merge_sptmpl.qs  # Pre-imputation merge manifest
+│   │   ├── db_grid_feat_sptmpl.qs        # Current imputed-data manifest
 │   │   ├── geos/               # raw/ data and join/<start>_<end>/
 │   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
 │   │   ├── hms/                # HMS batches
@@ -139,7 +148,8 @@ output/
 │   │   ├── tri/                # raw/ and join/ PCA scores across sites and years
 │   │   ├── gmted/              # Statistic/buffer cache files
 │   │   ├── spacetime/          # Derived hourly spacetime data
-│   │   └── merge/              # Joined grid Parquet data by 24-hour batch
+│   │   ├── merge/              # Joined grid Parquet data by 24-hour batch
+│   │   └── impute/             # Separate run_<unique-id>/ Parquet datasets
 │   └── pred/
 │       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
 │       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/

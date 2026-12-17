@@ -49,7 +49,7 @@ db_grid_feat_population_sp <- snakemake@input[[
 
 ################################################################################
 # Merge hourly, daily, annual, and static inputs one batch at a time.
-db_grid_feat_sptmpl <- unlist(
+db_grid_feat_merge_sptmpl <- unlist(
   lapply(
     chr_grid_stamp_tmpl,
     function(x) {
@@ -87,4 +87,7 @@ db_grid_feat_sptmpl <- unlist(
 )
 
 ################################################################################
-qs2::qs_save(db_grid_feat_sptmpl, snakemake@output[["db_grid_feat_sptmpl"]])
+qs2::qs_save(
+  db_grid_feat_merge_sptmpl,
+  snakemake@output[["db_grid_feat_merge_sptmpl"]]
+)

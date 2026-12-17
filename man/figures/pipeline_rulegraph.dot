@@ -2,211 +2,214 @@ digraph snakemake_dag {
     graph[bgcolor=white, margin=0];
     node[shape=box, style=rounded, fontname=sans,                 fontsize=10, penwidth=2];
     edge[penwidth=2, color=grey];
-	0[label = "plot_maps", color = "0.25 0.6 0.85", style="rounded"];
-	1[label = "prepare_grid_sites", color = "0.46 0.6 0.85", style="rounded"];
-	2[label = "initiate_batch", color = "0.19 0.6 0.85", style="rounded"];
-	3[label = "initiate_calendar", color = "0.20 0.6 0.85", style="rounded"];
-	4[label = "predict_grid_meta", color = "0.28 0.6 0.85", style="rounded"];
-	5[label = "predict_grid_base", color = "0.27 0.6 0.85", style="rounded"];
-	6[label = "prepare_grid_feat", color = "0.30 0.6 0.85", style="rounded"];
-	7[label = "prepare_grid_feat_geos", color = "0.33 0.6 0.85", style="rounded"];
-	8[label = "download_geos", color = "0.04 0.6 0.85", style="rounded"];
-	9[label = "prepare_train_feat_geos", color = "0.49 0.6 0.85", style="rounded"];
-	10[label = "prepare_train_obs_aqs", color = "0.65 0.6 0.85", style="rounded"];
-	11[label = "download_aqs", color = "0.01 0.6 0.85", style="rounded"];
-	12[label = "download_hrrr", color = "0.08 0.6 0.85", style="rounded"];
-	13[label = "download_hms", color = "0.07 0.6 0.85", style="rounded"];
-	14[label = "download_nlcd", color = "0.12 0.6 0.85", style="rounded"];
-	15[label = "download_nei", color = "0.11 0.6 0.85", style="rounded"];
-	16[label = "download_tri", color = "0.14 0.6 0.85", style="rounded"];
-	17[label = "download_gmted", color = "0.05 0.6 0.85", style="rounded"];
-	18[label = "download_koppengeiger", color = "0.09 0.6 0.85", style="rounded"];
-	19[label = "download_ecoregions", color = "0.02 0.6 0.85", style="rounded"];
-	20[label = "download_groads", color = "0.06 0.6 0.85", style="rounded"];
-	21[label = "download_population", color = "0.13 0.6 0.85", style="rounded"];
-	22[label = "prepare_grid_feat_hrrr", color = "0.37 0.6 0.85", style="rounded"];
-	23[label = "prepare_train_feat_hrrr", color = "0.54 0.6 0.85", style="rounded"];
-	24[label = "prepare_grid_feat_hms", color = "0.36 0.6 0.85", style="rounded"];
-	25[label = "prepare_grid_feat_spacetime", color = "0.43 0.6 0.85", style="rounded"];
-	26[label = "prepare_grid_feat_nlcd", color = "0.41 0.6 0.85", style="rounded"];
-	27[label = "prepare_train_feat_nlcd", color = "0.60 0.6 0.85", style="rounded"];
-	28[label = "prepare_grid_feat_nei", color = "0.40 0.6 0.85", style="rounded"];
-	29[label = "prepare_grid_feat_tri", color = "0.44 0.6 0.85", style="rounded"];
-	30[label = "prepare_train_feat_tri", color = "0.64 0.6 0.85", style="rounded"];
-	31[label = "prepare_grid_feat_gmted", color = "0.34 0.6 0.85", style="rounded"];
-	32[label = "prepare_train_feat_gmted", color = "0.50 0.6 0.85", style="rounded"];
-	33[label = "prepare_grid_feat_koppengeiger", color = "0.39 0.6 0.85", style="rounded"];
-	34[label = "prepare_grid_feat_ecoregions", color = "0.32 0.6 0.85", style="rounded"];
-	35[label = "prepare_grid_feat_groads", color = "0.35 0.6 0.85", style="rounded"];
-	36[label = "prepare_grid_feat_population", color = "0.42 0.6 0.85", style="rounded"];
-	37[label = "fit_base", color = "0.15 0.6 0.85", style="rounded"];
-	38[label = "prepare_train_feat_impute", color = "0.55 0.6 0.85", style="rounded"];
-	39[label = "prepare_train_feat_split", color = "0.63 0.6 0.85", style="rounded"];
-	40[label = "prepare_train_feat_merge", color = "0.57 0.6 0.85", style="rounded"];
-	41[label = "prepare_train_feat_hms", color = "0.53 0.6 0.85", style="rounded"];
-	42[label = "prepare_train_feat_spacetime", color = "0.62 0.6 0.85", style="rounded"];
-	43[label = "prepare_train_feat_nei", color = "0.58 0.6 0.85", style="rounded"];
-	44[label = "prepare_train_feat_koppengeiger", color = "0.56 0.6 0.85", style="rounded"];
-	45[label = "prepare_train_feat_ecoregions", color = "0.48 0.6 0.85", style="rounded"];
-	46[label = "prepare_train_feat_groads", color = "0.51 0.6 0.85", style="rounded"];
-	47[label = "prepare_train_feat_population", color = "0.61 0.6 0.85", style="rounded"];
-	48[label = "prepare_base_cv", color = "0.29 0.6 0.85", style="rounded"];
-	49[label = "fit_meta", color = "0.18 0.6 0.85", style="rounded"];
-	50[label = "prepare_meta_cv", color = "0.47 0.6 0.85", style="rounded"];
-	51[label = "plot_evaluation", color = "0.22 0.6 0.85", style="rounded"];
-	52[label = "fit_eval", color = "0.16 0.6 0.85", style="rounded"];
-	53[label = "plot_timeseries", color = "0.26 0.6 0.85", style="rounded"];
+	0[label = "prepare_train_feat_tri", color = "0.64 0.6 0.85", style="rounded"];
+	1[label = "prepare_train_obs_aqs", color = "0.66 0.6 0.85", style="rounded"];
+	2[label = "initiate_calendar", color = "0.20 0.6 0.85", style="rounded"];
+	3[label = "initiate_batch", color = "0.18 0.6 0.85", style="rounded"];
+	4[label = "download_aqs", color = "0.01 0.6 0.85", style="rounded"];
+	5[label = "download_geos", color = "0.03 0.6 0.85", style="rounded"];
+	6[label = "download_hrrr", color = "0.08 0.6 0.85", style="rounded"];
+	7[label = "download_hms", color = "0.07 0.6 0.85", style="rounded"];
+	8[label = "download_nlcd", color = "0.11 0.6 0.85", style="rounded"];
+	9[label = "download_nei", color = "0.10 0.6 0.85", style="rounded"];
+	10[label = "download_tri", color = "0.14 0.6 0.85", style="rounded"];
+	11[label = "download_gmted", color = "0.05 0.6 0.85", style="rounded"];
+	12[label = "download_koppengeiger", color = "0.09 0.6 0.85", style="rounded"];
+	13[label = "download_ecoregions", color = "0.02 0.6 0.85", style="rounded"];
+	14[label = "download_groads", color = "0.06 0.6 0.85", style="rounded"];
+	15[label = "download_population", color = "0.13 0.6 0.85", style="rounded"];
+	16[label = "prepare_train_feat_impute", color = "0.55 0.6 0.85", style="rounded"];
+	17[label = "prepare_train_feat_split", color = "0.63 0.6 0.85", style="rounded"];
+	18[label = "prepare_train_feat_merge", color = "0.57 0.6 0.85", style="rounded"];
+	19[label = "prepare_train_feat_geos", color = "0.49 0.6 0.85", style="rounded"];
+	20[label = "prepare_train_feat_hrrr", color = "0.54 0.6 0.85", style="rounded"];
+	21[label = "prepare_train_feat_hms", color = "0.53 0.6 0.85", style="rounded"];
+	22[label = "prepare_train_feat_spacetime", color = "0.62 0.6 0.85", style="rounded"];
+	23[label = "prepare_train_feat_nlcd", color = "0.60 0.6 0.85", style="rounded"];
+	24[label = "prepare_train_feat_nei", color = "0.59 0.6 0.85", style="rounded"];
+	25[label = "prepare_train_feat_gmted", color = "0.51 0.6 0.85", style="rounded"];
+	26[label = "prepare_train_feat_koppengeiger", color = "0.56 0.6 0.85", style="rounded"];
+	27[label = "prepare_train_feat_ecoregions", color = "0.48 0.6 0.85", style="rounded"];
+	28[label = "prepare_train_feat_groads", color = "0.52 0.6 0.85", style="rounded"];
+	29[label = "prepare_train_feat_population", color = "0.61 0.6 0.85", style="rounded"];
+	30[label = "plot_maps", color = "0.24 0.6 0.85", style="rounded"];
+	31[label = "prepare_grid_sites", color = "0.46 0.6 0.85", style="rounded"];
+	32[label = "predict_grid_meta", color = "0.28 0.6 0.85", style="rounded"];
+	33[label = "predict_grid_base", color = "0.26 0.6 0.85", style="rounded"];
+	34[label = "prepare_grid_feat_impute", color = "0.37 0.6 0.85", style="rounded"];
+	35[label = "prepare_grid_feat_merge", color = "0.39 0.6 0.85", style="rounded"];
+	36[label = "prepare_grid_feat_geos", color = "0.31 0.6 0.85", style="rounded"];
+	37[label = "prepare_grid_feat_hrrr", color = "0.36 0.6 0.85", style="rounded"];
+	38[label = "prepare_grid_feat_hms", color = "0.34 0.6 0.85", style="rounded"];
+	39[label = "prepare_grid_feat_spacetime", color = "0.44 0.6 0.85", style="rounded"];
+	40[label = "prepare_grid_feat_nlcd", color = "0.41 0.6 0.85", style="rounded"];
+	41[label = "prepare_grid_feat_nei", color = "0.40 0.6 0.85", style="rounded"];
+	42[label = "prepare_grid_feat_tri", color = "0.45 0.6 0.85", style="rounded"];
+	43[label = "prepare_grid_feat_gmted", color = "0.32 0.6 0.85", style="rounded"];
+	44[label = "prepare_grid_feat_koppengeiger", color = "0.38 0.6 0.85", style="rounded"];
+	45[label = "prepare_grid_feat_ecoregions", color = "0.30 0.6 0.85", style="rounded"];
+	46[label = "prepare_grid_feat_groads", color = "0.33 0.6 0.85", style="rounded"];
+	47[label = "prepare_grid_feat_population", color = "0.43 0.6 0.85", style="rounded"];
+	48[label = "fit_base", color = "0.15 0.6 0.85", style="rounded"];
+	49[label = "prepare_base_cv", color = "0.29 0.6 0.85", style="rounded"];
+	50[label = "fit_meta", color = "0.17 0.6 0.85", style="rounded"];
+	51[label = "prepare_meta_cv", color = "0.47 0.6 0.85", style="rounded"];
+	52[label = "plot_evaluation", color = "0.22 0.6 0.85", style="rounded"];
+	53[label = "fit_eval", color = "0.16 0.6 0.85", style="rounded"];
 	54[label = "plot_hourly_animation", color = "0.23 0.6 0.85", style="rounded"];
 	55[label = "plot_daliy_animation", color = "0.21 0.6 0.85", style="rounded"];
+	56[label = "plot_timeseries", color = "0.25 0.6 0.85", style="rounded"];
+	10 -> 0
 	1 -> 0
-	4 -> 0
+	4 -> 1
+	5 -> 1
+	11 -> 1
+	6 -> 1
+	10 -> 1
+	15 -> 1
 	2 -> 1
-	3 -> 2
-	49 -> 4
-	5 -> 4
-	6 -> 5
-	37 -> 5
-	36 -> 6
+	13 -> 1
+	7 -> 1
+	3 -> 1
+	12 -> 1
+	14 -> 1
+	8 -> 1
+	9 -> 1
+	2 -> 3
+	2 -> 4
+	2 -> 5
 	2 -> 6
-	1 -> 6
-	34 -> 6
-	7 -> 6
-	25 -> 6
-	29 -> 6
-	24 -> 6
-	28 -> 6
-	33 -> 6
-	35 -> 6
-	22 -> 6
-	31 -> 6
-	26 -> 6
-	8 -> 7
 	2 -> 7
-	1 -> 7
-	9 -> 7
-	3 -> 8
-	8 -> 9
+	2 -> 8
 	2 -> 9
-	10 -> 9
-	16 -> 10
-	21 -> 10
-	19 -> 10
-	14 -> 10
 	2 -> 10
-	13 -> 10
-	17 -> 10
-	12 -> 10
-	8 -> 10
-	20 -> 10
-	15 -> 10
-	18 -> 10
-	3 -> 10
-	11 -> 10
-	3 -> 11
-	3 -> 12
-	3 -> 13
-	3 -> 14
-	3 -> 15
-	3 -> 16
-	3 -> 17
+	2 -> 11
+	2 -> 12
+	2 -> 13
+	2 -> 14
+	2 -> 15
+	17 -> 16
+	18 -> 17
+	1 -> 17
+	24 -> 18
+	26 -> 18
+	28 -> 18
+	19 -> 18
+	0 -> 18
+	22 -> 18
+	27 -> 18
+	1 -> 18
+	29 -> 18
+	23 -> 18
+	2 -> 18
 	3 -> 18
+	20 -> 18
+	21 -> 18
+	25 -> 18
 	3 -> 19
+	5 -> 19
+	1 -> 19
 	3 -> 20
+	6 -> 20
+	1 -> 20
+	7 -> 21
 	3 -> 21
-	23 -> 22
-	2 -> 22
+	1 -> 21
+	3 -> 22
 	1 -> 22
-	12 -> 22
-	2 -> 23
-	10 -> 23
-	12 -> 23
-	2 -> 24
+	2 -> 22
+	8 -> 23
+	1 -> 23
+	9 -> 24
 	1 -> 24
-	13 -> 24
-	2 -> 25
+	11 -> 25
 	1 -> 25
-	3 -> 25
-	27 -> 26
+	12 -> 26
 	1 -> 26
-	3 -> 26
-	14 -> 26
-	10 -> 27
-	14 -> 27
-	15 -> 28
+	13 -> 27
+	1 -> 27
+	14 -> 28
 	1 -> 28
-	3 -> 28
-	16 -> 29
-	30 -> 29
+	15 -> 29
 	1 -> 29
-	3 -> 29
-	16 -> 30
-	10 -> 30
-	1 -> 31
-	32 -> 31
-	17 -> 31
-	10 -> 32
-	17 -> 32
-	18 -> 33
-	1 -> 33
-	19 -> 34
-	1 -> 34
-	20 -> 35
-	1 -> 35
-	21 -> 36
-	1 -> 36
-	38 -> 37
-	48 -> 37
-	39 -> 38
-	40 -> 39
-	10 -> 39
-	41 -> 40
-	45 -> 40
-	47 -> 40
-	32 -> 40
-	30 -> 40
-	2 -> 40
-	10 -> 40
-	9 -> 40
-	42 -> 40
+	32 -> 30
+	31 -> 30
+	3 -> 31
+	50 -> 32
+	33 -> 32
+	48 -> 33
+	34 -> 33
+	35 -> 34
+	16 -> 34
+	40 -> 35
+	46 -> 35
+	39 -> 35
+	43 -> 35
+	31 -> 35
+	36 -> 35
+	42 -> 35
+	37 -> 35
+	44 -> 35
+	38 -> 35
+	3 -> 35
+	47 -> 35
+	41 -> 35
+	45 -> 35
+	19 -> 36
+	3 -> 36
+	5 -> 36
+	31 -> 36
+	3 -> 37
+	6 -> 37
+	31 -> 37
+	20 -> 37
+	7 -> 38
+	3 -> 38
+	31 -> 38
+	3 -> 39
+	31 -> 39
+	2 -> 39
+	8 -> 40
 	23 -> 40
-	27 -> 40
-	43 -> 40
-	44 -> 40
-	46 -> 40
-	3 -> 40
+	31 -> 40
+	2 -> 40
+	9 -> 41
+	31 -> 41
 	2 -> 41
-	10 -> 41
-	13 -> 41
-	2 -> 42
 	10 -> 42
-	3 -> 42
-	15 -> 43
-	10 -> 43
-	18 -> 44
-	10 -> 44
-	19 -> 45
-	10 -> 45
-	20 -> 46
-	10 -> 46
-	21 -> 47
-	10 -> 47
-	38 -> 48
-	39 -> 48
-	50 -> 49
-	48 -> 49
-	37 -> 49
+	0 -> 42
+	31 -> 42
+	2 -> 42
+	11 -> 43
+	31 -> 43
+	25 -> 43
+	12 -> 44
+	31 -> 44
+	31 -> 45
+	13 -> 45
+	14 -> 46
+	31 -> 46
+	15 -> 47
+	31 -> 47
+	49 -> 48
+	16 -> 48
+	17 -> 49
+	16 -> 49
 	48 -> 50
-	39 -> 50
-	52 -> 51
+	49 -> 50
+	51 -> 50
 	49 -> 51
-	39 -> 51
-	38 -> 52
-	49 -> 52
-	37 -> 52
-	39 -> 52
-	4 -> 53
-	1 -> 54
-	4 -> 54
-	1 -> 55
-	4 -> 55
+	17 -> 51
+	50 -> 52
+	17 -> 52
+	53 -> 52
+	48 -> 53
+	17 -> 53
+	16 -> 53
+	50 -> 53
+	32 -> 54
+	31 -> 54
+	32 -> 55
+	31 -> 55
+	32 -> 56
 }            
