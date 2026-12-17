@@ -73,7 +73,7 @@ rule fit_meta:
         "../scripts/d04_meta.R"
 
 # --- Evaluate -------------------------------------------------------------------------
-rule fit_eval:
+rule fit_evaluation:
     input:
         db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
         sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",

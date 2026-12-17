@@ -66,10 +66,10 @@ Training preparation publishes these dataset manifests under `output/train/feat/
 
 | Manifest | Producer | Referenced data | Consumer |
 | --- | --- | --- | --- |
-| `db_test_feat_split_sptmpl.qs` | `c91_split.R` | Withheld rows and observed outcomes under `split/run_<unique-id>/` | `d05_eval.R`, `g01_eval.R` |
+| `db_test_feat_split_sptmpl.qs` | `c91_split.R` | Withheld rows and observed outcomes under `split/run_<unique-id>/` | `d05_eval.R`, `g02_eval.R` |
 | `db_test_feat_sptmpl.qs` | `d05_eval.R` | Imputed withheld predictors under `impute/run_<unique-id>/` | Base prediction within `d05_eval.R` |
 
-`d05_eval.R` applies `list_train_feat_fits.qs` without refitting and excludes the outcome from its prediction inputs. It writes base/meta prediction manifests under `output/test/pred/{base,meta}/mean/` and per-learner plus ensemble metrics as `dt_test_eval_{base,meta}.qs` and `.csv` under `output/test/eval/{base,meta}/`. `g01_eval.R` joins the withheld predictions to the observed outcomes in the split dataset and uses these saved test metrics.
+`d05_eval.R` applies `list_train_feat_fits.qs` without refitting and excludes the outcome from its prediction inputs. It writes base/meta prediction manifests under `output/test/pred/{base,meta}/mean/` and per-learner plus ensemble metrics as `dt_test_eval_{base,meta}.qs` and `.csv` under `output/test/eval/{base,meta}/`. `g02_eval.R` joins the withheld predictions to the observed outcomes in the split dataset and uses these saved test metrics.
 
 Grid preparation follows the same merge/imputation separation, without a site split:
 
@@ -179,7 +179,7 @@ output/
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
 ├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
 ├── eval/{base,meta}/           # Internal CV fold evaluation tables
-└── plots/                      # Four PNGs and two GIFs declared by g01_plot.smk
+└── plots/                      # Five PNGs and two GIFs declared by g01_plot.smk
 ```
 
 ## Tracking and referenced data
@@ -192,7 +192,7 @@ Scheduling a rule does not bypass its internal cache checks. Grid GEOS and HRRR 
 
 Training scheduling compares requested sites/dates with the shared completed baseline, backfilling added sites over previous periods and scheduling all current sites over added periods. It assumes unchanged existing site coordinates, calculation settings, and source definitions. Task records verify request identity and referenced-file existence, not a fresh scan of every Parquet key or value. Changing variables, radii, source data, or existing locations requires an explicit cache/baseline rebuild. Grid scheduling remains based on fixed-site time batches.
 
-For all six plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the five plotting rules with a shared `plot_slot` resource.
+For all seven plot filenames and the animation periods, see [evaluation and plots](../inst/scripts/README.md#evaluation-and-plots). The default launcher serializes the six plotting rules with a shared `plot_slot` resource.
 
 ## Retention and cleanup
 

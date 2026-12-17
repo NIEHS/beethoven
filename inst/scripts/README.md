@@ -71,11 +71,12 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e92_impute.R](e92_impute.R) | Apply the saved training imputation fit to grid predictors in row batches |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
-| [g01_eval.R](g01_eval.R) | Plot meta predictions against observations at withheld sites |
-| [g02_map.R](g02_map.R) | Map grid predictions |
-| [g03_time.R](g03_time.R) | Plot prediction time series |
-| [g04_daily.R](g04_daily.R) | Animate daily ensemble predictions for June–September 2018 |
-| [g05_hourly.R](g05_hourly.R) | Animate hourly ensemble predictions for August 2018 |
+| [g01_sites.R](g01_sites.R) | Map distinct site-hour contributions from the full merged covariate dataset |
+| [g02_eval.R](g02_eval.R) | Plot meta predictions against observations at withheld sites |
+| [g03_map.R](g03_map.R) | Map grid predictions |
+| [g04_time.R](g04_time.R) | Plot prediction time series |
+| [g05_daily.R](g05_daily.R) | Animate daily ensemble predictions for June–September 2018 |
+| [g06_hourly.R](g06_hourly.R) | Animate hourly ensemble predictions for August 2018 |
 
 ## Script naming
 
@@ -294,21 +295,24 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 ## Evaluation and plots
 
-`fit_eval` dispatches `d05_eval.R` after the split, training imputation, and both fitting stages. All feature, model, and fit objects are named Snakemake inputs. Its outputs are the imputed test-feature manifest, the base/meta test-prediction manifests, and base/meta evaluation tables in QS and CSV formats under `output/test/`. Parquet datasets remain referenced through their manifests. Metrics include per-learner and equal-weight ensemble RMSE, MAE, bias, R², and valid/missing pair counts. Outcomes are excluded from imputation and prediction, then joined by `site_id` and `time` for evaluation.
+`fit_evaluation` dispatches `d05_eval.R` after the split, training imputation, and both fitting stages. All feature, model, and fit objects are named Snakemake inputs. Its outputs are the imputed test-feature manifest, the base/meta test-prediction manifests, and base/meta evaluation tables in QS and CSV formats under `output/test/`. Parquet datasets remain referenced through their manifests. Metrics include per-learner and equal-weight ensemble RMSE, MAE, bias, R², and valid/missing pair counts. Outcomes are excluded from imputation and prediction, then joined by `site_id` and `time` for evaluation.
 
-[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake when their targets are requested. The current `rule all` includes `fit_eval` and `plot_evaluation`, so withheld-site evaluation and its plot follow both fitting stages in the default run. Grid prediction and its plots require explicit targets. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All five plotting rules declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
+[g01_plot.smk](../rules/g01_plot.smk) dispatches the plotting scripts through Snakemake when their targets are requested. The current `rule all` requests outputs from `fit_evaluation`, `plot_sites`, and `plot_evaluation`. Withheld-site evaluation and its plot follow both fitting stages; the site-hours map can run after merging. Grid prediction and its plots require explicit targets. Each script reads its named `snakemake@input` entries and writes to its named `snakemake@output` entries. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All six plotting rules declare `plot_slot=1`; `run.sh` supplies a total of one slot so they run one at a time.
 
 | Rule | Script | Files under `output/plots/` |
 | --- | --- | --- |
-| `plot_evaluation` | `g01_eval.R` | `gg_test_meta_mean_observed.png` |
-| `plot_maps` | `g02_map.R` | `gg_grid_meta_mean.png`, `gg_grid_meta_members.png` |
-| `plot_timeseries` | `g03_time.R` | `gg_grid_meta_timeseries.png` |
-| `plot_daliy_animation` | `g04_daily.R` | `gg_grid_meta_daily.gif` |
-| `plot_hourly_animation` | `g05_hourly.R` | `gg_grid_meta_hourly.gif` |
+| `plot_sites` | `g01_sites.R` | `gg_train_sites_hours_sp.png` |
+| `plot_evaluation` | `g02_eval.R` | `gg_test_meta_mean_observed.png` |
+| `plot_maps` | `g03_map.R` | `gg_grid_meta_mean.png`, `gg_grid_meta_members.png` |
+| `plot_timeseries` | `g04_time.R` | `gg_grid_meta_timeseries.png` |
+| `plot_daliy_animation` | `g05_daily.R` | `gg_grid_meta_daily.gif` |
+| `plot_hourly_animation` | `g06_hourly.R` | `gg_grid_meta_hourly.gif` |
 
-`g01_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full withheld-set evaluation in `d05_eval.R`. Plotting therefore waits for `fit_eval` and has no grid-prediction dependency.
+`g01_sites.R` maps AQS sites colored by `COUNT(DISTINCT time)` from the full merged covariate manifest. It includes both training and withheld sites before splitting, retains hours with missing covariates for later imputation, and assigns zero to sites absent from the merged rows. SedonaDB aggregates before collecting one row per site. The map uses a continuous Viridis scale and CONUS state boundaries in EPSG:5070. The map is included in the default targets; `plot_sites` depends on merged covariates and site geometry, without model-fitting dependencies.
 
-`g02_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g03_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
+`g02_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full withheld-set evaluation in `d05_eval.R`. Plotting therefore waits for `fit_evaluation` and has no grid-prediction dependency.
+
+`g03_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g04_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
 
 The rules declare fixed PNG/GIF filenames. Re-running a plot rule replaces its corresponding files; the scripts do not append timestamps. Grid plots and animations use equal-weight means across all saved meta learner columns, without automatic selection by evaluation score.
 
@@ -318,8 +322,8 @@ Both scripts draw circular site markers over a grey missing-data background, wit
 
 | Script | UTC period | Frame values | Frames at complete coverage | Playback |
 | --- | --- | --- | --- | --- |
-| `g04_daily.R` | June 1–September 30, 2018, inclusive | Daily mean of available finite hourly ensemble values | 122 | 10 frames/s |
-| `g05_hourly.R` | August 1–31, 2018, inclusive | Hourly ensemble mean, without averaging across hours | 744 | 20 frames/s |
+| `g05_daily.R` | June 1–September 30, 2018, inclusive | Daily mean of available finite hourly ensemble values | 122 | 10 frames/s |
+| `g06_hourly.R` | August 1–31, 2018, inclusive | Hourly ensemble mean, without averaging across hours | 744 | 20 frames/s |
 
 Date filters, dimensions, and playback speed are set directly in the scripts. Both currently render 800 × 500 pixels at resolution 80 with `device = "ragg_png"`, a white background, and a looping `gifski_renderer()`. Changing the configured study dates does not change these fixed animation windows.
 
