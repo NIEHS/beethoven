@@ -46,13 +46,22 @@ GEOS, HRRR, HMS, NLCD, NEI, and TRI retain completed tasks below `output/train/f
 
 Each completed task saves `list_train_feat_<source>_task_sptmpl.qs`, containing the exact request and final Parquet paths. These records survive replacement of top-level Snakemake manifests. The stable `db_train_feat_<source>_sptmpl.qs` manifests collect active files from all versions, including when a new schedule is empty. Use these manifests rather than recursively reading all raw, joined, and superseded files together.
 
-`output/train/schedule/` holds the two schedules and `list_train_feat_schedule_state_tmpl.qs`. The state records the current request/version and last completed request; only successful final training merging advances completion. The AQS and final-merge rules pass this shared state path through `params.chr_train_feat_schedule_state_tmpl`; its contents are managed by the scripts and do not independently trigger Snakemake reruns. The two schedule files are declared AQS outputs. The one-time `list_train_feat_migration_v1_tmpl.qs` records original manifest contents and the relocation map. It is a migration record, not an active data manifest.
+`output/train/schedule/` holds the two schedules and `list_train_feat_schedule_state_tmpl.qs`. The state records the current request/version and last completed request; successful training merging in `c90_merge.R` advances completion after saving the merged-data manifest, before imputation. The AQS and training-merge rules pass this shared state path through `params.chr_train_feat_schedule_state_tmpl`; its contents are managed by the scripts and do not independently trigger Snakemake reruns. The two schedule files are declared AQS outputs. The one-time `list_train_feat_migration_v1_tmpl.qs` records original manifest contents and the relocation map. It is a migration record, not an active data manifest.
 
 The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the public recipe output remains `tri/list_train_feat_tri_pca.qs` for grid consumers. Static data and AQS observation batches remain unversioned. Derived spacetime data also remain unversioned, with `list_train_feat_spacetime_request_sptmpl.qs` recording the full site set and trend period used by its cache.
 
 ## Manifests and data files
 
-A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED and the final merged datasets retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED, merged datasets, and imputed training data retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+
+Training preparation has two dataset manifests under `output/train/feat/`:
+
+| Manifest | Producer | Referenced data | Consumer |
+| --- | --- | --- | --- |
+| `db_train_feat_merge_sptmpl.qs` | `c90_merge.R` | Merged data before imputation under `merge/<start>_<end>/` | `c91_impute.R`; default workflow endpoint |
+| `db_train_feat_sptmpl.qs` | `c91_impute.R` | Current imputed dataset under `impute/run_<unique-id>/` | Base CV preparation and fitting |
+
+`c91_impute.R` also writes `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` under the same directory. These store the outcome, identifier/drop, and predictor column names, respectively. Each imputation run writes to a new directory, and the final manifest references only that run's Parquet parts. The `run_` suffix identifies an imputation execution independently of the source schedules' `vN` versions. Grid merging in `e90_merge.R` continues to publish `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing `output/grid/feat/merge/`.
 
 `output/train/feat/tri/list_train_feat_tri_pca.qs` stores fitted `recipes` objects and their raw input columns, study years, and decay ranges. It is a declared training-rule output and required grid-rule input, rather than a Parquet path manifest. Keep it with the annual TRI scores so the grid uses the same transformation as training.
 
@@ -90,6 +99,11 @@ output/
 │   │   ├── db_train_feat_ecoregions_sp.parquet
 │   │   ├── db_train_feat_groads_sp.parquet
 │   │   ├── db_train_feat_population_sp.parquet
+│   │   ├── db_train_feat_merge_sptmpl.qs  # Pre-imputation merge manifest
+│   │   ├── db_train_feat_sptmpl.qs        # Current imputed-data manifest
+│   │   ├── chr_train_feat_yvar.qs
+│   │   ├── chr_train_feat_dvar.qs
+│   │   ├── chr_train_feat_xvar.qs
 │   │   ├── aqs/                # aqs_<start>_<end>.parquet observations
 │   │   ├── geos/               # vN/<start>_<end>/{raw,join}/ and task records
 │   │   ├── hrrr/               # vN/<start>_<end>/{raw,join}/ and task records
@@ -99,7 +113,8 @@ output/
 │   │   ├── tri/                # vN/<year>/{raw,join}/; v1 baseline and PCA basis
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
-│   │   └── merge/              # Joined training Parquet data by 240-hour batch
+│   │   ├── merge/              # Joined training Parquet data by 240-hour batch
+│   │   └── impute/             # Separate run_<unique-id>/ Parquet datasets
 │   └── pred/
 │       ├── base/oof/           # Manifest, data/, and data_by_model/
 │       └── meta/oof/           # Manifest, data/, and data_by_model/
@@ -115,6 +130,7 @@ output/
 │   │   ├── db_grid_feat_ecoregions_sp.parquet
 │   │   ├── db_grid_feat_groads_sp.parquet
 │   │   ├── db_grid_feat_population_sp.parquet
+│   │   ├── db_grid_feat_sptmpl.qs
 │   │   ├── geos/               # raw/ data and join/<start>_<end>/
 │   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
 │   │   ├── hms/                # HMS batches
@@ -148,6 +164,8 @@ For all six plot filenames and the animation periods, see [evaluation and plots]
 ## Retention and cleanup
 
 Compare completed manifests with their referenced files after the producing jobs finish. A missing manifest during a run does not establish that its Parquet files are unused: grid GEOS/HRRR can reuse finished join batches even before their final manifest has been written. Keep the current feature datasets, native boosters, model metadata, and TRI recipes needed by downstream jobs.
+
+Keep the files referenced by `db_train_feat_merge_sptmpl.qs` to rerun imputation without repeating the merge, and those referenced by `db_train_feat_sptmpl.qs` for model preparation and fitting. Imputation does not remove older `impute/run_*/` directories; compare them with the successfully written current manifest before treating them as superseded.
 
 The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
 

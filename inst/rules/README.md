@@ -12,7 +12,7 @@ See the [script guide](../scripts/README.md) for processing details, the [output
 | --- | --- |
 | [a01_initiate.smk](a01_initiate.smk) | Initialize calendar and separate training/grid time batches |
 | [b01_download.smk](b01_download.smk) | Download hourly, daily, annual, and static sources |
-| [c01_calculate.smk](c01_calculate.smk) | Calculate monitoring-site covariates |
+| [c01_calculate.smk](c01_calculate.smk) | Calculate, merge, and impute monitoring-site covariates |
 | [d01_model.smk](d01_model.smk) | Spatial CV and Spark models |
 | [e01_grid.smk](e01_grid.smk) | Prepare grid and covariates |
 | [f01_predict.smk](f01_predict.smk) | Predict with base and meta learners |
@@ -39,7 +39,8 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | train | `c` | `prepare_train_feat_gmted` | `output/train/feat/db_train_feat_gmted_sp.qs`, referencing the joined spatial data under `gmted/join/`. |
 | train | `c` | `prepare_train_feat_koppengeiger`, `prepare_train_feat_ecoregions`, `prepare_train_feat_groads`, `prepare_train_feat_population` | One `db_train_feat_<source>_sp.parquet` file per source under `output/train/feat/`. |
 | train | `c` | `prepare_train_feat_spacetime` | Derived hourly covariates under `output/train/feat/spacetime/` and their path manifest. |
-| train | `c` | `prepare_train_feat` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing `output/train/feat/merge/`. |
+| train | `c` | `prepare_train_feat_merge` | `output/train/feat/db_train_feat_merge_sptmpl.qs`, referencing merged batches under `output/train/feat/merge/`. |
+| train | `c` | `prepare_train_feat_impute` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing the current `output/train/feat/impute/run_*/` dataset; `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` under `output/train/feat/`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
 | grid | `e` | `prepare_grid_sites` | Sampled CONUS H3 center points under `output/grid/sites/` and a manifest of site-time Parquet batches under `output/grid/index/`. |
@@ -57,7 +58,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` currently requests `output/train/feat/db_train_feat_sptmpl.qs`, produced by `prepare_train_feat`. This endpoint covers downloads and merged training covariates. Select downstream rule or file targets explicitly to run modelling, grid preparation, prediction, or plotting. The five plotting rules together produce four PNGs and two GIFs; they remain available but are not current default endpoints.
+`rule all` currently requests `output/train/feat/db_train_feat_merge_sptmpl.qs`, produced by `prepare_train_feat_merge`. This endpoint covers downloads, covariate calculation, and merging. Select `prepare_train_feat_impute` to continue through training-feature imputation and publish `db_train_feat_sptmpl.qs`. Select downstream rule or file targets explicitly to run modelling, grid preparation, prediction, or plotting. The five plotting rules together produce four PNGs and two GIFs; they remain available but are not current default endpoints.
 
 ## Dependencies and file tracking
 
@@ -65,9 +66,11 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 
 AQS preparation declares all 12 download manifests as inputs, so it waits for the four hourly/daily sources, three annual sources, and five static downloads before producing the training sites. Non-AQS download manifests are marked `ancient()` in this rule to ignore their timestamps as rerun triggers. Static and derived covariate rules depend on the full resulting sites. GEOS, HRRR, and HMS consume `list_train_feat_schedule_daily_tmpl.qs`; NLCD, NEI, and TRI consume `list_train_feat_schedule_annual_tmpl.qs`. These six scripts call the installed `beethoven::task_directory()`, `task_read()`, `task_save()`, and `source_manifest()` functions for task-path and manifest bookkeeping. Reinstall the package after changing these functions before rerunning the pipeline. Static download rules also depend on the initialized dates, although their scripts use fixed source selections.
 
-`prepare_train_feat` advances the scheduling state's completed baseline only after all source dependencies and final joins succeed. The state and per-task records are persistent script-managed files, not disposable Snakemake outputs. A failed source or merge leaves the previous completed baseline intact.
+`prepare_train_feat_merge` runs `c90_merge.R` and advances the scheduling state's completed baseline only after all source dependencies and final joins succeed and the merged-data manifest is saved. The state and per-task records are persistent script-managed files, not disposable Snakemake outputs. A failed source or merge leaves the previous completed baseline intact.
 
-Both `prepare_train_obs_aqs` and `prepare_train_feat` supply `output/train/schedule/list_train_feat_schedule_state_tmpl.qs` through `params.chr_train_feat_schedule_state_tmpl`. Their R scripts read the path from `snakemake@params`: AQS preparation updates the requested state, and the final merge updates completion. Because both scripts update this shared file, it is not declared as an input or output of either rule. Passing its path through `params` makes the location explicit; changes to the file's contents alone do not trigger reruns. The two schedule files remain declared AQS outputs and temporal-source inputs.
+Both `prepare_train_obs_aqs` and `prepare_train_feat_merge` supply `output/train/schedule/list_train_feat_schedule_state_tmpl.qs` through `params.chr_train_feat_schedule_state_tmpl`. Their R scripts read the path from `snakemake@params`: AQS preparation updates the requested state, and the final merge updates completion. Because both scripts update this shared file, it is not declared as an input or output of either rule. Passing its path through `params` makes the location explicit; changes to the file's contents alone do not trigger reruns. The two schedule files remain declared AQS outputs and temporal-source inputs.
+
+`prepare_train_feat_impute` runs `c91_impute.R` with `db_train_feat_merge_sptmpl.qs` as its sole input. It writes the imputed-data manifest and the outcome, identifier/drop, and predictor-name objects consumed by base CV preparation and fitting. It does not update the scheduling state. When upstream inputs remain up to date, a failed imputation can rerun from the saved merged data without recalculating covariates or repeating the merge. Grid preparation continues to use `prepare_grid_feat`, now dispatched through `e90_merge.R`, and publishes its merged-data manifest directly.
 
 The initialization rules provide a shared calendar and separate batch definitions for training observations/features and the prediction grid. Downstream scripts select the corresponding domain's stamps and manifest entries. See [calendar and batches](../scripts/README.md#calendar-and-batches) for their boundary conventions and [configuration and execution](../../config/README.md#slurm-launcher) for restarting interrupted requests.
 
@@ -81,7 +84,7 @@ Rules declare each single-file static Parquet output directly. For datasets hand
 
 ## Workflow graph
 
-[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from the current `rule all` by default. It accepts rule or file targets as arguments to select a different scope. The committed figure shows the full workflow through plotting; regenerating with no arguments now follows the merged-training-feature endpoint.
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from the current `rule all` by default. It accepts rule or file targets as arguments to select a different scope. The committed figure shows the full workflow through plotting and predates the separate merge/imputation rules; regenerating with no arguments now follows the merged training-feature endpoint.
 
 ```bash
 bash inst/devel/snakevision.sh

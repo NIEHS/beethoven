@@ -10,6 +10,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 - [Monitoring observations](#monitoring-observations)
 - [Training schedules](#training-schedules)
 - [Covariates](#covariates)
+- [Training imputation](#training-imputation)
 - [Grid preparation](#grid-preparation)
 - [Spark modelling](#spark-modelling)
 - [Evaluation and plots](#evaluation-and-plots)
@@ -45,7 +46,8 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c33_groads.R](c33_groads.R) | Calculate and merge roads covariates by buffer |
 | [c34_population.R](c34_population.R) | Calculate and merge population by buffer |
 | [c40_spacetime.R](c40_spacetime.R) | Derive monitoring-site spacetime covariates |
-| [c99_merge.R](c99_merge.R) | Merge features to Parquet |
+| [c90_merge.R](c90_merge.R) | Merge features to Parquet and save the pre-imputation manifest |
+| [c91_impute.R](c91_impute.R) | Impute missing predictors and publish the final training manifest and variable names |
 | [d01_cvbase.R](d01_cvbase.R) | Generate base spatial CV indices |
 | [d02_base.R](d02_base.R) | Fit Spark XGBoost base learners |
 | [d03_cvmeta.R](d03_cvmeta.R) | Generate meta spatial CV indices |
@@ -63,7 +65,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e33_groads.R](e33_groads.R) | Calculate grid roads covariates by buffer |
 | [e34_population.R](e34_population.R) | Calculate grid population by buffer |
 | [e40_spacetime.R](e40_spacetime.R) | Derive grid spacetime covariates |
-| [e99_merge.R](e99_merge.R) | Merge grid covariates to Parquet |
+| [e90_merge.R](e90_merge.R) | Merge grid covariates to Parquet |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
 | [g01_eval.R](g01_eval.R) | Evaluate and plot training OOF predictions |
@@ -83,7 +85,8 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 | `20–29` | Annual data | NLCD (`20`), NEI (`21`), and TRI (`22`) in each of the `b`, `c`, and `e` tiers |
 | `30–39` | Static data | `b30_gmted.R`, `b31_koppengeiger.R`, `b32_ecoregions.R`, `b33_groads.R`, `b34_population.R` |
 | `40–49` | Derived covariates | `c40_spacetime.R`, `e40_spacetime.R` |
-| `99` | Merge | `c99_merge.R`, `e99_merge.R` |
+| `90` | Merge | `c90_merge.R`, `e90_merge.R` |
+| `91` | Imputation | `c91_impute.R` |
 
 Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, NLCD through TRI use `20–22`, GMTED through population use `30–34`, and spacetime is `40`. Annual sources enter the `annual` merge inputs with one row per site and observation year. Population uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
 
@@ -114,7 +117,7 @@ Among QC-passing rows, the script selects one parameter occurrence code (POC) pe
 
 AQS preparation keeps the full `sf_train_sites_sp` and writes two schedules: `list_train_feat_schedule_daily_tmpl` for GEOS/HRRR/HMS and `list_train_feat_schedule_annual_tmpl` for NLCD/NEI/TRI. Tasks contain sites, dates or years, and an output version. Added sites are scheduled for previous periods, and all current sites for added periods. Static sources use the full sites directly.
 
-The state in `output/train/schedule/list_train_feat_schedule_state_tmpl.qs` persists the version, requested sites/dates, and completed baseline. Both `c01_aqs.R` and `c99_merge.R` receive its path through `snakemake@params[["chr_train_feat_schedule_state_tmpl"]]`. The same request retains its version on retry. `c99_merge.R` advances completion only after all covariates and joins succeed. Changes to the state file's contents alone do not trigger Snakemake rules. This extension workflow assumes existing coordinates, calculation settings, and source definitions remain unchanged.
+The state in `output/train/schedule/list_train_feat_schedule_state_tmpl.qs` persists the version, requested sites/dates, and completed baseline. Both `c01_aqs.R` and `c90_merge.R` receive its path through `snakemake@params[["chr_train_feat_schedule_state_tmpl"]]`. The same request retains its version on retry. `c90_merge.R` advances completion only after all covariates and joins succeed and the merged-data manifest is saved. This records covariate completion before the separate imputation stage; `c91_impute.R` does not update the state. Changes to the state file's contents alone do not trigger Snakemake rules. This extension workflow assumes existing coordinates, calculation settings, and source definitions remain unchanged.
 
 The six temporal scripts use the exported `beethoven::task_directory()`, `task_read()`, `task_save()`, and `source_manifest()` functions in `R/schedule.R` for bookkeeping. These replace the earlier `plan()`, `coverage()`, `commit()`, and `manifest()` API. Scheduling and version assignment remain in `c01_aqs.R`. Each source writes under `vN/<start>_<exclusive-end>/` or `vN/<year>/`, with a task record holding the request and completed file paths. On retry, `task_read()` looks within the assigned version and permits reuse when the request matches and the recorded files exist and are nonempty. Progress is represented by individual task records rather than a batch counter. Source manifests accumulate completed paths across versions; hourly/daily paths are regrouped under the current AQS batch labels. Empty schedules retain earlier completed outputs. HMS joins its raw cache to the scheduled sites before recording completion, excluding any surplus legacy locations.
 
@@ -158,7 +161,7 @@ The static download scripts use the following selections and subdirectories bene
 
 All five scripts retain their ZIP archives (`remove_zip = FALSE`), extract the downloaded data, and save download summaries as `output/download/list_dl_<source>.qs` with `hash = FALSE`. The `amadeus` downloaders place archives in each source's `zip_files/` directory and extracted data in `data_files/`. GEOS-CF, gRoads, and population read their NASA Earthdata token from `input/.hidden/chr_nasa_earthdata_token.txt`, relative to the repository working directory.
 
-The `c30_gmted.R` through `c34_population.R` scripts recalculate static covariates for the full monitoring-site set whenever dispatched. Their outputs remain unversioned and enter the `static` list in `c99_merge.R`, matching observations by `site_id`.
+The `c30_gmted.R` through `c34_population.R` scripts recalculate static covariates for the full monitoring-site set whenever dispatched. Their outputs remain unversioned and enter the `static` list in `c90_merge.R`, matching observations by `site_id`.
 
 | Script | Calculation | Rule output under `output/train/feat/` |
 | --- | --- | --- |
@@ -170,7 +173,7 @@ The `c30_gmted.R` through `c34_population.R` scripts recalculate static covariat
 
 Training GMTED recalculates and overwrites each statistic/radius file, then joins those files by `site_id` into `output/train/feat/gmted/join/`. gRoads and population combine their radius-specific tables with `beethoven::reduce_merge()` using `all.x = TRUE` and `all.y = TRUE`. Koppen-Geiger, ecoregions, and gRoads remove the descriptive metadata column before saving. The four single-file writers use their declared `snakemake@output` paths and do not create additional `.qs` manifests.
 
-The `e30_gmted.R` through `e34_population.R` scripts calculate the same static sources at H3 center points, using the configured buffer radii where applicable. All five `db_grid_feat_<source>_sp.parquet` outputs pass directly into the `static` list in `e99_merge.R`. Grid GMTED reuses its statistic/radius cache files under `output/grid/feat/gmted/`, reads them as tables, and joins them by `site_id` with `beethoven::reduce_merge()` before writing `db_grid_feat_gmted_sp.parquet`. Training GMTED retains its joined-file manifest.
+The `e30_gmted.R` through `e34_population.R` scripts calculate the same static sources at H3 center points, using the configured buffer radii where applicable. All five `db_grid_feat_<source>_sp.parquet` outputs pass directly into the `static` list in `e90_merge.R`. Grid GMTED reuses its statistic/radius cache files under `output/grid/feat/gmted/`, reads them as tables, and joins them by `site_id` with `beethoven::reduce_merge()` before writing `db_grid_feat_gmted_sp.parquet`. Training GMTED retains its joined-file manifest.
 
 ### GEOS-CF
 
@@ -217,7 +220,13 @@ Training HRRR starts 100 mirai workers only for a task with missing expected raw
 
 Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data, HMS as daily data, NLCD/NEI/TRI as annual data, and all five static sources to `amadeusdb::join_covariates()`. Annual values match by `site_id` and the year of each hourly observation or grid timestamp; they are repeated across the matching hours during the merge.
 
-The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Training reuses existing Parquet files only when the saved sites and full trend period match; otherwise it regenerates all batches. Grid spacetime uses file-existence checks. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a final dataset manifest.
+The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Training reuses existing Parquet files only when the saved sites and full trend period match; otherwise it regenerates all batches. Grid spacetime uses file-existence checks. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a dataset manifest. `c90_merge.R` saves `output/train/feat/db_train_feat_merge_sptmpl.qs` for imputation; `e90_merge.R` saves `output/grid/feat/db_grid_feat_sptmpl.qs` for prediction.
+
+## Training imputation
+
+`c91_impute.R` reads `db_train_feat_merge_sptmpl.qs` and collects the referenced merged dataset into memory through SedonaDB. It defines `Sample_Measurement` as the outcome, `site_id` and `time` as identifier/drop columns, and all remaining columns except `level` as predictors. It converts the predictors to a dense matrix, fits `softImpute::softImpute(type = "svd")`, and fills missing entries with `softImpute::complete()`. The completed predictor columns replace their counterparts in a copy of the merged table, preserving the collected row order, observed predictor values, identifiers, outcome, and `level` column when present.
+
+Each execution writes a new multi-file Parquet dataset under `output/train/feat/impute/run_<unique-id>/`. The script saves only that run's paths to `output/train/feat/db_train_feat_sptmpl.qs` and saves `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, and `chr_train_feat_xvar.qs` alongside it. These are the existing handoffs to CV preparation and base fitting. Imputation processes the full merged dataset on each execution and runs before CV preparation. The merged data remain available for an imputation-only retry, and older imputation directories remain separate from the current manifest. See the [output guide](../../output/README.md#manifests-and-data-files) for the two training manifests.
 
 ## Grid preparation
 
@@ -233,7 +242,7 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 ## Spark modelling
 
-`d01_cvbase.R` loads the merged training-data paths and inspects the Parquet schema through SedonaDB. It sets `Sample_Measurement` as the outcome and excludes the outcome, `site_id`, `time`, and `level` from predictors.
+`d01_cvbase.R` reads the imputed training-data manifest and the outcome, identifier/drop, and predictor-name objects written by `c91_impute.R`. It carries those variable definitions into the shared base-model parameters; `d02_base.R` reads the same imputed-data manifest for fitting.
 
 Both CV scripts project monitoring locations to CRS 5070 and use five spatial folds, square 100,000-meter cells, and a 50,000-meter buffer. `int_base_iter` and `int_meta_iter` control the numbers of saved CV repeats (currently 10 and 5). The fitting scripts create one parameter row and one learner per repeat. The saved indices contain analysis and assessment `site_id` values by repeat and fold; Spark selects all available times for those sites.
 
