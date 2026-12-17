@@ -10,35 +10,44 @@ navbar:
     right: [github]
 
 reference:
-- subtitle: Utility
-  desc: Cleaning and adjusting data structure for succinct pipeline
+- title: Scheduling and manifests
+  desc: Organize versioned calculation tasks and track completed outputs.
   contents:
-  - has_keyword("Utility")
+  - task_directory
+  - task_read
+  - task_save
+  - source_manifest
 
-- subtitle: Calculation
-  desc: Main calculation functions for branching, parallel processing, and parameter injection
+- title: Preprocessing and spacetime covariates
+  desc: Combine feature tables, impute predictors, and calculate spacetime features.
   contents:
-  - has_keyword("Calculation")
+  - reduce_list
+  - reduce_merge
+  - impute
+  - calculate_spacetime
+  - spacetime_dates
+  - spacetime_expressions
 
-- subtitle: Post-calculation
-  desc: Merging calculation results
+- title: Model fitting, prediction, and evaluation
+  desc: Configure Spark and fit, predict, and evaluate base and meta learners.
   contents:
-  - has_keyword("Post-calculation")
+  - spark_environment
+  - assemble_xgb_features
+  - fit_xgb_spark
+  - predict_xgb_spark
+  - evaluate
+  - unpersist
 
-- subtitle: Base learner
-  desc: Fitting base learner and helper functions
+- title: General and pipeline utilities
+  desc: Work with dates, environment settings, SQL, and pipeline or Slurm commands.
   contents:
-  - has_keyword("Baselearner")
-
-- subtitle: Meta learner
-  desc: Fitting meta learner
-  contents:
-  - contains("meta_learner")
-
-- subtitle: Miscellaneous
-  desc: Miscellaneous functions for general use
-  contents:
-  - has_keyword("Miscellaneous")
+  - split_dates
+  - fl_dates
+  - env_flag
+  - env_integer
+  - sql_identifier
+  - sql_string
+  - pipeline_helpers
 
 articles:
 - title: List of features

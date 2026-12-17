@@ -11,9 +11,14 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs",
-        dt_meta_xgb_eval="output/eval/meta/dt_meta_xgb_eval.qs",
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
+        db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
+        db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+        dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
+        dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs",
+        dt_test_eval_base_csv="output/test/eval/base/dt_test_eval_base.csv",
+        dt_test_eval_meta_csv="output/test/eval/meta/dt_test_eval_meta.csv",
+        gg_test_meta_mean_observed="output/plots/gg_test_meta_mean_observed.png"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

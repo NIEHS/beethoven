@@ -87,6 +87,6 @@ RdMacros: Rdpack
 Config/Needs/website: tidyverse/tidytemplate
 Config/testhat/edition: 3
 License: MIT + file LICENSE
-URL: https://github.com/NIEHS/beethoven, 
-https: //NIEHS.github.io/beethoven/
+URL: https://github.com/NIEHS/beethoven,
+    https://niehs.github.io/beethoven/
 Config/roxygen2/version: 8.1.1
