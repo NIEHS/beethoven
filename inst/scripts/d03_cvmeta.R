@@ -14,7 +14,6 @@ sf_train_sites_split_sp <- qs2::qs_read(snakemake@input[[
   "sf_train_sites_split_sp"
 ]])
 int_meta_iter <- snakemake@params[["int_meta_iter"]]
-int_meta_iter <- 2L
 
 ################################################################################
 # Project AQS site locations to meter-based coordinate reference system.

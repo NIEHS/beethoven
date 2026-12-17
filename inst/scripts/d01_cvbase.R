@@ -18,7 +18,6 @@ sf_train_sites_split_sp <- qs2::qs_read(snakemake@input[[
   "sf_train_sites_split_sp"
 ]])
 int_base_iter <- snakemake@params[["int_base_iter"]]
-int_base_iter <- 2L
 
 ################################################################################
 # Define common parameters across all base learner models.

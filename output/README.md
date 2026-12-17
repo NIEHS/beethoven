@@ -12,7 +12,7 @@ Workflow data artifacts use this order:
 <representation>_<domain>_<role>[_<source-or-learner>][_<method>]_<extent>
 ```
 
-- `domain`: `train` for monitoring-site data, including assessment sites; `grid` for prediction locations.
+- `domain`: `train` for monitoring-site source data and retained-training artifacts, including internal CV assessment rows; `test` for withheld monitoring sites; `grid` for prediction locations.
 - `role`: `sites` for locations, `index` for site-time rows before covariates, `obs` for observed outcomes, `feat` for covariates, and `pred` for model predictions.
 - `source-or-learner`: a source such as `aqs`, `geos`, or `hms`, or a learner stage such as `base` or `meta`. Omit the source for the merged feature dataset.
 - `method`: required for prediction datasets. `oof` means held-out predictions stacked across folds; `mean` means the equal-weight fold mean within each learner. Both retain separate prediction columns for the learners passed to Spark.
@@ -52,7 +52,7 @@ The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the publ
 
 ## Manifests and data files
 
-A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED, merged datasets, and imputed training data retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
+A `db_*.parquet` file stores the data itself. Koppen-Geiger, ecoregions, gRoads, and population each declare one such file per domain; grid GMTED also declares a single Parquet file. These paths pass directly to the corresponding merge. A `db_*.qs` manifest stores Parquet paths as a vector or a named list of batch paths. Training observations and hourly/daily source covariates use batch names matching `chr_feat_stamp_tmpl` (240 hours); grid indices and hourly/daily source covariates use `chr_grid_stamp_tmpl` (24 hours). Annual manifests are flat vectors of file paths, independent of those hourly batch names. Training GMTED, merged datasets, split datasets, and imputed training/test/grid data retain manifests of their generated paths. Consumers use `snakemake@input[[...]]` directly for Parquet outputs and `qs2::qs_read()` for path manifests.
 
 Training preparation publishes these dataset manifests under `output/train/feat/`:
 
@@ -62,7 +62,16 @@ Training preparation publishes these dataset manifests under `output/train/feat/
 | `db_train_feat_split_sptmpl.qs` | `c91_split.R` | Retained training rows | `c92_impute.R` |
 | `db_train_feat_sptmpl.qs` | `c92_impute.R` | Current imputed dataset under `impute/run_<unique-id>/` | Base CV preparation and fitting |
 
-`c92_impute.R` also writes `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, `chr_train_feat_xvar.qs`, and the saved imputation model `list_train_feat_fits.qs` under the same directory. The three character-vector objects store the outcome, identifier/drop, and predictor column names, respectively. Each imputation run writes to a new directory, and the final manifest references only that run's Parquet parts. The `run_` suffix identifies an imputation execution independently of the source schedules' `vN` versions. Grid preparation follows the same merge/imputation separation, without a site split:
+`c92_impute.R` also writes `chr_train_feat_yvar.qs`, `chr_train_feat_dvar.qs`, `chr_train_feat_xvar.qs`, and the saved imputation model `list_train_feat_fits.qs` under the same directory. The three character-vector objects store the outcome, identifier/drop, and predictor column names, respectively. Each imputation run writes to a new directory, and the final manifest references only that run's Parquet parts. The `run_` suffix identifies an imputation execution independently of the source schedules' `vN` versions. Withheld-site preparation publishes these manifests under `output/test/feat/`:
+
+| Manifest | Producer | Referenced data | Consumer |
+| --- | --- | --- | --- |
+| `db_test_feat_split_sptmpl.qs` | `c91_split.R` | Withheld rows and observed outcomes under `split/run_<unique-id>/` | `d05_eval.R`, `g01_eval.R` |
+| `db_test_feat_sptmpl.qs` | `d05_eval.R` | Imputed withheld predictors under `impute/run_<unique-id>/` | Base prediction within `d05_eval.R` |
+
+`d05_eval.R` applies `list_train_feat_fits.qs` without refitting and excludes the outcome from its prediction inputs. It writes base/meta prediction manifests under `output/test/pred/{base,meta}/mean/` and per-learner plus ensemble metrics as `dt_test_eval_{base,meta}.qs` and `.csv` under `output/test/eval/{base,meta}/`. `g01_eval.R` joins the withheld predictions to the observed outcomes in the split dataset and uses these saved test metrics.
+
+Grid preparation follows the same merge/imputation separation, without a site split:
 
 | Manifest under `output/grid/feat/` | Producer | Referenced data | Consumer |
 | --- | --- | --- | --- |
@@ -73,11 +82,11 @@ Grid imputation applies the saved training fit and predictor order in bounded ro
 
 `output/train/feat/tri/list_train_feat_tri_pca.qs` stores fitted `recipes` objects and their raw input columns, study years, and decay ranges. It is a declared training-rule output and required grid-rule input, rather than a Parquet path manifest. Keep it with the annual TRI scores so the grid uses the same transformation as training.
 
-Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, learner stage, and passthrough selection. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in both training and grid datasets so saved models receive the expected features.
+Prediction manifests sit alongside a `data/` subdirectory holding the combined predictions. Training also retains per-learner OOF datasets under `data_by_model/`, which Spark reads back when combining prediction columns. Model metadata retain `list_base_xgb_model` and `list_meta_xgb_model`, containing the fold index, ordered predictor names, outcome, learner stage, and passthrough selection. Native model files retain `rset_NNN_fold_NN.ubj`. Prediction columns retain `base_NNN` and `meta_NNN` in training, test, and grid datasets so saved models receive the expected features.
 
-Base OOF and grid prediction datasets also carry the 16 selected covariates listed in the [script guide](../inst/scripts/README.md#covariate-passthrough). They are added to the existing prediction write rather than saved as a separate merged dataset. Meta fitting reads those columns alongside base predictions and coordinates. Meta passthrough defaults to `NULL`, so those raw covariates are not retained in the final meta prediction output.
+Base OOF, withheld-site, and grid prediction datasets also carry the 16 selected covariates listed in the [script guide](../inst/scripts/README.md#covariate-passthrough). They are added to the existing prediction write rather than saved as a separate merged dataset. Meta fitting reads those columns alongside base predictions and coordinates. Meta passthrough defaults to `NULL`, so those raw covariates are not retained in the final meta prediction output.
 
-CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`; evaluation artifacts use `dt_<learner>_xgb_eval`. Calendar metadata retain `*_init_*` names and downloads use `list_dl_*`. Hourly batching uses two sets of four objects under `output/init/`:
+CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`. Internal fold metrics use `dt_<learner>_xgb_eval` under `output/eval/`; withheld-site metrics use `dt_test_eval_<learner>` under `output/test/eval/`. Calendar metadata retain `*_init_*` names and downloads use `list_dl_*`. Hourly batching uses two sets of four objects under `output/init/`:
 
 | Object | Training features | Grid |
 | --- | --- | --- |
@@ -95,7 +104,7 @@ output/
 ├── init/                       # Shared calendar; separate feature/grid batches
 ├── download/                   # Download manifests; source files remain in input/
 ├── train/
-│   ├── sites/                  # sf_train_sites_sp.qs
+│   ├── sites/                  # Full sites and retained sf_train_sites_split_sp.qs
 │   ├── schedule/               # Daily/hourly and annual tasks; persistent state
 │   ├── feat/                   # Spatiotemporal manifests and spatial source files
 │   │   ├── db_train_obs_aqs_sptmpl.qs
@@ -107,11 +116,13 @@ output/
 │   │   ├── db_train_feat_ecoregions_sp.parquet
 │   │   ├── db_train_feat_groads_sp.parquet
 │   │   ├── db_train_feat_population_sp.parquet
-│   │   ├── db_train_feat_merge_sptmpl.qs  # Pre-imputation merge manifest
+│   │   ├── db_train_feat_merge_sptmpl.qs  # Full monitoring-site merge manifest
+│   │   ├── db_train_feat_split_sptmpl.qs  # Retained training rows
 │   │   ├── db_train_feat_sptmpl.qs        # Current imputed-data manifest
 │   │   ├── chr_train_feat_yvar.qs
 │   │   ├── chr_train_feat_dvar.qs
 │   │   ├── chr_train_feat_xvar.qs
+│   │   ├── list_train_feat_fits.qs       # Training imputation fit
 │   │   ├── aqs/                # aqs_<start>_<end>.parquet observations
 │   │   ├── geos/               # vN/<start>_<end>/{raw,join}/ and task records
 │   │   ├── hrrr/               # vN/<start>_<end>/{raw,join}/ and task records
@@ -121,11 +132,23 @@ output/
 │   │   ├── tri/                # vN/<year>/{raw,join}/; v1 baseline and PCA basis
 │   │   ├── gmted/              # Statistic/buffer cache files and join/ data
 │   │   ├── spacetime/          # Derived hourly spacetime data
-│   │   ├── merge/              # Joined training Parquet data by 240-hour batch
+│   │   ├── merge/              # Joined monitoring-site data by 240-hour batch
+│   │   ├── split/              # Retained training rows under run_<unique-id>/
 │   │   └── impute/             # Separate run_<unique-id>/ Parquet datasets
 │   └── pred/
 │       ├── base/oof/           # Manifest, data/, and data_by_model/
 │       └── meta/oof/           # Manifest, data/, and data_by_model/
+├── test/
+│   ├── sites/                  # sf_test_sites_split_sp.qs
+│   ├── feat/
+│   │   ├── db_test_feat_split_sptmpl.qs  # Withheld rows including outcomes
+│   │   ├── db_test_feat_sptmpl.qs        # Imputed predictors without outcomes
+│   │   ├── split/              # Withheld rows under run_<unique-id>/
+│   │   └── impute/             # Predictors under run_<unique-id>/
+│   ├── pred/
+│   │   ├── base/mean/          # Test prediction manifest and data/
+│   │   └── meta/mean/          # Test prediction manifest and data/
+│   └── eval/{base,meta}/        # dt_test_eval_<stage>.qs and .csv
 ├── grid/
 │   ├── sites/                  # sf_grid_sites_sp.qs
 │   ├── index/                  # db_grid_index_sptmpl.qs and index_<start>_<end>.parquet
@@ -155,7 +178,7 @@ output/
 │       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
 ├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
-├── eval/{base,meta}/           # Evaluation tables
+├── eval/{base,meta}/           # Internal CV fold evaluation tables
 └── plots/                      # Four PNGs and two GIFs declared by g01_plot.smk
 ```
 
@@ -175,7 +198,7 @@ For all six plot filenames and the animation periods, see [evaluation and plots]
 
 Compare completed manifests with their referenced files after the producing jobs finish. A missing manifest during a run does not establish that its Parquet files are unused: grid GEOS/HRRR can reuse finished join batches even before their final manifest has been written. Keep the current feature datasets, native boosters, model metadata, and TRI recipes needed by downstream jobs.
 
-Keep the files referenced by `db_train_feat_merge_sptmpl.qs` to rerun imputation without repeating the merge, and those referenced by `db_train_feat_sptmpl.qs` for model preparation and fitting. Imputation does not remove older `impute/run_*/` directories; compare them with the successfully written current manifest before treating them as superseded.
+Keep the files referenced by `db_train_feat_merge_sptmpl.qs` to recreate the site split, `db_train_feat_split_sptmpl.qs` to refit training imputation, and `db_train_feat_sptmpl.qs` for model preparation and fitting. Preserve the withheld split and its observed outcomes for evaluation, and `list_train_feat_fits.qs` to apply the same imputation to withheld and grid rows. Keep `db_grid_feat_merge_sptmpl.qs` and its data to repeat grid imputation without merging again. Split and imputation stages write new `run_*/` directories and retain older runs; compare directories with the successfully written current manifests before treating them as superseded.
 
 The `data_by_model/` directories are fitting intermediates and can be removed after the corresponding combined OOF dataset and manifest have been successfully written and checked. They must remain available while fitting combines the learner columns. Base grid predictions are an intermediate input to meta prediction; removing them after successful meta prediction means recomputing them for future meta runs. Final meta predictions remain the inputs to grid plots.
 

@@ -12,11 +12,11 @@ See the [script guide](../scripts/README.md) for processing details, the [output
 | --- | --- |
 | [a01_initiate.smk](a01_initiate.smk) | Initialize calendar and separate training/grid time batches |
 | [b01_download.smk](b01_download.smk) | Download hourly, daily, annual, and static sources |
-| [c01_calculate.smk](c01_calculate.smk) | Calculate, merge, and impute monitoring-site covariates |
-| [d01_model.smk](d01_model.smk) | Spatial CV and Spark models |
-| [e01_grid.smk](e01_grid.smk) | Prepare grid and covariates |
+| [c01_calculate.smk](c01_calculate.smk) | Calculate and merge monitoring-site covariates, split training/test sites, and impute training predictors |
+| [d01_model.smk](d01_model.smk) | Spatial CV, Spark models, and withheld-site prediction and evaluation |
+| [e01_grid.smk](e01_grid.smk) | Prepare grid covariates, merge them, and apply the training imputation fit |
 | [f01_predict.smk](f01_predict.smk) | Predict with base and meta learners |
-| [g01_plot.smk](g01_plot.smk) | Plot OOF evaluation, maps, time series, and daily/hourly animations |
+| [g01_plot.smk](g01_plot.smk) | Plot withheld-site evaluation, grid maps, time series, and daily/hourly animations |
 
 ## Rule naming
 
@@ -87,7 +87,7 @@ Rules declare each single-file static Parquet output directly. For datasets hand
 
 ## Workflow graph
 
-[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the full workflow graph by discovering every target rule with Snakemake's `--list-target-rules`. Every current workflow rule is targetable by name. The endpoint-only `all` rule is excluded, so changing its inputs does not change the diagram's scope. The graph includes training merge, split, and imputation, both model stages, grid preparation and prediction, and plotting. Run the builder without target arguments.
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the full workflow graph by discovering every target rule with Snakemake's `--list-target-rules`. Every current workflow rule is targetable by name. The endpoint-only `all` rule is excluded, so changing its inputs does not change the diagram's scope. The graph includes training merge, split, and imputation, both model stages, withheld-site evaluation, grid preparation and imputation, grid prediction, and plotting. Run the builder without target arguments.
 
 ```bash
 bash inst/devel/snakevision.sh
