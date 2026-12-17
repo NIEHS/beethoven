@@ -84,13 +84,10 @@ Rules declare each single-file static Parquet output directly. For datasets hand
 
 ## Workflow graph
 
-[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the rule graph from the current `rule all` by default. It accepts rule or file targets as arguments to select a different scope. The committed figure shows the full workflow through plotting and predates the separate merge/imputation rules; regenerating with no arguments now follows the merged training-feature endpoint.
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the full workflow graph by discovering every target rule with Snakemake's `--list-target-rules`. Every current workflow rule is targetable by name. The endpoint-only `all` rule is excluded, so changing its inputs does not change the diagram's scope. The graph includes training merge, split, and imputation, both model stages, grid preparation and prediction, and plotting. Run the builder without target arguments.
 
 ```bash
 bash inst/devel/snakevision.sh
-bash inst/devel/snakevision.sh predict_grid_meta
-bash inst/devel/snakevision.sh plot_evaluation plot_maps plot_timeseries \
-    plot_daliy_animation plot_hourly_animation
 ```
 
-The builder requests Snakemake's DOT rule graph and renders it with Snakevision; it does not execute pipeline jobs. It writes `man/figures/pipeline_rulegraph.dot` and [man/figures/pipeline_dag.svg](../../man/figures/pipeline_dag.svg). Regenerate the figure after changing rule dependencies. Initialization appears first, training preparation is grouped before grid preparation, and plotting rules appear at the bottom, subject to topological ordering. These display priorities do not add dependencies or change execution concurrency. The graph displays dependencies, not scheduling constraints such as `plot_slot` or the available CPU count. Rendering dependencies are listed in the [environment guide](../conda/README.md#dependency-scope).
+The builder requests Snakemake's DOT rule graph and renders it with Snakevision; it does not execute pipeline jobs. It writes `man/figures/pipeline_rulegraph.dot` and [man/figures/pipeline_dag.svg](../../man/figures/pipeline_dag.svg). Regenerate the figure after changing rule dependencies. The display order is initialization, downloads, training preparation, CV preparation and fitting, grid preparation, grid prediction, and plotting, subject to topological ordering. Specific stage prefixes take precedence over the generic `prepare_` prefix, keeping grid preparation below fitting. These display priorities do not add dependencies or change execution concurrency. The graph displays dependencies, not scheduling constraints such as `plot_slot` or the available CPU count. Rendering dependencies are listed in the [environment guide](../conda/README.md#dependency-scope).
