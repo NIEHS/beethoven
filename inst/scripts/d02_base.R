@@ -39,7 +39,7 @@ df_base_params_grid <- data.frame(
   eta = 0.2,
   num_round = 300L,
   subsample = 1,
-  colsample_bytree = 1,
+  colsample_bytree = 0.5,
   lambda = 30
 )
 
