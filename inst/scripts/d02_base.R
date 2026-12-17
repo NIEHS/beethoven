@@ -33,14 +33,14 @@ chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
 chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
-# Define and sample hyperparameter search grid; split to list.
+# Use lightweight hyperparameters for development runs.
 df_base_params_grid <- data.frame(
-  max_depth = rep(10L, length(list_base_cv_idx)),
+  max_depth = rep(2L, length(list_base_cv_idx)),
   min_child_weight = 1,
   eta = 0.2,
-  num_round = 300L,
-  subsample = 1,
-  colsample_bytree = 1,
+  num_round = 5L,
+  subsample = 0.5,
+  colsample_bytree = 0.4,
   lambda = 30
 )
 

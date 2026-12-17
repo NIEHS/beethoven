@@ -32,7 +32,7 @@ Sys.setenv(
   SPARK_SHUFFLE_PARTITIONS = "128",
   XGB_NUM_WORKERS = "32",
   XGB_NTHREAD = "2",
-  XGB_NUM_ROUND = "100"
+  XGB_NUM_ROUND = "5"
 )
 ################################################################################
 # Extract meta predictors, including any retained base covariates.
@@ -46,13 +46,13 @@ chr_meta_xvar <- setdiff(
 )
 
 ################################################################################
-# Define and sample hyperparameter search grid.
+# Use lightweight hyperparameters for development runs.
 df_meta_params_grid <- data.frame(
-  max_depth = rep(4L, length(list_meta_cv_idx)),
+  max_depth = rep(2L, length(list_meta_cv_idx)),
   min_child_weight = 1,
   eta = 0.05,
-  num_round = 100L,
-  subsample = 1,
+  num_round = 5L,
+  subsample = 0.5,
   colsample_bytree = 1,
   lambda = 1
 )

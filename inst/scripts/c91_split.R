@@ -52,6 +52,17 @@ sf_train_sites_split_sp <- rsample::analysis(split_train_sites_sp)
 sf_test_sites_split_sp <- rsample::assessment(split_train_sites_sp)
 
 ################################################################################
+# Ensure training and testing sets do not overlap.
+stopifnot(
+  length(
+    intersect(
+      sf_train_sites_split_sp$site_id,
+      sf_test_sites_split_sp$site_id
+    )
+  )
+)
+
+################################################################################
 # Write training data to .parquet files.
 dt_train_feat_split_sptmpl <- dt_train_feat_merge_sptmpl |>
   dplyr::filter(site_id %in% sf_train_sites_split_sp$site_id)
