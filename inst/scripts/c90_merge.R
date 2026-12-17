@@ -97,65 +97,10 @@ db_train_feat_merge_sptmpl <- unlist(
 )
 
 ################################################################################
-# Import full covariate set for missing data imputation.
-dt_train_feat_merge_sptmpl <- sedonadb::sd_read_parquet(
-  db_train_feat_merge_sptmpl
-) |>
-  sedonadb::sd_collect() |>
-  data.table::data.table()
-
-################################################################################
-# Define outcome, drop/ID, and feature variable(s).
-chr_train_feat_yvar <- "Sample_Measurement"
-chr_train_feat_dvar <- c("site_id", "time")
-chr_train_feat_xvar <- setdiff(
-  names(dt_train_feat_merge_sptmpl),
-  c(chr_train_feat_dvar, chr_train_feat_yvar, "level")
+qs2::qs_save(
+  db_train_feat_merge_sptmpl,
+  snakemake@output[["db_train_feat_merge_sptmpl"]]
 )
-
-################################################################################
-# Convert feature variables to matrix.
-mat_train_feat_merge_sptmpl <- as.matrix(
-  dt_train_feat_merge_sptmpl[, chr_train_feat_xvar, with = FALSE]
-)
-
-################################################################################
-# Impute missing (flagged NA values) in feature variables.
-list_train_feat_fits <- softImpute::softImpute(
-  mat_train_feat_merge_sptmpl,
-  trace = TRUE,
-  type = "svd"
-)
-mat_train_feat_impute_sptmpl <- softImpute::complete(
-  mat_train_feat_merge_sptmpl,
-  list_train_feat_fits
-)
-dt_train_feat_impute_sptmpl <- data.table::copy(dt_train_feat_merge_sptmpl)
-dt_train_feat_impute_sptmpl[,
-  (chr_train_feat_xvar) := data.table::as.data.table(
-    mat_train_feat_impute_sptmpl
-  )
-]
-
-################################################################################
-# Write imputed data to .parquet file(s) and store as database.
-chr_train_feat_impute_sptmpl <- "output/train/feat/impute/"
-sedonadb::sd_write_parquet(
-  dt_train_feat_impute_sptmpl,
-  chr_train_feat_impute_sptmpl,
-  single_file_output = FALSE
-)
-db_train_feat_sptmpl <- list.files(
-  chr_train_feat_impute_sptmpl,
-  full.names = TRUE,
-  pattern = "\\.parquet$"
-)
-
-################################################################################
-qs2::qs_save(chr_train_feat_yvar, snakemake@output[["chr_train_feat_yvar"]])
-qs2::qs_save(chr_train_feat_dvar, snakemake@output[["chr_train_feat_dvar"]])
-qs2::qs_save(chr_train_feat_xvar, snakemake@output[["chr_train_feat_xvar"]])
-qs2::qs_save(db_train_feat_sptmpl, snakemake@output[["db_train_feat_sptmpl"]])
 
 ################################################################################
 # Advance the completed baseline only after every source and final join succeed.

@@ -291,6 +291,6 @@ rule prepare_grid_feat:
         "beethoven"
 
     script:
-        "../scripts/e99_merge.R"
+        "../scripts/e90_merge.R"
 
 # --------------------------------------------------------------------------------------

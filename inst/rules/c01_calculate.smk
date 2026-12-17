@@ -273,7 +273,7 @@ rule prepare_train_feat_spacetime:
         "../scripts/c40_spacetime.R"
 
 # --- Merge ----------------------------------------------------------------------------
-rule prepare_train_feat:
+rule prepare_train_feat_merge:
     input:
         chr_init_dates="output/init/chr_init_dates.qs",
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
@@ -293,10 +293,7 @@ rule prepare_train_feat:
         db_train_feat_population_sp="output/train/feat/db_train_feat_population_sp.parquet"
 
     output:
-        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
-        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
-        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
+        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
@@ -306,6 +303,23 @@ rule prepare_train_feat:
         "beethoven"
 
     script:
-        "../scripts/c99_merge.R"
+        "../scripts/c90_merge.R"
+
+# --- Impute ---------------------------------------------------------------------------
+rule prepare_train_feat_impute:
+    input:
+        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
+
+    output:
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
+        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c91_impute.R"
 
 # --------------------------------------------------------------------------------------
