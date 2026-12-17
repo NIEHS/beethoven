@@ -55,15 +55,15 @@ stopifnot(identical(sf::st_crs(sf_train_sites_hours_sp), sf::st_crs(sf_conus)))
 plot_train_sites_hours_sp <- ggplot2::ggplot() +
   ggplot2::geom_sf(
     data = sf_conus,
-    fill = "grey97",
-    colour = "grey65",
+    colour = "black",
+    fill = "white",
     linewidth = 0.25
   ) +
   ggplot2::geom_sf(
     data = sf_train_sites_hours_sp,
     ggplot2::aes(
       fill = .data$site_hours,
-      shape = "AQS site / monitor location"
+      shape = "U.S. EPA AQS monitor location"
     ),
     size = 2,
     colour = "grey20",
@@ -84,9 +84,6 @@ plot_train_sites_hours_sp <- ggplot2::ggplot() +
     guide = ggplot2::guide_colourbar(order = 2)
   ) +
   ggplot2::coord_sf(datum = NA) +
-  ggplot2::labs(
-    title = "AQS site contributions to the modeling dataset",
-  ) +
   ggplot2::theme_void() +
   ggplot2::theme(
     plot.title = ggplot2::element_text(face = "bold"),
