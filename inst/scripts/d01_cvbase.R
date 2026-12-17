@@ -14,8 +14,11 @@ db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[[
 chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
 chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])
 chr_train_feat_xvar <- qs2::qs_read(snakemake@input[["chr_train_feat_xvar"]])
-sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
+sf_train_sites_split_sp <- qs2::qs_read(snakemake@input[[
+  "sf_train_sites_split_sp"
+]])
 int_base_iter <- snakemake@params[["int_base_iter"]]
+int_base_iter <- 2L
 
 ################################################################################
 # Define common parameters across all base learner models.
@@ -35,7 +38,7 @@ list_base_params_static <- list(
 ################################################################################
 # Project AQS site locations to meter-based coordinate reference system.
 sf_train_sites_5070_sp <- sf::st_transform(
-  sf_train_sites_sp,
+  sf_train_sites_split_sp,
   crs = list_base_params_static$crs
 )
 

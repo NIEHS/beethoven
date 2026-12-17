@@ -99,6 +99,14 @@ qs2::qs_save(
   snakemake@output[["db_train_feat_split_sptmpl"]]
 )
 qs2::qs_save(
+  sf_train_sites_split_sp,
+  snakemake@output[["sf_train_sites_split_sp"]]
+)
+qs2::qs_save(
   db_test_feat_split_sptmpl,
   snakemake@output[["db_test_feat_split_sptmpl"]]
+)
+qs2::qs_save(
+  sf_test_sites_split_sp,
+  snakemake@output[["sf_test_sites_split_sp"]]
 )

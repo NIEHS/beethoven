@@ -5,7 +5,7 @@ rule prepare_base_cv:
         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
         chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
         db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs",
-        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs"
 
     output:
         list_base_params_static="output/cv/base/list_base_params_static.qs",
@@ -41,7 +41,7 @@ rule fit_base:
 rule prepare_meta_cv:
     input:
         list_base_params_static="output/cv/base/list_base_params_static.qs",
-        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs"
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs"
 
     output:
         list_meta_cv_idx="output/cv/meta/list_meta_cv_idx.qs"

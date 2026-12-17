@@ -11,7 +11,9 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
+        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs",
+        dt_meta_xgb_eval="output/eval/meta/dt_meta_xgb_eval.qs",
+        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

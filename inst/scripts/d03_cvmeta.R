@@ -10,13 +10,16 @@ library(beethoven)
 list_base_params_static <- qs2::qs_read(snakemake@input[[
   "list_base_params_static"
 ]])
-sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
+sf_train_sites_split_sp <- qs2::qs_read(snakemake@input[[
+  "sf_train_sites_split_sp"
+]])
 int_meta_iter <- snakemake@params[["int_meta_iter"]]
+int_meta_iter <- 2L
 
 ################################################################################
 # Project AQS site locations to meter-based coordinate reference system.
 sf_train_sites_5070_sp <- sf::st_transform(
-  sf_train_sites_sp,
+  sf_train_sites_split_sp,
   crs = list_base_params_static$crs
 )
 

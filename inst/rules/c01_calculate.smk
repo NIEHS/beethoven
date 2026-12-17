@@ -313,7 +313,9 @@ rule prepare_train_feat_split:
 
     output:
         db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
-        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs"
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs",
+        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
+        sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs"
 
     conda:
         "beethoven"
