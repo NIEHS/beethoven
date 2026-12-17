@@ -18,6 +18,7 @@ Imports:
   dplyr,
   sf,
   stats,
+  softImpute,
   terra,
   methods,
   data.table,

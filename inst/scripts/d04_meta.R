@@ -59,7 +59,7 @@ df_meta_params_grid <- data.frame(
 
 ################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.
-list_meta_xgb_fit <- fit_xgb_spark(
+list_meta_xgb_fit <- beethoven::fit_xgb_spark(
   master = chr_spark_master,
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),

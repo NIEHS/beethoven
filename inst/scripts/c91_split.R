@@ -53,14 +53,12 @@ sf_test_sites_split_sp <- rsample::assessment(split_train_sites_sp)
 
 ################################################################################
 # Ensure training and testing sets do not overlap.
-checkmate::assert_integer(
-  length(
-    intersect(
-      sf_train_sites_split_sp$site_id,
-      sf_test_sites_split_sp$site_id
-    )
+checkmate::assert_character(
+  intersect(
+    sf_train_sites_split_sp$site_id,
+    sf_test_sites_split_sp$site_id
   ),
-  0L
+  len = 0L
 )
 
 ################################################################################

@@ -3,6 +3,7 @@
 export(calculate_spacetime)
 export(fit_xgb_spark)
 export(fl_dates)
+export(impute)
 export(reduce_list)
 export(reduce_merge)
 export(source_manifest)

@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(beethoven)
-library(softImpute)
 
 ################################################################################
 # Import configured variables and inputs.
@@ -37,15 +36,13 @@ mat_train_feat_split_sptmpl <- as.matrix(
 
 ################################################################################
 # Impute missing (flagged NA values) in feature variables.
-list_train_feat_fits <- softImpute::softImpute(
+list_train_feat_impute_sptmpl <- beethoven::impute(
   mat_train_feat_split_sptmpl,
-  trace = TRUE,
+  trace.it = TRUE,
   type = "svd"
 )
-mat_train_feat_impute_sptmpl <- softImpute::complete(
-  mat_train_feat_split_sptmpl,
-  list_train_feat_fits
-)
+list_train_feat_fits <- list_train_feat_impute_sptmpl$fit
+mat_train_feat_impute_sptmpl <- list_train_feat_impute_sptmpl$imputed
 dt_train_feat_impute_sptmpl <- data.table::copy(dt_train_feat_split_sptmpl)
 dt_train_feat_impute_sptmpl[,
   (chr_train_feat_xvar) := data.table::as.data.table(

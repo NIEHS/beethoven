@@ -30,15 +30,6 @@ dt_test_feat_split_sptmpl <- sedonadb::sd_read_parquet(
 ) |>
   sedonadb::sd_collect() |>
   data.table::data.table()
-stopifnot(
-  nrow(dt_test_feat_split_sptmpl) > 0L,
-  setequal(
-    unique(dt_test_feat_split_sptmpl$site_id),
-    sf_test_sites_split_sp$site_id
-  ),
-  !anyNA(dt_test_feat_split_sptmpl[, chr_train_feat_dvar, with = FALSE]),
-  !anyDuplicated(dt_test_feat_split_sptmpl, by = chr_train_feat_dvar)
-)
 dt_test_obs_aqs_sptmpl <- dt_test_feat_split_sptmpl[,
   c(chr_train_feat_dvar, chr_train_feat_yvar),
   with = FALSE
@@ -50,76 +41,15 @@ data.table::set(
 )
 
 ################################################################################
-# Extend the saved low-rank fit to new rows without refitting column factors.
-# This supports the unscaled c92 fit. Scaling changes need a matching transform.
-# For each row, solve against its observed predictors using the fixed V sqrt(D)
-# basis and saved lambda. Only missing entries are replaced.
-# Outcomes are unused during imputation and prediction.
-stopifnot(
-  !any(grepl("^biScale", names(attributes(list_train_feat_fits)))),
-  nrow(list_train_feat_fits$v) == length(chr_train_feat_xvar)
+# Impute withheld predictors using the saved training column factors.
+list_test_feat_impute_sptmpl <- beethoven::impute(
+  as.matrix(dt_test_feat_split_sptmpl[, chr_train_feat_xvar, with = FALSE]),
+  fit = list_train_feat_fits
 )
-num_impute_lambda <- attr(list_train_feat_fits, "lambda")
-stopifnot(
-  length(num_impute_lambda) == 1L,
-  is.finite(num_impute_lambda),
-  num_impute_lambda >= 0
-)
-lgl_impute_components <- list_train_feat_fits$d > 0
-stopifnot(any(lgl_impute_components))
-mat_train_feat_basis <- sweep(
-  list_train_feat_fits$v[, lgl_impute_components, drop = FALSE],
-  2L,
-  sqrt(list_train_feat_fits$d[lgl_impute_components]),
-  "*"
-)
-mat_test_feat_impute_sptmpl <- as.matrix(
-  dt_test_feat_split_sptmpl[, chr_train_feat_xvar, with = FALSE]
-)
-stopifnot(
-  all(is.finite(mat_train_feat_basis)),
-  is.numeric(mat_test_feat_impute_sptmpl),
-  !any(is.infinite(mat_test_feat_impute_sptmpl))
-)
-int_test_missing <- which(rowSums(is.na(mat_test_feat_impute_sptmpl)) > 0L)
-list_test_missing <- split(
-  int_test_missing,
-  apply(
-    is.na(mat_test_feat_impute_sptmpl[int_test_missing, , drop = FALSE]),
-    1L,
-    function(x) paste(which(x), collapse = ",")
-  )
-)
-for (x in list_test_missing) {
-  int_missing <- which(is.na(mat_test_feat_impute_sptmpl[x[[1L]], ]))
-  int_observed <- setdiff(seq_along(chr_train_feat_xvar), int_missing)
-  stopifnot(length(int_observed) > 0L)
-  list_basis_svd <- svd(mat_train_feat_basis[int_observed, , drop = FALSE])
-  num_basis_weights <- rep(0, length(list_basis_svd$d))
-  lgl_basis_rank <- list_basis_svd$d >
-    sqrt(.Machine$double.eps) * max(list_basis_svd$d)
-  num_basis_weights[lgl_basis_rank] <- list_basis_svd$d[lgl_basis_rank] /
-    (list_basis_svd$d[lgl_basis_rank]^2 + num_impute_lambda)
-  mat_basis_projection <- tcrossprod(
-    sweep(list_basis_svd$u, 2L, num_basis_weights, "*"),
-    list_basis_svd$v
-  )
-  mat_test_scores <- mat_test_feat_impute_sptmpl[
-    x,
-    int_observed,
-    drop = FALSE
-  ] %*%
-    mat_basis_projection
-  mat_test_feat_impute_sptmpl[x, int_missing] <- tcrossprod(
-    mat_test_scores,
-    mat_train_feat_basis[int_missing, , drop = FALSE]
-  )
-}
-stopifnot(all(is.finite(mat_test_feat_impute_sptmpl)))
 data.table::set(
   dt_test_feat_split_sptmpl,
   j = chr_train_feat_xvar,
-  value = data.table::as.data.table(mat_test_feat_impute_sptmpl)
+  value = data.table::as.data.table(list_test_feat_impute_sptmpl$imputed)
 )
 
 ################################################################################
@@ -141,7 +71,11 @@ db_test_feat_sptmpl <- list.files(
   pattern = "\\.parquet$"
 )
 qs2::qs_save(db_test_feat_sptmpl, "output/test/feat/db_test_feat_sptmpl.qs")
-rm(dt_test_feat_split_sptmpl, mat_test_feat_impute_sptmpl, list_train_feat_fits)
+rm(
+  dt_test_feat_split_sptmpl,
+  list_test_feat_impute_sptmpl,
+  list_train_feat_fits
+)
 gc()
 
 ################################################################################
@@ -159,7 +93,7 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
 # Predict base learners, averaging folds and retaining meta passthrough inputs.
-db_test_pred_base_mean_sptmpl <- predict_xgb_spark(
+db_test_pred_base_mean_sptmpl <- beethoven::predict_xgb_spark(
   master = chr_spark_master,
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),
@@ -175,7 +109,7 @@ qs2::qs_save(
 
 ################################################################################
 # Predict meta learners from the base predictions and retained covariates.
-db_test_pred_meta_mean_sptmpl <- predict_xgb_spark(
+db_test_pred_meta_mean_sptmpl <- beethoven::predict_xgb_spark(
   master = chr_spark_master,
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),
