@@ -4,6 +4,7 @@
 ################################################################################
 # Load libraries.
 library(ggplot2)
+library(sf)
 
 ################################################################################
 # Import configured variables and inputs.
@@ -33,10 +34,11 @@ sf_train_sites_hours_sp <- sf_train_sites_sp |>
 # Import state boundaries.
 sf_conus <- tigris::states(cb = TRUE, resolution = "500k", year = 2025) |>
   dplyr::filter(
-    .data$NAME %in% c(
-      setdiff(state.name, c("Alaska", "Hawaii")),
-      "District of Columbia"
-    )
+    .data$NAME %in%
+      c(
+        setdiff(state.name, c("Alaska", "Hawaii")),
+        "District of Columbia"
+      )
   )
 
 ################################################################################
