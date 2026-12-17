@@ -61,30 +61,31 @@ plot_train_sites_hours_sp <- ggplot2::ggplot() +
   ) +
   ggplot2::geom_sf(
     data = sf_train_sites_hours_sp,
-    ggplot2::aes(fill = .data$site_hours),
-    shape = 21,
+    ggplot2::aes(
+      fill = .data$site_hours,
+      shape = "AQS site / monitor location"
+    ),
     size = 2,
     colour = "grey20",
-    stroke = 0.15
+    stroke = 0.15,
+    show.legend = "point"
+  ) +
+  ggplot2::scale_shape_manual(
+    name = NULL,
+    values = 21,
+    guide = ggplot2::guide_legend(
+      order = 1,
+      override.aes = list(fill = "grey60", size = 3)
+    )
   ) +
   ggplot2::scale_fill_viridis_c(
     name = "Site-hours",
-    labels = scales::label_comma()
+    labels = scales::label_comma(),
+    guide = ggplot2::guide_colourbar(order = 2)
   ) +
   ggplot2::coord_sf(datum = NA) +
   ggplot2::labs(
     title = "AQS site contributions to the modeling dataset",
-    subtitle = sprintf(
-      "%s sites | %s distinct site-hours",
-      format(nrow(sf_train_sites_hours_sp), big.mark = ",", trim = TRUE),
-      format(
-        sum(sf_train_sites_hours_sp$site_hours),
-        big.mark = ",",
-        trim = TRUE,
-        scientific = FALSE
-      )
-    ),
-    caption = "Full merged covariate dataset, before the training/test split."
   ) +
   ggplot2::theme_void() +
   ggplot2::theme(
