@@ -48,7 +48,7 @@ Each completed task saves `list_train_feat_<source>_task_sptmpl.qs`, containing 
 
 `output/train/schedule/` holds the two schedules and `list_train_feat_schedule_state_tmpl.qs`. The state records the current request/version and last completed request; successful training merging in `c90_merge.R` advances completion after saving the merged-data manifest, before imputation. The AQS and training-merge rules pass this shared state path through `params.chr_train_feat_schedule_state_tmpl`; its contents are managed by the scripts and do not independently trigger Snakemake reruns. The two schedule files are declared AQS outputs. The one-time `list_train_feat_migration_v1_tmpl.qs` records original manifest contents and the relocation map. It is a migration record, not an active data manifest.
 
-The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the public recipe output remains `tri/list_train_feat_tri_pca.qs` for grid consumers. Static data and AQS observation batches remain unversioned. Derived spacetime data also remain unversioned, with `list_train_feat_spacetime_request_sptmpl.qs` recording the full site set and trend period used by its cache.
+The initial TRI fit is retained in `tri/v1/list_train_feat_tri_pca.qs`; the public recipe output remains `tri/list_train_feat_tri_pca.qs` for grid consumers. Static data and AQS observation batches remain unversioned. Derived spacetime data also remain unversioned. Each domain retains `output/<domain>/feat/spacetime/list_<domain>_feat_spacetime_request_sptmpl.qs`, recording the full site set and dates used by its cache. A changed or missing request record causes that domain to regenerate all requested spacetime batches; the record is published after the batch files and manifest complete.
 
 ## Manifests and data files
 
@@ -70,6 +70,8 @@ Training preparation publishes these dataset manifests under `output/train/feat/
 | `db_test_feat_sptmpl.qs` | `d05_eval.R` | Imputed withheld predictors under `impute/run_<unique-id>/` | Base prediction within `d05_eval.R` |
 
 `d05_eval.R` applies `list_train_feat_fits.qs` without refitting and excludes the outcome from its prediction inputs. It writes base/meta prediction manifests under `output/test/pred/{base,meta}/mean/` and per-learner plus ensemble metrics as `dt_test_eval_{base,meta}.qs` and `.csv` under `output/test/eval/{base,meta}/`. `g02_eval.R` joins the withheld predictions to the observed outcomes in the split dataset and uses these saved test metrics.
+
+`e00_grid.R` publishes `sf_grid_sites_sp.qs` and `dt_grid_sites_sp.qs` under `output/grid/sites/`. The first holds H3 point geometry; the second holds `site_id`, `lon`, and `lat` without geometry. These spatial objects have no temporal dependency. `e01_grid.R` uses the coordinate table to write the full requested daily site-time batches and `db_grid_index_sptmpl.qs` under `output/grid/index/`. That index manifest feeds only `e90_merge.R`; extraction receives spatial sites and time requests separately.
 
 Grid preparation follows the same merge/imputation separation, without a site split:
 
@@ -150,7 +152,7 @@ output/
 │   │   └── meta/mean/          # Test prediction manifest and data/
 │   └── eval/{base,meta}/        # dt_test_eval_<stage>.qs and .csv
 ├── grid/
-│   ├── sites/                  # sf_grid_sites_sp.qs
+│   ├── sites/                  # sf_grid_sites_sp.qs and dt_grid_sites_sp.qs
 │   ├── index/                  # db_grid_index_sptmpl.qs and index_<start>_<end>.parquet
 │   ├── feat/                   # Spatiotemporal manifests and spatial source files
 │   │   ├── db_grid_feat_nlcd_sptmpl.qs

@@ -54,7 +54,8 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [d03_cvmeta.R](d03_cvmeta.R) | Generate meta spatial CV indices |
 | [d04_meta.R](d04_meta.R) | Fit Spark XGBoost meta learners |
 | [d05_eval.R](d05_eval.R) | Impute withheld predictors with the training fit, predict base/meta learners, and save test metrics |
-| [e01_grid.R](e01_grid.R) | Sample CONUS H3 sites and write index batches |
+| [e00_grid.R](e00_grid.R) | Sample CONUS H3 sites and save spatial geometry and coordinates |
+| [e01_grid.R](e01_grid.R) | Expand saved grid sites across initialized hourly batches |
 | [e02_geos.R](e02_geos.R) | Extract and join grid GEOS-CF Parquet batches |
 | [e03_hrrr.R](e03_hrrr.R) | Extract and join grid HRRR variables |
 | [e10_hms.R](e10_hms.R) | Extract daily grid HMS covariates |
@@ -84,7 +85,7 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 
 | Script numbers | Group | Examples |
 | --- | --- | --- |
-| `00–09` | Hourly data and hourly index preparation | `b01_aqs.R`, `c02_geos.R`, `c03_hrrr.R`, `e01_grid.R` |
+| `00–09` | Grid geometry, hourly data, and hourly index preparation | `b01_aqs.R`, `c02_geos.R`, `c03_hrrr.R`, `e00_grid.R`, `e01_grid.R` |
 | `10–19` | Daily data | `b10_hms.R`, `c10_hms.R`, `e10_hms.R` |
 | `20–29` | Annual data | NLCD (`20`), NEI (`21`), and TRI (`22`) in each of the `b`, `c`, and `e` tiers |
 | `30–39` | Static data | `b30_gmted.R`, `b31_koppengeiger.R`, `b32_ecoregions.R`, `b33_groads.R`, `b34_population.R` |
@@ -178,7 +179,7 @@ The `c30_gmted.R` through `c34_population.R` scripts recalculate static covariat
 
 Training GMTED recalculates and overwrites each statistic/radius file, then joins those files by `site_id` into `output/train/feat/gmted/join/`. gRoads and population combine their radius-specific tables with `beethoven::reduce_merge()` using `all.x = TRUE` and `all.y = TRUE`. Koppen-Geiger, ecoregions, and gRoads remove the descriptive metadata column before saving. The four single-file writers use their declared `snakemake@output` paths and do not create additional `.qs` manifests.
 
-The `e30_gmted.R` through `e34_population.R` scripts calculate the same static sources at H3 center points, using the configured buffer radii where applicable. All five `db_grid_feat_<source>_sp.parquet` outputs pass directly into the `static` list in `e90_merge.R`. Grid GMTED reuses its statistic/radius cache files under `output/grid/feat/gmted/`, reads them as tables, and joins them by `site_id` with `beethoven::reduce_merge()` before writing `db_grid_feat_gmted_sp.parquet`. Training GMTED retains its joined-file manifest.
+The `e30_gmted.R` through `e34_population.R` scripts calculate the same static sources at H3 center points, using the configured buffer radii where applicable. All five `db_grid_feat_<source>_sp.parquet` outputs pass directly into the `static` list in `e90_merge.R`. Grid GMTED defines its seven statistic/code pairs locally, combines them with the configured radii, and has no dependency on the training iterator. It reuses its statistic/radius cache files under `output/grid/feat/gmted/`, reads them as tables, and joins them by `site_id` with `beethoven::reduce_merge()` before writing `db_grid_feat_gmted_sp.parquet`. Training GMTED retains its joined-file manifest.
 
 ### GEOS-CF
 
@@ -225,7 +226,7 @@ Training HRRR starts 100 mirai workers only for a task with missing expected raw
 
 Both feature merges pass GEOS, HRRR, and derived spacetime covariates as hourly data, HMS as daily data, NLCD/NEI/TRI as annual data, and all five static sources to `amadeusdb::join_covariates()`. Annual values match by `site_id` and the year of each hourly observation or grid timestamp; they are repeated across the matching hours during the merge.
 
-The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Training reuses existing Parquet files only when the saved sites and full trend period match; otherwise it regenerates all batches. Grid spacetime uses file-existence checks. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a dataset manifest. `c90_merge.R` saves `output/train/feat/db_train_feat_merge_sptmpl.qs` for splitting; `e90_merge.R` saves `output/grid/feat/db_grid_feat_merge_sptmpl.qs` for grid imputation.
+The spacetime scripts use the full configured date range as a fixed trend reference for every batch. They calculate all hours of the dates covered by each batch. Both domains reuse existing Parquet files only when the saved sites and full date range match; otherwise they regenerate all requested batches. Each writes `list_<domain>_feat_spacetime_request_sptmpl.qs` beside its batch files after successful completion. A missing request record also triggers regeneration, including on the first run after introducing grid request tracking. The training and grid merges select matching source-manifest entries by batch name, use observations or grid indices as their respective inputs, and write to `output/<domain>/feat/merge/<start>_<end>/`. Both pass `prefix = FALSE` and `na_omit = FALSE`, then flatten the returned paths into a dataset manifest. `c90_merge.R` saves `output/train/feat/db_train_feat_merge_sptmpl.qs` for splitting; `e90_merge.R` saves `output/grid/feat/db_grid_feat_merge_sptmpl.qs` for grid imputation.
 
 ## Training imputation
 
@@ -239,11 +240,15 @@ Each execution writes a new multi-file Parquet dataset under `output/train/feat/
 
 Grid prediction uses a fixed CONUS sample of up to 100,000 H3 center points. For the configured January 1, 2018 through January 10, 2020 period, 100,000 sites produce 1.776 billion site-hours, with index preparation and covariate merging split into daily batches.
 
-`e01_grid.R` retrieves 2025 Census cartographic state boundaries with `tigris::states(cb = TRUE, resolution = "500k", year = 2025)`, retains the contiguous 48 states and District of Columbia, and validates and unions their geometry in WGS84 (EPSG:4326). The resulting generalized boundary is cached as `<chr_config_dir>/conus/sf_conus.gpkg` and reused on subsequent runs.
+`e00_grid.R` retrieves 2025 Census cartographic state boundaries with `tigris::states(cb = TRUE, resolution = "500k", year = 2025)`, retains the contiguous 48 states and District of Columbia, and validates and unions their geometry in WGS84 (EPSG:4326). The resulting generalized boundary is cached as `<chr_config_dir>/conus/sf_conus.gpkg` and reused on subsequent runs.
 
 The script generates all H3 cell IDs within that boundary at `int_grid_res` (currently resolution 8), removes duplicate and missing IDs, and samples up to 100,000 cells without replacement using the fixed R seed `20260904`. The sample size and seed are currently set in the script. Sampling occurs after `polygon_to_cells()` and before conversion to `sf` center points and hourly expansion. It reduces downstream processing but does not shorten the initial CONUS H3 enumeration.
 
-The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. They are saved as `output/grid/sites/sf_grid_sites_sp.qs` and expanded across each initialized 24-hour grid batch, writing `index_<start>_<end>.parquet` files and the `db_grid_index_sptmpl.qs` manifest under `output/grid/index/`. The same sampled sites are reused across all time batches. Grid-site preparation has no model dependency and can proceed alongside training. GEOS, HRRR, and GMTED extraction reuse their training-stage variable lists. Grid NLCD depends on the training NLCD schema, and grid TRI depends on the fitted training PCA recipes. NEI uses the same inventory-year mapping in both domains.
+The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. `e00_grid.R` saves the geometry as `output/grid/sites/sf_grid_sites_sp.qs` and the `site_id`, `lon`, and `lat` table as `dt_grid_sites_sp.qs` in the same directory. Its rule, `prepare_grid_sites`, has no temporal or model inputs. Extending the date range leaves these spatial objects unchanged. Introducing the new coordinate-table output causes a one-time rerun if that file is absent; the script writes both spatial outputs together.
+
+`e01_grid.R`, dispatched by `prepare_grid_time_sites`, reads that coordinate table and expands the same sites across each initialized 24-hour grid batch. It rewrites `index_<start>_<end>.parquet` files for the full requested period and saves `db_grid_index_sptmpl.qs` under `output/grid/index/`. Only `e90_merge.R` consumes these expanded site-time files. Covariate extraction uses spatial locations and temporal requests separately; the 24-hour grid and 240-hour training batch definitions remain in `a02_batch.R`.
+
+Grid GEOS and HRRR extraction reuse their training-stage variable lists. GMTED defines its own iterator from the seven statistics and configured radii. Grid NLCD depends on the training NLCD schema, and grid TRI depends on the fitted training PCA recipes. NEI uses the same inventory-year mapping in both domains.
 
 `e92_impute.R` reads compressed Parquet through DuckDB and streams decoded Arrow record batches in chunks of at most 50,000 rows, configured by `int_grid_impute_batch` in the rule. It selects the saved training identifier and predictor columns, passes predictors in training order to `beethoven::impute(fit = list_train_feat_fits)`, and preserves identifiers and observed values. The saved training factors are reused without refitting; results do not depend on the row-batch boundaries. Each completed chunk is written with `sedonadb::sd_write_parquet()` as a separate part under `output/grid/feat/impute/run_<unique-id>/`. The script saves `db_grid_feat_sptmpl.qs` only after all chunks finish, referencing only that run. `f01_base.R` reads this imputed manifest before base predictions feed `f02_meta.R`.
 
@@ -264,10 +269,10 @@ Both CV scripts project monitoring locations to CRS 5070 and use five spatial fo
 | `eta` | `0.2` | `0.05` |
 | `num_round` | `300` | `100` |
 | `subsample` | `1` | `1` |
-| `colsample_bytree` | `1` | `1` |
+| `colsample_bytree` | `0.5` | `1` |
 | `lambda` | `30` | `1` |
 
-These settings retain all available training rows and columns for each tree. The stages save 50 base and 25 meta native boosters across their five-fold repeats. Learners vary by spatial partition rather than hyperparameters in this configuration. The helper does not select a winning learner automatically, and the plotting scripts average all available meta learners equally.
+These settings retain all eligible training rows per tree. Base fits sample half the predictor columns for each tree; meta fits use all columns. The stages save 50 base and 25 meta native boosters across their five-fold repeats. Learners vary by spatial partition rather than hyperparameters in this configuration. The helper does not select a winning learner automatically, and the plotting scripts average all available meta learners equally.
 
 The fitting and prediction scripts use the exported `beethoven::fit_xgb_spark()` and `beethoven::predict_xgb_spark()` functions. Reinstall `beethoven` after changing these functions so pipeline jobs use the updated package. `fit_xgb_spark()` fits one model per supplied learner and fold, saves its native booster under `output/model/<learner>/`, and predicts assessment sites. It materializes fold predictions before releasing fold caches, stacks predictions within each learner, and writes a per-learner dataset under `data_by_model/`. Those datasets are read back and joined by `site_id` and `time` into the combined OOF dataset under `data/`. The metadata identifies learners using the `rset` field. The returned list contains prediction paths, metrics, and model metadata, saved separately by the scripts.
 
