@@ -114,6 +114,33 @@ testthat::test_that("invalid columns and batch sizes fail before streaming", {
   testthat::expect_silent(beethoven::parquet_close(db_connection))
   testthat::expect_error(beethoven::parquet_reader(db_connection))
 })
+# --- Release the query when Arrow reader creation fails -----------------------
+testthat::test_that("failed reader setup clears its query and permits retry", {
+  testthat::skip_if_not_installed("testthat", minimum_version = "3.2.0")
+  list_fixture <- fn_parquet_fixture()
+  db_connection <- beethoven::parquet_connect(list_fixture$files)
+  withr::defer(beethoven::parquet_close(db_connection))
+  db_result <- NULL
+  testthat::with_mocked_bindings(
+    testthat::expect_error(
+      beethoven::parquet_reader(db_connection, batch = 2L),
+      "fixture reader setup failure"
+    ),
+    duckdb_fetch_record_batch = function(res, chunk_size) {
+      db_result <<- res
+      testthat::expect_identical(chunk_size, 2L)
+      stop("fixture reader setup failure")
+    },
+    .package = "duckdb"
+  )
+  testthat::expect_false(DBI::dbIsValid(db_result))
+  testthat::expect_true(DBI::dbIsValid(db_connection))
+  list_reader <- beethoven::parquet_reader(db_connection, batch = 2L)
+  withr::defer(beethoven::parquet_close(list_reader))
+  testthat::expect_equal(
+    nrow(as.data.frame(list_reader$reader$read_next_batch())), 2L
+  )
+})
 # --- Release a partially consumed reader when processing fails ----------------
 testthat::test_that("reader cleanup supports an interrupted calculation", {
   list_fixture <- fn_parquet_fixture()
