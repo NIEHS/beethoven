@@ -1,6 +1,6 @@
 Package: beethoven
 Title: Building an Extensible, rEproducible, Test-driven, Harmonized, Open-source, Versioned, ENsemble model for air quality
-Version: 0.6.5
+Version: 0.7.0
 Authors@R: c(
     person("Kyle", "Messier", , "kyle.messier@nih.gov", role = c("aut", "cre"), comment = c(ORCID = "0000-0001-9508-9623")),
     person("Mitchell", "Manware", role = c("aut", "ctb"), comment = c(ORCID = "0009-0003-6440-6106")),
@@ -18,6 +18,7 @@ Imports:
   dplyr,
   sf,
   stats,
+  softImpute,
   terra,
   methods,
   data.table,
@@ -86,6 +87,6 @@ RdMacros: Rdpack
 Config/Needs/website: tidyverse/tidytemplate
 Config/testhat/edition: 3
 License: MIT + file LICENSE
-URL: https://github.com/NIEHS/beethoven, 
-https: //NIEHS.github.io/beethoven/
+URL: https://github.com/NIEHS/beethoven,
+    https://niehs.github.io/beethoven/
 Config/roxygen2/version: 8.1.1

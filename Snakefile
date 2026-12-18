@@ -11,7 +11,15 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
+        db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
+        db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+        dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
+        dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs",
+        dt_test_eval_base_csv="output/test/eval/base/dt_test_eval_base.csv",
+        dt_test_eval_meta_csv="output/test/eval/meta/dt_test_eval_meta.csv",
+        gg_train_sites_hours_sp="output/plots/gg_train_sites_hours_sp.png",
+        gg_test_meta_mean_observed="output/plots/gg_test_meta_mean_observed.png"
 
 # --- Rules ----------------------------------------------------------------------------
 include: "inst/rules/a01_initiate.smk"

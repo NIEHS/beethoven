@@ -71,4 +71,3 @@ use a separate R session.
 \seealso{
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, \code{\link[=assemble_xgb_features]{assemble_xgb_features()}}
 }
-\keyword{internal}

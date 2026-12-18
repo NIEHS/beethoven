@@ -1,17 +1,29 @@
-# --- Hourly ---------------------------------------------------------------------------
 # --- Grid -----------------------------------------------------------------------------
 rule prepare_grid_sites:
-    input:
-        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
-        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs"
-
     output:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs"
+        dt_grid_sites_sp="output/grid/sites/dt_grid_sites_sp.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"]),
         int_grid_res=lambda wildcards: config["int_grid_res"]
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e00_grid.R"
+
+# --- Hourly ---------------------------------------------------------------------------
+# --- Grid -----------------------------------------------------------------------------
+rule prepare_grid_time_sites:
+    input:
+        list_grid_index_tmpl="output/init/list_grid_index_tmpl.qs",
+        chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
+        dt_grid_sites_sp="output/grid/sites/dt_grid_sites_sp.qs"
+
+    output:
+        db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs"
 
     conda:
         "beethoven"
@@ -152,8 +164,7 @@ rule prepare_grid_feat_tri:
 rule prepare_grid_feat_gmted:
     input:
         sf_grid_sites_sp="output/grid/sites/sf_grid_sites_sp.qs",
-        list_dl_gmted="output/download/list_dl_gmted.qs",
-        list_iter_gmted="output/train/feat/list_iter_gmted.qs"
+        list_dl_gmted="output/download/list_dl_gmted.qs"
 
     output:
         db_grid_feat_gmted_sp="output/grid/feat/db_grid_feat_gmted_sp.parquet"
@@ -264,7 +275,7 @@ rule prepare_grid_feat_spacetime:
         "../scripts/e40_spacetime.R"
 
 # --- Merge ----------------------------------------------------------------------------
-rule prepare_grid_feat:
+rule prepare_grid_feat_merge:
     input:
         chr_grid_stamp_tmpl="output/init/chr_grid_stamp_tmpl.qs",
         db_grid_index_sptmpl="output/grid/index/db_grid_index_sptmpl.qs",
@@ -282,7 +293,7 @@ rule prepare_grid_feat:
         db_grid_feat_population_sp="output/grid/feat/db_grid_feat_population_sp.parquet"
 
     output:
-        db_grid_feat_sptmpl="output/grid/feat/db_grid_feat_sptmpl.qs"
+        db_grid_feat_merge_sptmpl="output/grid/feat/db_grid_feat_merge_sptmpl.qs"
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
@@ -291,6 +302,26 @@ rule prepare_grid_feat:
         "beethoven"
 
     script:
-        "../scripts/e99_merge.R"
+        "../scripts/e90_merge.R"
+
+# --- Impute ---------------------------------------------------------------------------
+rule prepare_grid_feat_impute:
+    input:
+        db_grid_feat_merge_sptmpl="output/grid/feat/db_grid_feat_merge_sptmpl.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
+        list_train_feat_fits="output/train/feat/list_train_feat_fits.qs"
+
+    output:
+        db_grid_feat_sptmpl="output/grid/feat/db_grid_feat_sptmpl.qs"
+
+    params:
+        int_grid_impute_batch=50000
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/e92_impute.R"
 
 # --------------------------------------------------------------------------------------

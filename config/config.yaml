@@ -14,7 +14,7 @@ chr_config_dir: "beethoven/beethoven/input/"
 # defined date range.
 chr_config_daterange:
   start: "2018-01-01"
-  end: "2020-01-10"
+  end: "2022-12-31"
 
 ###############################################################################
 # Number of consecutive UTC hours per batch for hourly covariate calculation

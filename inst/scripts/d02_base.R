@@ -2,11 +2,10 @@
 # Fit spark-dispatched XGBoost base learner models.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(DBI)
 library(dplyr)
 library(sparklyr)
-source("R/spark.R")
 
 ################################################################################
 # Import configured variables and inputs.
@@ -33,14 +32,14 @@ chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
 chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
-# Define and sample hyperparameter search grid; split to list.
+# Define full fitting hyperparameters for each CV repeat.
 df_base_params_grid <- data.frame(
   max_depth = rep(10L, length(list_base_cv_idx)),
   min_child_weight = 1,
   eta = 0.2,
   num_round = 300L,
   subsample = 1,
-  colsample_bytree = 1,
+  colsample_bytree = 0.5,
   lambda = 30
 )
 
@@ -74,7 +73,7 @@ chr_base_passthrough <- c(
 
 ################################################################################
 # Fit XGBoost models in Spark; collect full predictions and performance metrics.
-list_base_xgb_fit <- fit_xgb_spark(
+list_base_xgb_fit <- beethoven::fit_xgb_spark(
   master = chr_spark_master,
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),

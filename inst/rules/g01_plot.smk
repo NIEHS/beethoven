@@ -1,23 +1,40 @@
-# --- Evaluation -----------------------------------------------------------------------
-rule plot_evaluation:
+# --- Monitoring sites -----------------------------------------------------------------
+rule plot_sites:
     input:
-        list_meta_xgb_model=ancient("output/model/meta/list_meta_xgb_model.qs"),
-        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs"
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
 
     output:
-        gg_train_meta_oof_observed="output/plots/gg_train_meta_oof_observed.png"
+        gg_train_sites_hours_sp="output/plots/gg_train_sites_hours_sp.png"
 
     resources:
         plot_slot=1
-
-    params:
-        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
     conda:
         "beethoven"
 
     script:
-        "../scripts/g01_eval.R"
+        "../scripts/g01_sites.R"
+
+# --- Evaluation -----------------------------------------------------------------------
+rule plot_evaluation:
+    input:
+        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs",
+        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+        dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs"
+
+    output:
+        gg_test_meta_mean_observed="output/plots/gg_test_meta_mean_observed.png"
+
+    resources:
+        plot_slot=1
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/g02_eval.R"
 
 # --- Maps -----------------------------------------------------------------------------
 rule plot_maps:
@@ -32,14 +49,11 @@ rule plot_maps:
     resources:
         plot_slot=1
 
-    params:
-        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
-
     conda:
         "beethoven"
 
     script:
-        "../scripts/g02_map.R"
+        "../scripts/g03_map.R"
 
 # --- Time series --------------------------------------------------------------------==
 rule plot_timeseries:
@@ -52,14 +66,11 @@ rule plot_timeseries:
     resources:
         plot_slot=1
 
-    params:
-        chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
-
     conda:
         "beethoven"
 
     script:
-        "../scripts/g03_time.R"
+        "../scripts/g04_time.R"
 
 # --- Daily animation ------------------------------------------------------------------
 rule plot_daliy_animation:
@@ -80,7 +91,7 @@ rule plot_daliy_animation:
         "beethoven"
 
     script:
-        "../scripts/g04_daily.R"
+        "../scripts/g05_daily.R"
 
 # --- Hourly animation -----------------------------------------------------------------
 rule plot_hourly_animation:
@@ -101,6 +112,6 @@ rule plot_hourly_animation:
         "beethoven"
 
     script:
-        "../scripts/g05_hourly.R"
+        "../scripts/g06_hourly.R"
 
 # --------------------------------------------------------------------------------------
