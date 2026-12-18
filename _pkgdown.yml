@@ -21,6 +21,9 @@ reference:
 - title: Preprocessing and spacetime covariates
   desc: Combine feature tables, impute predictors, and calculate spacetime features.
   contents:
+  - parquet_connect
+  - parquet_reader
+  - parquet_close
   - reduce_list
   - reduce_merge
   - impute

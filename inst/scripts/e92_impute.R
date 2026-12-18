@@ -19,32 +19,13 @@ checkmate::assert_count(int_grid_impute_batch, positive = TRUE)
 ################################################################################
 # Read compressed Parquet through DuckDB and stream Arrow record batches.
 # Arrow receives decoded values, so its Parquet codec support is not required.
-db_grid_feat_connection <- DBI::dbConnect(
-  duckdb::duckdb(shared_home = FALSE),
-  dbdir = ":memory:",
-  config = list(threads = "1")
+db_grid_feat_connection <- beethoven::parquet_connect(
+  db_grid_feat_merge_sptmpl
 )
-chr_grid_feat_query <- paste0(
-  "SELECT ",
-  paste(DBI::dbQuoteIdentifier(
-    db_grid_feat_connection,
-    c(chr_train_feat_dvar, chr_train_feat_xvar)
-  ), collapse = ", "),
-  " FROM read_parquet([",
-  paste(DBI::dbQuoteString(
-    db_grid_feat_connection,
-    db_grid_feat_merge_sptmpl
-  ), collapse = ", "),
-  "], union_by_name = true)"
-)
-db_grid_feat_result <- DBI::dbSendQuery(
-  db_grid_feat_connection,
-  chr_grid_feat_query,
-  arrow = TRUE
-)
-db_grid_feat_reader_sptmpl <- duckdb::duckdb_fetch_record_batch(
-  db_grid_feat_result,
-  chunk_size = int_grid_impute_batch
+list_grid_feat_reader_sptmpl <- beethoven::parquet_reader(
+  connection = db_grid_feat_connection,
+  columns = c(chr_train_feat_dvar, chr_train_feat_xvar),
+  batch = int_grid_impute_batch
 )
 
 ################################################################################
@@ -65,7 +46,8 @@ dir.create(chr_grid_feat_impute_run_sptmpl)
 # Retain identifiers and observed predictor values.
 int_grid_batch <- 0L
 repeat {
-  db_grid_feat_batch_sptmpl <- db_grid_feat_reader_sptmpl$read_next_batch()
+  db_grid_feat_batch_sptmpl <-
+    list_grid_feat_reader_sptmpl$reader$read_next_batch()
   if (is.null(db_grid_feat_batch_sptmpl)) {
     break
   }
@@ -98,9 +80,7 @@ repeat {
   )
   gc()
 }
-db_grid_feat_reader_sptmpl$Close()
-DBI::dbClearResult(db_grid_feat_result)
-DBI::dbDisconnect(db_grid_feat_connection, shutdown = TRUE)
+beethoven::parquet_close(list_grid_feat_reader_sptmpl)
 
 ################################################################################
 # Publish only the completed run's Parquet paths for base grid prediction.
