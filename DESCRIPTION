@@ -78,7 +78,7 @@ Suggests:
   sparklyr
 Remotes:
   ropensci/chopin,
-  NIEHS/amadeus@mm-1120
+  NIEHS/amadeus
 SystemRequirements: NetCDF4, CUDA (>= 10.0)
 Encoding: UTF-8
 VignetteBuilder: knitr, rmarkdown
