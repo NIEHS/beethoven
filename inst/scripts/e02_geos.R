@@ -22,6 +22,13 @@ dyn.load(
 )
 
 ################################################################################
+# Match Sedona query partitions to the threads allocated by Snakemake.
+invisible(sedonadb::sd_collect(sedonadb::sd_sql(sprintf(
+  "SET datafusion.execution.target_partitions = %d",
+  as.integer(snakemake@threads)
+))))
+
+################################################################################
 # Extract and join GEOS variables within each initialized time batch.
 list_grid_feat_geos_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),

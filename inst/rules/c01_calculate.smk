@@ -47,6 +47,8 @@ rule prepare_train_feat_geos:
         db_train_feat_geos_sptmpl="output/train/feat/db_train_feat_geos_sptmpl.qs",
         list_iter_geos="output/train/feat/list_iter_geos.qs"
 
+    threads: 100
+
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
@@ -66,6 +68,8 @@ rule prepare_train_feat_hrrr:
     output:
         db_train_feat_hrrr_sptmpl="output/train/feat/db_train_feat_hrrr_sptmpl.qs",
         list_iter_hrrr="output/train/feat/list_iter_hrrr.qs"
+
+    threads: 100
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])

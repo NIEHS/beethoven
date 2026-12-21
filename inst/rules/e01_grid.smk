@@ -43,6 +43,8 @@ rule prepare_grid_feat_geos:
     output:
         db_grid_feat_geos_sptmpl="output/grid/feat/db_grid_feat_geos_sptmpl.qs"
 
+    threads: 100
+
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])
 
@@ -64,7 +66,7 @@ rule prepare_grid_feat_hrrr:
     output:
         db_grid_feat_hrrr_sptmpl="output/grid/feat/db_grid_feat_hrrr_sptmpl.qs"
 
-    threads: 24
+    threads: 100
 
     params:
         chr_config_dir=os.path.join(os.environ["HOME"], config["chr_config_dir"])

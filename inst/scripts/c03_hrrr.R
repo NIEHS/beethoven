@@ -75,7 +75,7 @@ list_iter_hrrr <- split(df_iter_hrrr, seq_len(nrow(df_iter_hrrr)))
 
 ################################################################################
 # Extract and join HRRR variables within each scheduled task.
-int_ndaemons <- 100L
+int_ndaemons <- as.integer(snakemake@threads)
 list_train_feat_hrrr_sptmpl <- lapply(
   seq_along(list_train_feat_schedule_daily_tmpl),
   function(int_i) {

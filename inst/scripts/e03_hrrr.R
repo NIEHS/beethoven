@@ -27,6 +27,13 @@ Sys.setenv(
 )
 
 ################################################################################
+# Match Sedona query partitions to the threads allocated by Snakemake.
+invisible(sedonadb::sd_collect(sedonadb::sd_sql(sprintf(
+  "SET datafusion.execution.target_partitions = %d",
+  as.integer(snakemake@threads)
+))))
+
+################################################################################
 # Bypass expensive per-row timestamp validation.
 utils::assignInNamespace(
   x = "calc_check_time",
@@ -40,7 +47,11 @@ df_hrrr_metadata <- amadeus:::metadata_hrrr(accumulation = 1L)
 
 ################################################################################
 # Extract and join HRRR variables within each initialized time batch.
-int_ndaemons <- as.integer(snakemake@threads)
+# Bound the extraction pool by the largest batch's requested hourly layers.
+int_ndaemons <- min(
+  as.integer(snakemake@threads),
+  max(lengths(list_grid_index_tmpl))
+)
 mirai::daemons(int_ndaemons)
 list_grid_feat_hrrr_sptmpl <- lapply(
   seq_along(list_grid_index_tmpl),
