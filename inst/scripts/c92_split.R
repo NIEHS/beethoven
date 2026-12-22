@@ -8,14 +8,14 @@ library(beethoven)
 ################################################################################
 # Import configured variables and inputs.
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
-db_train_feat_merge_sptmpl <- qs2::qs_read(snakemake@input[[
-  "db_train_feat_merge_sptmpl"
+db_train_feat_impute_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_impute_sptmpl"
 ]])
 
 ################################################################################
 # Import full covariate set.
-dt_train_feat_merge_sptmpl <- sedonadb::sd_read_parquet(
-  db_train_feat_merge_sptmpl
+dt_train_feat_impute_sptmpl <- sedonadb::sd_read_parquet(
+  db_train_feat_impute_sptmpl
 ) |>
   sedonadb::sd_collect() |>
   data.table::data.table()
@@ -63,7 +63,7 @@ checkmate::assert_character(
 
 ################################################################################
 # Write training data to .parquet files.
-dt_train_feat_split_sptmpl <- dt_train_feat_merge_sptmpl |>
+dt_train_feat_split_sptmpl <- dt_train_feat_impute_sptmpl |>
   dplyr::filter(site_id %in% sf_train_sites_split_sp$site_id)
 chr_train_feat_split_sptmpl <- "output/train/feat/split"
 dir.create(chr_train_feat_split_sptmpl, recursive = TRUE, showWarnings = FALSE)
@@ -84,7 +84,7 @@ db_train_feat_split_sptmpl <- list.files(
 
 ################################################################################
 # Write testing data to .parquet files.
-dt_test_feat_split_sptmpl <- dt_train_feat_merge_sptmpl |>
+dt_test_feat_split_sptmpl <- dt_train_feat_impute_sptmpl |>
   dplyr::filter(site_id %in% sf_test_sites_split_sp$site_id)
 chr_test_feat_split_sptmpl <- "output/test/feat/split"
 dir.create(chr_test_feat_split_sptmpl, recursive = TRUE, showWarnings = FALSE)

@@ -9,7 +9,9 @@ library(sparklyr)
 
 ################################################################################
 # Import configured variables and inputs.
-db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[["db_train_feat_sptmpl"]])
+db_train_feat_split_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_split_sptmpl"
+]])
 list_base_params_static <- qs2::qs_read(snakemake@input[[
   "list_base_params_static"
 ]])
@@ -78,7 +80,7 @@ list_base_xgb_fit <- beethoven::fit_xgb_spark(
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),
   database = "duckdb",
-  input = db_train_feat_sptmpl,
+  input = db_train_feat_split_sptmpl,
   pred = "output/train/pred/base/oof/data/",
   model = "output/model/base/",
   rset = list_base_cv_idx,

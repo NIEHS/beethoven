@@ -1,12 +1,12 @@
 ################################################################################
-# Predict and evaluate at permanently withheld monitoring sites.
+# Predict and evaluate at monitoring sites withheld from model fitting.
 
 ################################################################################
 # Load libraries.
 library(beethoven)
 
 ################################################################################
-# Read test features, split membership, and training preprocessing artifacts.
+# Read test features, split membership, variable names, and fitted models.
 db_test_feat_split_sptmpl <- qs2::qs_read(
   snakemake@input[["db_test_feat_split_sptmpl"]]
 )
@@ -16,9 +16,6 @@ sf_test_sites_split_sp <- qs2::qs_read(
 chr_train_feat_xvar <- qs2::qs_read(snakemake@input[["chr_train_feat_xvar"]])
 chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
 chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])
-list_train_feat_fits <- qs2::qs_read(
-  snakemake@input[["list_train_feat_fits"]]
-)
 list_base_xgb_model <- qs2::qs_read(snakemake@input[["list_base_xgb_model"]])
 list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
 
@@ -40,44 +37,28 @@ data.table::set(
 )
 
 ################################################################################
-# Impute withheld predictors using the saved training column factors.
-list_test_feat_impute_sptmpl <- beethoven::impute(
-  as.matrix(dt_test_feat_split_sptmpl[, chr_train_feat_xvar, with = FALSE]),
-  fit = list_train_feat_fits
-)
-data.table::set(
-  dt_test_feat_split_sptmpl,
-  j = chr_train_feat_xvar,
-  value = data.table::as.data.table(list_test_feat_impute_sptmpl$imputed)
-)
-
-################################################################################
 # Write the prepared test features and publish only this run's Parquet paths.
-chr_test_feat_impute_sptmpl <- file.path(
+chr_test_feat_data_sptmpl <- file.path(
   dirname(snakemake@output[["db_test_feat_sptmpl"]]),
-  "impute"
+  "data"
 )
-dir.create(chr_test_feat_impute_sptmpl, recursive = TRUE, showWarnings = FALSE)
-chr_test_feat_impute_run_sptmpl <- tempfile(
+dir.create(chr_test_feat_data_sptmpl, recursive = TRUE, showWarnings = FALSE)
+chr_test_feat_data_run_sptmpl <- tempfile(
   "run_",
-  tmpdir = chr_test_feat_impute_sptmpl
+  tmpdir = chr_test_feat_data_sptmpl
 )
 sedonadb::sd_write_parquet(
   dt_test_feat_split_sptmpl,
-  chr_test_feat_impute_run_sptmpl,
+  chr_test_feat_data_run_sptmpl,
   single_file_output = FALSE
 )
 db_test_feat_sptmpl <- list.files(
-  chr_test_feat_impute_run_sptmpl,
+  chr_test_feat_data_run_sptmpl,
   full.names = TRUE,
   pattern = "\\.parquet$"
 )
 qs2::qs_save(db_test_feat_sptmpl, snakemake@output[["db_test_feat_sptmpl"]])
-rm(
-  dt_test_feat_split_sptmpl,
-  list_test_feat_impute_sptmpl,
-  list_train_feat_fits
-)
+rm(dt_test_feat_split_sptmpl)
 gc()
 
 ################################################################################

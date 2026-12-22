@@ -8,8 +8,8 @@ library(sedonadb)
 
 ################################################################################
 # Import configured variables and inputs.
-db_train_feat_sptmpl <- qs2::qs_read(snakemake@input[[
-  "db_train_feat_sptmpl"
+db_train_feat_split_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_split_sptmpl"
 ]])
 chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
 chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])

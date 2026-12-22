@@ -309,11 +309,29 @@ rule prepare_train_feat_merge:
     script:
         "../scripts/c90_merge.R"
 
+# --- Impute ---------------------------------------------------------------------------
+rule prepare_train_feat_impute:
+    input:
+        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
+
+    output:
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
+        list_train_feat_fits="output/train/feat/list_train_feat_fits.qs",
+        db_train_feat_impute_sptmpl="output/train/feat/db_train_feat_impute_sptmpl.qs"
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/c91_impute.R"
+
 # --- Split ----------------------------------------------------------------------------
 rule prepare_train_feat_split:
     input:
-        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
-        db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
+        db_train_feat_impute_sptmpl="output/train/feat/db_train_feat_impute_sptmpl.qs",
+        sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs"
 
     output:
         db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
@@ -325,24 +343,6 @@ rule prepare_train_feat_split:
         "beethoven"
 
     script:
-        "../scripts/c91_split.R"
-
-# --- Impute ---------------------------------------------------------------------------
-rule prepare_train_feat_impute:
-    input:
-        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
-
-    output:
-        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
-        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
-        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-        list_train_feat_fits="output/train/feat/list_train_feat_fits.qs",
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs"
-
-    conda:
-        "beethoven"
-
-    script:
-        "../scripts/c92_impute.R"
+        "../scripts/c92_split.R"
 
 # --------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@ rule prepare_base_cv:
         chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
         chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs",
+        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
         sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs"
 
     output:
@@ -22,7 +22,7 @@ rule prepare_base_cv:
 
 rule fit_base:
     input:
-        db_train_feat_sptmpl="output/train/feat/db_train_feat_sptmpl.qs",
+        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
         list_base_params_static="output/cv/base/list_base_params_static.qs",
         list_base_cv_idx="output/cv/base/list_base_cv_idx.qs"
 
@@ -80,7 +80,6 @@ rule fit_evaluation:
         chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
         chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-        list_train_feat_fits="output/train/feat/list_train_feat_fits.qs",
         list_base_xgb_model="output/model/base/list_base_xgb_model.qs",
         list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
 

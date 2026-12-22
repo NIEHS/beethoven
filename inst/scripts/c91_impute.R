@@ -7,14 +7,14 @@ library(beethoven)
 
 ################################################################################
 # Import configured variables and inputs.
-db_train_feat_split_sptmpl <- qs2::qs_read(snakemake@input[[
-  "db_train_feat_split_sptmpl"
+db_train_feat_merge_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_merge_sptmpl"
 ]])
 
 ################################################################################
 # Import full covariate set for missing data imputation.
-dt_train_feat_split_sptmpl <- sedonadb::sd_read_parquet(
-  db_train_feat_split_sptmpl
+dt_train_feat_merge_sptmpl <- sedonadb::sd_read_parquet(
+  db_train_feat_merge_sptmpl
 ) |>
   sedonadb::sd_collect() |>
   data.table::data.table()
@@ -24,26 +24,26 @@ dt_train_feat_split_sptmpl <- sedonadb::sd_read_parquet(
 chr_train_feat_yvar <- "Sample_Measurement"
 chr_train_feat_dvar <- c("site_id", "time")
 chr_train_feat_xvar <- setdiff(
-  names(dt_train_feat_split_sptmpl),
+  names(dt_train_feat_merge_sptmpl),
   c(chr_train_feat_dvar, chr_train_feat_yvar, "level")
 )
 
 ################################################################################
 # Convert feature variables to matrix.
-mat_train_feat_split_sptmpl <- as.matrix(
-  dt_train_feat_split_sptmpl[, chr_train_feat_xvar, with = FALSE]
+mat_train_feat_merge_sptmpl <- as.matrix(
+  dt_train_feat_merge_sptmpl[, chr_train_feat_xvar, with = FALSE]
 )
 
 ################################################################################
 # Impute missing (flagged NA values) in feature variables.
 list_train_feat_impute_sptmpl <- beethoven::impute(
-  mat_train_feat_split_sptmpl,
+  mat_train_feat_merge_sptmpl,
   trace.it = TRUE,
   type = "svd"
 )
 list_train_feat_fits <- list_train_feat_impute_sptmpl$fit
 mat_train_feat_impute_sptmpl <- list_train_feat_impute_sptmpl$imputed
-dt_train_feat_impute_sptmpl <- data.table::copy(dt_train_feat_split_sptmpl)
+dt_train_feat_impute_sptmpl <- data.table::copy(dt_train_feat_merge_sptmpl)
 dt_train_feat_impute_sptmpl[,
   (chr_train_feat_xvar) := data.table::as.data.table(
     mat_train_feat_impute_sptmpl
@@ -63,7 +63,7 @@ sedonadb::sd_write_parquet(
   chr_train_feat_impute_run_sptmpl,
   single_file_output = FALSE
 )
-db_train_feat_sptmpl <- list.files(
+db_train_feat_impute_sptmpl <- list.files(
   chr_train_feat_impute_run_sptmpl,
   full.names = TRUE,
   pattern = "\\.parquet$"
@@ -75,6 +75,6 @@ qs2::qs_save(chr_train_feat_dvar, snakemake@output[["chr_train_feat_dvar"]])
 qs2::qs_save(chr_train_feat_xvar, snakemake@output[["chr_train_feat_xvar"]])
 qs2::qs_save(list_train_feat_fits, snakemake@output[["list_train_feat_fits"]])
 qs2::qs_save(
-  db_train_feat_sptmpl,
-  snakemake@output[["db_train_feat_sptmpl"]]
+  db_train_feat_impute_sptmpl,
+  snakemake@output[["db_train_feat_impute_sptmpl"]]
 )
