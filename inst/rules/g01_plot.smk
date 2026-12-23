@@ -2,10 +2,13 @@
 rule plot_sites:
     input:
         sf_train_sites_sp="output/train/sites/sf_train_sites_sp.qs",
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs",
+        sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",
         db_train_feat_merge_sptmpl="output/train/feat/db_train_feat_merge_sptmpl.qs"
 
     output:
-        gg_train_sites_hours_sp="output/plots/gg_train_sites_hours_sp.png"
+        gg_train_sites_hours_sp="output/plots/gg_train_sites_hours_sp.png",
+        gg_train_sites_split_sp="output/plots/gg_train_sites_split_sp.png"
 
     resources:
         plot_slot=1

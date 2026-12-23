@@ -56,14 +56,14 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | grid | `e` | `prepare_grid_feat_impute` | `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing the current `output/grid/feat/impute/run_*/` dataset. |
 | predict | `f` | `predict_grid_base` | `output/grid/pred/base/mean/db_grid_pred_base_mean_sptmpl.qs`. |
 | predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`. |
-| plot | `g` | `plot_sites` | Monitoring-site coverage map `output/plots/gg_train_sites_hours_sp.png`, colored by distinct site-hours in the full merged dataset. |
+| plot | `g` | `plot_sites` | Monitoring-site coverage map `output/plots/gg_train_sites_hours_sp.png`, colored by distinct site-hours in the full merged dataset, and train/test map `output/plots/gg_train_sites_split_sp.png`. |
 | plot | `g` | `plot_evaluation` | Withheld-site meta evaluation plot `output/plots/gg_test_meta_mean_observed.png`. |
 | plot | `g` | `plot_maps` | Ensemble and per-learner grid mean PNGs under `output/plots/`. |
 | plot | `g` | `plot_timeseries` | Hourly ensemble time-series PNG under `output/plots/`. |
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` currently requests the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours map from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce five PNGs and two GIFs.
+`rule all` currently requests the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours and train/test split maps from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce six PNGs and two GIFs.
 
 ## Dependencies and file tracking
 
@@ -89,7 +89,7 @@ Grid GEOS and HRRR extraction depend on the training scripts' `list_iter_*` outp
 
 Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations. The training TRI recipe file is an explicit rule output and grid TRI input, so updating it schedules the grid transformation again. Deleting Parquet files without invalidating or forcing their manifest-producing rule does not schedule reconstruction automatically; see [tracking and referenced data](../../output/README.md#tracking-and-referenced-data).
 
-`plot_sites` depends on the full AQS site geometry and merged feature manifest, so it can run after merging without waiting for the split, imputation, or model fitting. Its output is included in `rule all`, and it counts each site/time combination once.
+`plot_sites` depends on the full AQS site geometry, merged feature manifest, and both split-site geometry files. It runs after the site split and has no model-fitting dependencies. Both maps are included in `rule all`. The site-hours map counts each site/time combination once; the split map shows training and test sites with distinct colors and shapes and reports their counts.
 
 `plot_evaluation` depends on the withheld meta prediction manifest and metrics from `fit_evaluation`, the withheld feature manifest containing observations, and model metadata. It joins observations by site/time and labels panels with the saved full-test metrics. The four grid-plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
 

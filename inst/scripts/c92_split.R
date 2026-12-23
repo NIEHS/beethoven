@@ -32,7 +32,7 @@ sf_train_sites_5070_sp <- sf::st_transform(
 set.seed(20260904)
 rset_train_sites_split_sp <- spatialsample::spatial_block_cv(
   sf_train_sites_5070_sp,
-  v = 5L,
+  v = 20L,
   repeats = 1L,
   cellsize = 100000,
   square = TRUE,

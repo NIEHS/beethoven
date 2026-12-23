@@ -9,6 +9,12 @@ library(sf)
 ################################################################################
 # Import configured variables and inputs.
 sf_train_sites_sp <- qs2::qs_read(snakemake@input[["sf_train_sites_sp"]])
+sf_train_sites_split_sp <- qs2::qs_read(snakemake@input[[
+  "sf_train_sites_split_sp"
+]])
+sf_test_sites_split_sp <- qs2::qs_read(snakemake@input[[
+  "sf_test_sites_split_sp"
+]])
 db_train_feat_merge_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_merge_sptmpl"
 ]])
@@ -91,7 +97,50 @@ plot_train_sites_hours_sp <- ggplot2::ggplot() +
   )
 
 ################################################################################
-# Save the map to its declared output.
+# Combine the site sets, drawing test sites after training sites.
+sf_sites_split_sp <- dplyr::bind_rows(
+  dplyr::mutate(sf_train_sites_split_sp, partition = "Training"),
+  dplyr::mutate(sf_test_sites_split_sp, partition = "Test")
+) |>
+  sf::st_transform(crs = 5070L)
+
+################################################################################
+# Map training and test sites with state boundaries and a shared legend.
+plot_train_sites_split_sp <- ggplot2::ggplot() +
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = "white",
+    colour = "black",
+    linewidth = 0.25
+  ) +
+  ggplot2::geom_sf(
+    data = sf_sites_split_sp,
+    ggplot2::aes(colour = .data$partition, shape = .data$partition),
+    size = 1.5,
+    alpha = 0.8
+  ) +
+  ggplot2::scale_colour_manual(
+    name = "AQS sites",
+    values = c(Training = "#0072B2", Test = "#D55E00"),
+    breaks = c("Training", "Test")
+  ) +
+  ggplot2::scale_shape_manual(
+    name = "AQS sites",
+    values = c(Training = 16L, Test = 17L),
+    breaks = c("Training", "Test")
+  ) +
+  ggplot2::coord_sf(
+    crs = sf::st_crs(sf_conus),
+    xlim = sf::st_bbox(sf_conus)[c("xmin", "xmax")],
+    ylim = sf::st_bbox(sf_conus)[c("ymin", "ymax")],
+    datum = NA,
+    expand = FALSE
+  ) +
+  ggplot2::theme_void() +
+  ggplot2::theme(legend.position = "bottom")
+
+################################################################################
+# Save the maps to their declared outputs.
 dir.create(
   dirname(snakemake@output[["gg_train_sites_hours_sp"]]),
   recursive = TRUE,
@@ -100,6 +149,21 @@ dir.create(
 ggplot2::ggsave(
   filename = snakemake@output[["gg_train_sites_hours_sp"]],
   plot = plot_train_sites_hours_sp,
+  device = ragg::agg_png,
+  width = 12,
+  height = 7,
+  units = "in",
+  dpi = 150,
+  bg = "white"
+)
+dir.create(
+  dirname(snakemake@output[["gg_train_sites_split_sp"]]),
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+ggplot2::ggsave(
+  filename = snakemake@output[["gg_train_sites_split_sp"]],
+  plot = plot_train_sites_split_sp,
   device = ragg::agg_png,
   width = 12,
   height = 7,
