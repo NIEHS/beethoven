@@ -125,7 +125,7 @@ plot_train_sites_split_sp <- ggplot2::ggplot() +
     breaks = c("Training", "Test")
   ) +
   ggplot2::scale_shape_manual(
-    name = "AQS sites",
+    name = "U.S. EPA AQS monitor location",
     values = c(Training = 16L, Test = 17L),
     breaks = c("Training", "Test")
   ) +
@@ -137,7 +137,7 @@ plot_train_sites_split_sp <- ggplot2::ggplot() +
     expand = FALSE
   ) +
   ggplot2::theme_void() +
-  ggplot2::theme(legend.position = "bottom")
+  ggplot2::theme(legend.position = "right")
 
 ################################################################################
 # Save the maps to their declared outputs.

@@ -1216,6 +1216,7 @@ predict_xgb_spark <- function(
   )
   config_base[["spark.executorEnv.OMP_DYNAMIC"]] <- "FALSE"
   config_base[["sparklyr.shell.driver-memory"]] <- "8g"
+  config_base[["spark.executor.extraJavaOptions"]] <- "-Xss4m"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
   # Do not reuse or disconnect a connection owned by the caller.
@@ -1317,7 +1318,8 @@ predict_xgb_spark <- function(
         sprk_summary
       ) |>
         sparklyr::invoke("setFeaturesCol", "features") |>
-        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]])
+        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]]) |>
+        sparklyr::invoke("setInferBatchSize", 1024L)
       # ------------------------------------------------------------------------
       # Keep predictions and identifiers together throughout averaging.
       tbl_grid_pred <- sparklyr::invoke(
@@ -1345,7 +1347,7 @@ predict_xgb_spark <- function(
     ))
   # ----------------------------------------------------------------------------
   # Persist full-grid predictions and return paths for the next workflow step.
-  message("Writing grid predictions to Parquet...")
+  message("Writing predictions to Parquet...")
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
   pred <- normalizePath(pred, mustWork = TRUE)
   sparklyr::spark_write_parquet(tbl_grid_pred, path = pred, mode = "overwrite")
