@@ -34,6 +34,7 @@ reference:
 - title: Model fitting, prediction, and evaluation
   desc: Configure Spark and fit, predict, and evaluate base and meta learners.
   contents:
+  - assert_cv_folds
   - spark_environment
   - assemble_xgb_features
   - fit_xgb_spark

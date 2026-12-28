@@ -42,6 +42,7 @@ stage_colors = {
     "prepare_train_": "#009E73",  # Green
     "prepare_grid_": "#56B4E9",   # Sky blue
     "prepare_": "#666666",        # Gray (other preparation, including CV)
+    "cv_": "#666666",             # Gray (outer/inner CV)
     "fit_": "#E69F00",            # Orange
     "predict_": "#D55E00",        # Vermilion
     "plot_": "#882255",           # Wine
@@ -61,6 +62,7 @@ display_stages = (
     "download_",
     "prepare_train_",
     "prepare_",
+    "cv_",
     "fit_",
     "prepare_grid_",
     "predict_",

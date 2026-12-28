@@ -42,7 +42,8 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | train | `c` | `prepare_train_feat_merge` | `output/train/feat/db_train_feat_merge_sptmpl.qs`, referencing merged batches under `output/train/feat/merge/`. |
 | train | `c` | `prepare_train_feat_split` | Separate training/test feature manifests and site objects under `output/{train,test}/feat/` and `output/{train,test}/sites/`. |
 | train | `c` | `prepare_train_feat_impute` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing the current `output/train/feat/impute/run_*/` dataset; variable-name objects and `list_train_feat_fits.qs` under `output/train/feat/`. |
-| model | `d` | `prepare_outer_cv` | Outer-fold site indices and parameters under `output/cv/outer/`, currently consumed by `plot_sites`. |
+| model | `d` | `prepare_outer_cv` | Outer-fold site indices and parameters under `output/cv/outer/`, consumed by `prepare_inner_cv` and `plot_sites`. |
+| model | `d` | `prepare_inner_cv` | Inner-fold site indices nested by outer fold in `output/cv/inner/list_inner_cv_idx.qs`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
 | model | `d` | `fit_evaluation` | Withheld feature and base/meta prediction manifests under `output/test/feat/` and `output/test/pred/{base,meta}/mean/`; QS/CSV evaluation tables under `output/test/eval/{base,meta}/`. |
@@ -64,9 +65,11 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` currently requests the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours, train/test split, and outer-fold maps from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation, outer-fold preparation, and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce seven PNGs and two GIFs.
+`rule all` currently requests the inner-fold indices from `prepare_inner_cv`, the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours, train/test split, and outer-fold maps from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation, outer-fold preparation, and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce seven PNGs and two GIFs.
 
 ## Dependencies and file tracking
+
+`prepare_inner_cv` runs `d02_inner.R` using the outer-fold parameters and indices from `prepare_outer_cv` and the retained training-site geometry. It creates four inner folds per outer analysis set with the configured 50 km buffer. Both fold scripts use `beethoven::assert_cv_folds()`; inner checks permit analysis exclusions caused by buffering. Reinstall the package after changing this helper. The nested fold artifacts are included in the default endpoint, while the existing base/meta fitting rules retain their original CV inputs.
 
 `initiate_calendar` declares `config/config.yaml` as `input.chr_config_file` and passes the configured start/end dates through `params`. Updating the YAML can trigger initialization through the file dependency even when prior parameter metadata is missing. Any YAML edit can cause this, including unrelated settings; downstream task and cache checks determine which calculations are reused.
 

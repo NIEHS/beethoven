@@ -11,6 +11,7 @@ print(
 # --- Endpoint -------------------------------------------------------------------------
 rule all:
     input:
+        list_inner_cv_idx="output/cv/inner/list_inner_cv_idx.qs",
         db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
         db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
         db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",

@@ -1,5 +1,5 @@
 # --- Outer folds ----------------------------------------------------------------------
-rule prepare_outer_cv:
+rule cv_outer:
     input:
         chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
@@ -16,6 +16,22 @@ rule prepare_outer_cv:
 
     script:
         "../scripts/d01_outer.R"
+
+# --- Inner folds ----------------------------------------------------------------------
+rule cv_inner:
+    input:
+        list_base_params_static="output/cv/outer/list_base_params_static.qs",
+        list_outer_cv_idx="output/cv/outer/list_outer_cv_idx.qs",
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs"
+
+    output:
+        list_inner_cv_idx="output/cv/inner/list_inner_cv_idx.qs"
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/d02_inner.R"
 
 # --- Base learners --------------------------------------------------------------------
 rule prepare_base_cv:

@@ -4,7 +4,6 @@
 ################################################################################
 # Load libraries and source local functions.
 library(beethoven)
-library(sedonadb)
 
 ################################################################################
 # Import configured variables and inputs.
@@ -66,60 +65,12 @@ list_outer_cv_idx <- stats::setNames(
 )
 
 ################################################################################
-# Check complete and disjoint site membership within each outer fold.
-chr_outer_sites <- sf_train_sites_split_sp$site_id
-checkmate::assert_character(
-  chr_outer_sites,
-  any.missing = FALSE,
-  unique = TRUE,
-  min.len = 1L
+# Check complete outer-fold coverage and disjoint site membership.
+beethoven::assert_cv_folds(
+  folds = list_outer_cv_idx,
+  sites = sf_train_sites_split_sp$site_id,
+  v = list_base_params_static$k
 )
-checkmate::assert_list(
-  list_outer_cv_idx,
-  types = "list",
-  len = list_base_params_static$k
-)
-for (k in list_outer_cv_idx) {
-  checkmate::assert_character(
-    k$analysis,
-    any.missing = FALSE,
-    unique = TRUE,
-    min.len = 1L
-  )
-  checkmate::assert_character(
-    k$assessment,
-    any.missing = FALSE,
-    unique = TRUE,
-    min.len = 1L
-  )
-  checkmate::assert_disjunct(k$analysis, k$assessment)
-  checkmate::assert_set_equal(c(k$analysis, k$assessment), chr_outer_sites)
-}
-
-################################################################################
-# Check one assessment and K - 1 analysis appearances per training site.
-chr_outer_analysis <- unlist(
-  lapply(list_outer_cv_idx, "[[", "analysis"),
-  use.names = FALSE
-)
-chr_outer_assessment <- unlist(
-  lapply(list_outer_cv_idx, "[[", "assessment"),
-  use.names = FALSE
-)
-int_outer_analysis_count <- tabulate(
-  match(chr_outer_analysis, chr_outer_sites),
-  nbins = length(chr_outer_sites)
-)
-int_outer_assessment_count <- tabulate(
-  match(chr_outer_assessment, chr_outer_sites),
-  nbins = length(chr_outer_sites)
-)
-checkmate::assert_integer(
-  int_outer_analysis_count,
-  lower = list_base_params_static$k - 1L,
-  upper = list_base_params_static$k - 1L
-)
-checkmate::assert_integer(int_outer_assessment_count, lower = 1L, upper = 1L)
 
 ################################################################################
 # Save outer-fold parameters and site indices separately from fitted-model CV.

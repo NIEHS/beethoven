@@ -99,6 +99,8 @@ CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`. Internal
 
 The old shared `chr_init_index_tmpl.qs`, `list_init_index_tmpl.qs`, `list_init_stamp_tmpl.qs`, and `chr_init_stamp_tmpl.qs` are no longer produced or consumed by the current rules.
 
+Nested CV preparation saves `list_base_params_static.qs` and `list_outer_cv_idx.qs` under `output/cv/outer/`, followed by `list_inner_cv_idx.qs` under `output/cv/inner/`. The inner list is indexed first by outer fold and then by inner fold; each inner fold contains `analysis` and `assessment` site IDs from its outer analysis set. These artifacts are separate from the existing `output/cv/{base,meta}/` objects used for model fitting.
+
 ## Directory layout
 
 ```text
@@ -179,7 +181,7 @@ output/
 │       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
 │       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
-├── cv/{base,meta,outer}/       # Fitting CV indices and separate outer-fold indices
+├── cv/{base,meta,outer,inner}/  # Fitting CV indices and separate nested CV indices
 ├── eval/{base,meta}/           # Internal CV fold evaluation tables
 └── plots/                      # Seven PNGs and two GIFs declared by g01_plot.smk
 ```
