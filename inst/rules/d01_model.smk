@@ -1,3 +1,22 @@
+# --- Outer folds ----------------------------------------------------------------------
+rule prepare_outer_cv:
+    input:
+        chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
+        chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
+        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
+        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs"
+
+    output:
+        list_base_params_static="output/cv/outer/list_base_params_static.qs",
+        list_outer_cv_idx="output/cv/outer/list_outer_cv_idx.qs"
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/d01_outer.R"
+
 # --- Base learners --------------------------------------------------------------------
 rule prepare_base_cv:
     input:

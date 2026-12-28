@@ -42,6 +42,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | train | `c` | `prepare_train_feat_merge` | `output/train/feat/db_train_feat_merge_sptmpl.qs`, referencing merged batches under `output/train/feat/merge/`. |
 | train | `c` | `prepare_train_feat_split` | Separate training/test feature manifests and site objects under `output/{train,test}/feat/` and `output/{train,test}/sites/`. |
 | train | `c` | `prepare_train_feat_impute` | `output/train/feat/db_train_feat_sptmpl.qs`, referencing the current `output/train/feat/impute/run_*/` dataset; variable-name objects and `list_train_feat_fits.qs` under `output/train/feat/`. |
+| model | `d` | `prepare_outer_cv` | Outer-fold site indices and parameters under `output/cv/outer/`, currently consumed by `plot_sites`. |
 | model | `d` | `prepare_base_cv`, `prepare_meta_cv` | CV indices under `output/cv/{base,meta}/`; shared parameters under `output/cv/base/`. |
 | model | `d` | `fit_base`, `fit_meta` | OOF predictions under `output/train/pred/{base,meta}/oof/`, models under `output/model/{base,meta}/`, and metrics under `output/eval/{base,meta}/`. |
 | model | `d` | `fit_evaluation` | Withheld feature and base/meta prediction manifests under `output/test/feat/` and `output/test/pred/{base,meta}/mean/`; QS/CSV evaluation tables under `output/test/eval/{base,meta}/`. |
@@ -56,14 +57,14 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | grid | `e` | `prepare_grid_feat_impute` | `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing the current `output/grid/feat/impute/run_*/` dataset. |
 | predict | `f` | `predict_grid_base` | `output/grid/pred/base/mean/db_grid_pred_base_mean_sptmpl.qs`. |
 | predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`. |
-| plot | `g` | `plot_sites` | Monitoring-site coverage map `output/plots/gg_train_sites_hours_sp.png`, colored by distinct site-hours in the full merged dataset, and train/test map `output/plots/gg_train_sites_split_sp.png`. |
+| plot | `g` | `plot_sites` | Site-hours map `gg_train_sites_hours_sp.png`, train/test map `gg_train_sites_split_sp.png`, and outer-fold map `gg_train_sites_outer_cv_sp.png`, all under `output/plots/`. |
 | plot | `g` | `plot_evaluation` | Withheld-site meta evaluation plot `output/plots/gg_test_meta_mean_observed.png`. |
 | plot | `g` | `plot_maps` | Ensemble and per-learner grid mean PNGs under `output/plots/`. |
 | plot | `g` | `plot_timeseries` | Hourly ensemble time-series PNG under `output/plots/`. |
 | plot | `g` | `plot_daliy_animation` | `output/plots/gg_grid_meta_daily.gif`, covering June–September 2018. |
 | plot | `g` | `plot_hourly_animation` | `output/plots/gg_grid_meta_hourly.gif`, covering August 2018. |
 
-`rule all` currently requests the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours and train/test split maps from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce six PNGs and two GIFs.
+`rule all` currently requests the withheld-site features, predictions, and metrics produced by `fit_evaluation`, together with the site-hours, train/test split, and outer-fold maps from `plot_sites` and evaluation plot from `plot_evaluation`. Their dependencies include training preparation, outer-fold preparation, and both fitting stages. Grid preparation, prediction, and grid plotting targets remain available explicitly. The six plotting rules together produce seven PNGs and two GIFs.
 
 ## Dependencies and file tracking
 
@@ -89,7 +90,7 @@ Grid GEOS and HRRR extraction depend on the training scripts' `list_iter_*` outp
 
 Rules declare each single-file static Parquet output directly. For datasets handed off through `.qs` manifests, the referenced batch Parquet files remain script-managed outputs; native model files are also written without separate output declarations. The training TRI recipe file is an explicit rule output and grid TRI input, so updating it schedules the grid transformation again. Deleting Parquet files without invalidating or forcing their manifest-producing rule does not schedule reconstruction automatically; see [tracking and referenced data](../../output/README.md#tracking-and-referenced-data).
 
-`plot_sites` depends on the full AQS site geometry, merged feature manifest, and both split-site geometry files. It runs after the site split and has no model-fitting dependencies. Both maps are included in `rule all`. The site-hours map counts each site/time combination once; the split map shows training and test sites with distinct colors and shapes and reports their counts.
+`plot_sites` depends on the full AQS site geometry, merged feature manifest, both split-site geometry files, and `list_outer_cv_idx.qs` from `prepare_outer_cv`. All three maps are included in `rule all`. The site-hours map counts each site/time combination once; the split map distinguishes training and test sites; the outer-fold map shows analysis and assessment sites with counts in each panel. Outer-fold preparation writes to `output/cv/outer/` and has no model-fitting dependencies. The existing base/meta fitting rules continue to use their original CV inputs.
 
 `plot_evaluation` depends on the withheld meta prediction manifest and metrics from `fit_evaluation`, the withheld feature manifest containing observations, and model metadata. It joins observations by site/time and labels panels with the saved full-test metrics. The four grid-plotting rules depend on grid meta predictions; maps and both animations also read grid-site geometry. Every plot declares `plot_slot=1`, and `run.sh` limits the shared resource to one slot. Plotting jobs therefore run one at a time, in an unspecified eligible order, while unrelated rules may proceed. This scheduling limit adds no file dependencies.
 

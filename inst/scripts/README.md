@@ -50,6 +50,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c91_split.R](c91_split.R) | Separate retained training sites and withheld test sites and their feature datasets |
 | [c92_impute.R](c92_impute.R) | Impute training predictors and save the fitted imputation model |
 | [d01_cvbase.R](d01_cvbase.R) | Generate base spatial CV indices |
+| [d01_outer.R](d01_outer.R) | Generate and validate outer spatial folds for plotting |
 | [d02_base.R](d02_base.R) | Fit Spark XGBoost base learners |
 | [d03_cvmeta.R](d03_cvmeta.R) | Generate meta spatial CV indices |
 | [d04_meta.R](d04_meta.R) | Fit Spark XGBoost meta learners |
@@ -72,7 +73,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e92_impute.R](e92_impute.R) | Apply the saved training imputation fit to grid predictors in row batches |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
-| [g01_sites.R](g01_sites.R) | Map distinct site-hour contributions and training/test site locations |
+| [g01_sites.R](g01_sites.R) | Map distinct site-hour contributions, training/test sites, and outer CV folds |
 | [g02_eval.R](g02_eval.R) | Plot meta predictions against observations at withheld sites |
 | [g03_map.R](g03_map.R) | Map grid predictions |
 | [g04_time.R](g04_time.R) | Plot prediction time series |
@@ -308,14 +309,16 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 | Rule | Script | Files under `output/plots/` |
 | --- | --- | --- |
-| `plot_sites` | `g01_sites.R` | `gg_train_sites_hours_sp.png`, `gg_train_sites_split_sp.png` |
+| `plot_sites` | `g01_sites.R` | `gg_train_sites_hours_sp.png`, `gg_train_sites_split_sp.png`, `gg_train_sites_outer_cv_sp.png` |
 | `plot_evaluation` | `g02_eval.R` | `gg_test_meta_mean_observed.png` |
 | `plot_maps` | `g03_map.R` | `gg_grid_meta_mean.png`, `gg_grid_meta_members.png` |
 | `plot_timeseries` | `g04_time.R` | `gg_grid_meta_timeseries.png` |
 | `plot_daliy_animation` | `g05_daily.R` | `gg_grid_meta_daily.gif` |
 | `plot_hourly_animation` | `g06_hourly.R` | `gg_grid_meta_hourly.gif` |
 
-`g01_sites.R` maps AQS sites colored by `COUNT(DISTINCT time)` from the full merged covariate manifest. It includes both training and withheld sites before splitting, retains hours with missing covariates for later imputation, and assigns zero to sites absent from the merged rows. SedonaDB aggregates before collecting one row per site. This map uses a continuous Viridis scale and CONUS state boundaries in EPSG:5070. A second map reads the saved training/test site geometries and shows training sites as blue circles and test sites as orange triangles, with a shared legend and site counts. Both maps are included in the default targets; `plot_sites` depends on merged covariates, full site geometry, and both split-site files, without model-fitting dependencies.
+`g01_sites.R` maps AQS sites colored by `COUNT(DISTINCT time)` from the full merged covariate manifest. It includes both training and withheld sites before splitting, retains hours with missing covariates for later imputation, and assigns zero to sites absent from the merged rows. SedonaDB aggregates before collecting one row per site. This map uses a continuous Viridis scale and CONUS state boundaries in EPSG:5070. A second map reads the saved training/test site geometries and shows training sites as blue circles and test sites as orange triangles. A third map reads `list_outer_cv_idx.qs` and shows one panel per outer fold, with analysis and assessment sites distinguished by color and shape and their counts in the panel labels. All three maps are included in the default targets and have no model-fitting dependencies.
+
+`d01_outer.R` supplies the plot's outer-fold indices through `prepare_outer_cv`. It partitions retained training sites into five spatial folds using 100 km square cells, no buffer, and seed `20260904`, and checks complete, disjoint coverage. Its parameters and site indices are saved under `output/cv/outer/`; the base/meta fitting rules retain their existing CV inputs while nested CV development continues.
 
 `g02_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full withheld-set evaluation in `d05_eval.R`. Plotting therefore waits for `fit_evaluation` and has no grid-prediction dependency.
 

@@ -179,9 +179,9 @@ output/
 │       ├── base/mean/          # db_grid_pred_base_mean_sptmpl.qs and data/
 │       └── meta/mean/          # db_grid_pred_meta_mean_sptmpl.qs and data/
 ├── model/{base,meta}/          # Native .ubj models and list_*_xgb_model.qs
-├── cv/{base,meta}/             # CV indices; shared parameters in cv/base/
+├── cv/{base,meta,outer}/       # Fitting CV indices and separate outer-fold indices
 ├── eval/{base,meta}/           # Internal CV fold evaluation tables
-└── plots/                      # Five PNGs and two GIFs declared by g01_plot.smk
+└── plots/                      # Seven PNGs and two GIFs declared by g01_plot.smk
 ```
 
 ## Tracking and referenced data

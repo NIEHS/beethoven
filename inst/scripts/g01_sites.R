@@ -18,6 +18,7 @@ sf_test_sites_split_sp <- qs2::qs_read(snakemake@input[[
 db_train_feat_merge_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_merge_sptmpl"
 ]])
+list_outer_cv_idx <- qs2::qs_read(snakemake@input[["list_outer_cv_idx"]])
 
 ################################################################################
 # Count unique site-hours from the full merged data before the site split.
@@ -140,6 +141,94 @@ plot_train_sites_split_sp <- ggplot2::ggplot() +
   ggplot2::theme(legend.position = "right")
 
 ################################################################################
+# Combine analysis and assessment sites for each saved outer fold.
+sf_train_sites_5070_sp <- sf::st_transform(
+  sf_train_sites_split_sp,
+  crs = sf::st_crs(sf_conus)
+)
+sf_train_sites_outer_cv_sp <- dplyr::bind_rows(lapply(
+  names(list_outer_cv_idx),
+  function(x) {
+    list_outer_fold <- list_outer_cv_idx[[x]]
+    dplyr::bind_rows(
+      sf_train_sites_5070_sp |>
+        dplyr::filter(.data$site_id %in% list_outer_fold$analysis) |>
+        dplyr::mutate(partition = "Analysis"),
+      sf_train_sites_5070_sp |>
+        dplyr::filter(.data$site_id %in% list_outer_fold$assessment) |>
+        dplyr::mutate(partition = "Assessment")
+    ) |>
+      dplyr::mutate(fold = x)
+  }
+))
+
+################################################################################
+# Label each outer fold with its analysis and assessment site counts.
+chr_outer_labels <- stats::setNames(
+  vapply(
+    names(list_outer_cv_idx),
+    function(x) {
+      sprintf(
+        "%s\nAnalysis: %s | Assessment: %s",
+        x,
+        length(list_outer_cv_idx[[x]]$analysis),
+        length(list_outer_cv_idx[[x]]$assessment)
+      )
+    },
+    character(1L)
+  ),
+  names(list_outer_cv_idx)
+)
+
+################################################################################
+# Map the saved outer folds with a shared legend and state boundaries.
+plot_train_sites_outer_cv_sp <- ggplot2::ggplot() +
+  ggplot2::geom_sf(
+    data = sf_conus,
+    fill = "grey98",
+    colour = "grey70",
+    linewidth = 0.2
+  ) +
+  ggplot2::geom_sf(
+    data = sf_train_sites_outer_cv_sp,
+    ggplot2::aes(colour = .data$partition, shape = .data$partition),
+    size = 1.2,
+    alpha = 0.8
+  ) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(fold),
+    ncol = 1L,
+    labeller = ggplot2::labeller(fold = chr_outer_labels)
+  ) +
+  ggplot2::scale_colour_manual(
+    name = "AQS site role",
+    values = c(Analysis = "#0072B2", Assessment = "#D55E00"),
+    breaks = c("Analysis", "Assessment")
+  ) +
+  ggplot2::scale_shape_manual(
+    name = "AQS site role",
+    values = c(Analysis = 16L, Assessment = 17L),
+    breaks = c("Analysis", "Assessment")
+  ) +
+  ggplot2::coord_sf(
+    crs = sf::st_crs(sf_conus),
+    xlim = sf::st_bbox(sf_conus)[c("xmin", "xmax")],
+    ylim = sf::st_bbox(sf_conus)[c("ymin", "ymax")],
+    datum = NA,
+    expand = FALSE
+  ) +
+  ggplot2::labs(
+    title = "Outer spatial cross-validation folds",
+    subtitle = "Retained training sites; each site is assessed in one fold"
+  ) +
+  ggplot2::theme_void() +
+  ggplot2::theme(
+    legend.position = "bottom",
+    strip.text = ggplot2::element_text(size = 10),
+    plot.title = ggplot2::element_text(face = "bold")
+  )
+
+################################################################################
 # Save the maps to their declared outputs.
 dir.create(
   dirname(snakemake@output[["gg_train_sites_hours_sp"]]),
@@ -152,6 +241,21 @@ ggplot2::ggsave(
   device = ragg::agg_png,
   width = 12,
   height = 7,
+  units = "in",
+  dpi = 150,
+  bg = "white"
+)
+dir.create(
+  dirname(snakemake@output[["gg_train_sites_outer_cv_sp"]]),
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+ggplot2::ggsave(
+  filename = snakemake@output[["gg_train_sites_outer_cv_sp"]],
+  plot = plot_train_sites_outer_cv_sp,
+  device = ragg::agg_png,
+  width = 12,
+  height = 5 * length(list_outer_cv_idx),
   units = "in",
   dpi = 150,
   bg = "white"

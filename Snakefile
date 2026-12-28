@@ -20,6 +20,7 @@ rule all:
         dt_test_eval_meta_csv="output/test/eval/meta/dt_test_eval_meta.csv",
         gg_train_sites_hours_sp="output/plots/gg_train_sites_hours_sp.png",
         gg_train_sites_split_sp="output/plots/gg_train_sites_split_sp.png",
+        gg_train_sites_outer_cv_sp="output/plots/gg_train_sites_outer_cv_sp.png",
         gg_test_meta_mean_observed="output/plots/gg_test_meta_mean_observed.png"
 
 # --- Rules ----------------------------------------------------------------------------
