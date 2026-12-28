@@ -66,8 +66,8 @@ Sys.setenv(
 
 ################################################################################
 # Import Spark connection details.
-chr_spark_master <- readLines(snakemake@params[["chr_spark_master"]])
-chr_spark_home <- readLines(snakemake@params[["chr_spark_home"]])
+chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
+chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
 # Count observations per site without collecting the full predictor table.

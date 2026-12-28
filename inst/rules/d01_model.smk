@@ -60,10 +60,6 @@ rule fit_base:
         db_train_pred_base_oof_sptmpl="output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs",
         list_base_xgb_fit="output/model/base/nested/list_base_xgb_fit.qs"
 
-    params:
-        chr_spark_master="input/.hidden/chr_spark_local.txt",
-        chr_spark_home="input/.hidden/chr_spark_home.txt"
-
     conda:
         "beethoven"
 
