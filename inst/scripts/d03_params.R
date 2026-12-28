@@ -18,7 +18,7 @@ df_base_params_grid <- expand.grid(
   min_child_weight = 1,
   eta = c(0.1, 0.2),
   num_round = c(5L, 10L),
-  subsample = c(0.5, 0.8),
+  subsample = c(0.2, 0.3),
   colsample_bytree = 0.5,
   lambda = 1,
   KEEP.OUT.ATTRS = FALSE
