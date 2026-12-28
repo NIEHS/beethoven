@@ -53,20 +53,27 @@ dataset with one prediction column per repeat, named from the model index.
 \details{
 Uses the same Spark, executor OpenMP, and XGBoost JAR configuration as
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, except for fitting-only barrier capacity checks.
+Both functions request an 8 GiB driver heap through
+\code{sparklyr.shell.driver-memory} before connecting. This is separate from
+\code{SPARK_EXECUTOR_MEMORY}, which controls memory per executor.
 Native boosters are wrapped as Spark regression models without reading
 Spark model metadata. Features are made dense to preserve zero values.
 Prediction covers all input rows, regardless of \code{XGB_MAX_ROWS}.
 
 All indexed folds within each repeat contribute equally to its mean
 prediction. Fold models append predictions to the same rows, and their
-mean is calculated row by row without caching the full grid, aggregating
-by identifiers, or joining repeat-specific tables. The saved dataset
-contains \code{site_id}, \code{time}, \code{lon}, \code{lat}, and one prediction column per
-repeat, such as \code{base_001} or \code{meta_001}. Each call creates a uniquely named
-Spark application and disconnects its connection on exit, including on
-error. An active connection to the same master in the current R session
-raises an error before connecting. Close that connection explicitly or
-use a separate R session.
+mean is calculated row by row without caching the full input dataset,
+aggregating by identifiers, or joining repeat-specific tables. Fold
+transforms are evaluated lazily when the Parquet output is written.
+Large ensembles still require driver memory for task serialization,
+even when the full input dataset is not cached.
+
+The saved dataset contains \code{site_id}, \code{time}, \code{lon}, \code{lat}, and one
+prediction column per repeat, such as \code{base_001} or \code{meta_001}.
+Each call creates a uniquely named Spark application and disconnects its
+connection on exit, including on error. An active connection to the same
+master in the current R session raises an error before connecting.
+Close that connection explicitly or use a separate R session.
 }
 \seealso{
 \code{\link[=fit_xgb_spark]{fit_xgb_spark()}}, \code{\link[=assemble_xgb_features]{assemble_xgb_features()}}

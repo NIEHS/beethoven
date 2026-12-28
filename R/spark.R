@@ -1131,20 +1131,27 @@ assemble_xgb_features <- function(
 #' @details
 #' Uses the same Spark, executor OpenMP, and XGBoost JAR configuration as
 #' [fit_xgb_spark()], except for fitting-only barrier capacity checks.
+#' Both functions request an 8 GiB driver heap through
+#' `sparklyr.shell.driver-memory` before connecting. This is separate from
+#' `SPARK_EXECUTOR_MEMORY`, which controls memory per executor.
 #' Native boosters are wrapped as Spark regression models without reading
 #' Spark model metadata. Features are made dense to preserve zero values.
 #' Prediction covers all input rows, regardless of `XGB_MAX_ROWS`.
 #'
 #' All indexed folds within each repeat contribute equally to its mean
 #' prediction. Fold models append predictions to the same rows, and their
-#' mean is calculated row by row without caching the full grid, aggregating
-#' by identifiers, or joining repeat-specific tables. The saved dataset
-#' contains `site_id`, `time`, `lon`, `lat`, and one prediction column per
-#' repeat, such as `base_001` or `meta_001`. Each call creates a uniquely named
-#' Spark application and disconnects its connection on exit, including on
-#' error. An active connection to the same master in the current R session
-#' raises an error before connecting. Close that connection explicitly or
-#' use a separate R session.
+#' mean is calculated row by row without caching the full input dataset,
+#' aggregating by identifiers, or joining repeat-specific tables. Fold
+#' transforms are evaluated lazily when the Parquet output is written.
+#' Large ensembles still require driver memory for task serialization,
+#' even when the full input dataset is not cached.
+#'
+#' The saved dataset contains `site_id`, `time`, `lon`, `lat`, and one
+#' prediction column per repeat, such as `base_001` or `meta_001`.
+#' Each call creates a uniquely named Spark application and disconnects its
+#' connection on exit, including on error. An active connection to the same
+#' master in the current R session raises an error before connecting.
+#' Close that connection explicitly or use a separate R session.
 #'
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
@@ -1208,6 +1215,7 @@ predict_xgb_spark <- function(
     config$int_executorcores
   )
   config_base[["spark.executorEnv.OMP_DYNAMIC"]] <- "FALSE"
+  config_base[["sparklyr.shell.driver-memory"]] <- "8g"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
   # Do not reuse or disconnect a connection owned by the caller.

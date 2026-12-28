@@ -69,6 +69,8 @@ The fitting scripts (`d02_base.R`, `d04_meta.R`), withheld evaluation (`d05_eval
 
 `d05_eval.R` uses the fitting runtime settings above. Both grid prediction scripts set `SPARK_CORES_MAX = 256` and `SPARK_EXECUTOR_MEMORY = "8g"`. Base prediction can overlap with meta fitting once grid features and base models are ready, so the shared Spark cluster must accommodate both applications or their requested resources must be reduced.
 
+`fit_xgb_spark()` and `predict_xgb_spark()` both request an 8 GiB driver heap through `sparklyr.shell.driver-memory` before connecting. This setting is separate from `SPARK_EXECUTOR_MEMORY`, which controls memory per executor, and from the total Slurm memory allocation. Prediction evaluates the chained fold models when writing Parquet; large ensembles still require driver memory for task serialization. Reinstall `beethoven` after changing these function settings so pipeline jobs use the updated package.
+
 `spark_environment()` reads the settings into a list used by `fit_xgb_spark()` and `predict_xgb_spark()`. Worker and thread overrides are applied to the estimator. Validation requires executor cores not to exceed maximum cores, threads per worker not to exceed executor cores, and workers times threads not to exceed maximum cores.
 
 For cross-validation, model fitting, and prediction behavior, see [Spark modelling](../inst/scripts/README.md#spark-modelling).
