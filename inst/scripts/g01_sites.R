@@ -185,9 +185,9 @@ chr_outer_labels <- stats::setNames(
 plot_train_sites_outer_cv_sp <- ggplot2::ggplot() +
   ggplot2::geom_sf(
     data = sf_conus,
-    fill = "grey98",
-    colour = "grey70",
-    linewidth = 0.2
+    fill = "white",
+    colour = "black",
+    linewidth = 0.25
   ) +
   ggplot2::geom_sf(
     data = sf_train_sites_outer_cv_sp,
@@ -217,15 +217,9 @@ plot_train_sites_outer_cv_sp <- ggplot2::ggplot() +
     datum = NA,
     expand = FALSE
   ) +
-  ggplot2::labs(
-    title = "Outer spatial cross-validation folds",
-    subtitle = "Retained training sites; each site is assessed in one fold"
-  ) +
   ggplot2::theme_void() +
   ggplot2::theme(
-    legend.position = "bottom",
-    strip.text = ggplot2::element_text(size = 10),
-    plot.title = ggplot2::element_text(face = "bold")
+    legend.position = "right"
   )
 
 ################################################################################

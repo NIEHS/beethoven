@@ -99,7 +99,11 @@ CV artifacts use `list_<learner>_cv_idx` and `list_base_params_static`. Internal
 
 The old shared `chr_init_index_tmpl.qs`, `list_init_index_tmpl.qs`, `list_init_stamp_tmpl.qs`, and `chr_init_stamp_tmpl.qs` are no longer produced or consumed by the current rules.
 
-Nested CV preparation saves `list_base_params_static.qs` and `list_outer_cv_idx.qs` under `output/cv/outer/`, followed by `list_inner_cv_idx.qs` under `output/cv/inner/`. The inner list is indexed first by outer fold and then by inner fold; each inner fold contains `analysis` and `assessment` site IDs from its outer analysis set. These artifacts are separate from the existing `output/cv/{base,meta}/` objects used for model fitting.
+Nested CV preparation saves `list_base_params_static.qs` and `list_outer_cv_idx.qs` under `output/cv/outer/`, followed by `list_inner_cv_idx.qs` under `output/cv/inner/`. The inner list is indexed first by outer fold and then by inner fold; each inner fold contains `analysis` and `assessment` site IDs from its outer analysis set. These fold artifacts are separate from the legacy CV objects under `output/cv/{base,meta}/`; `output/cv/base/` also holds the active nested candidate grid.
+
+The archived base/CV scripts no longer have producer rules. Keep the legacy `output/cv/base/list_base_params_static.qs`, `list_base_cv_idx.qs`, `output/cv/meta/list_meta_cv_idx.qs`, base OOF predictions, and saved base models when retaining the old workflow artifacts. The remaining meta/evaluation/grid rules still consume the applicable saved inputs; they cannot regenerate missing legacy base or CV artifacts.
+
+`cv_params` runs `d03_params.R` to save sampled candidate data frames by learner in `output/cv/base/list_base_params_grid.qs`. `fit_base` runs `d04_base.R` to write its outer OOF manifest to `output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs` and results to `output/model/base/nested/list_base_xgb_fit.qs`. The latter is indexed by outer fold and retains `inner` candidate results, selected `params`, and the outer `fit` result. Predictions and native models use corresponding `<Fold>/inner/<learner>/` and `<Fold>/outer/` directories; the fitter also creates prediction directories ending in `_by_model`. Each model-fold directory retains `list_base_xgb_outer_fit.qs`. The final OOF manifest references only outer predictions. These stable paths are rewritten when the rule reruns; there is no per-fold resume mechanism. Existing base/meta model artifacts remain separate, and nested outer models are not the final full-training models required for external validation.
 
 ## Directory layout
 
@@ -141,6 +145,7 @@ output/
 │   │   └── impute/             # Separate run_<unique-id>/ Parquet datasets
 │   └── pred/
 │       ├── base/oof/           # Manifest, data/, and data_by_model/
+│       ├── base/nested/        # Nested OOF manifest; inner and outer predictions
 │       └── meta/oof/           # Manifest, data/, and data_by_model/
 ├── test/
 │   ├── sites/                  # sf_test_sites_split_sp.qs

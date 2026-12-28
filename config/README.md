@@ -15,8 +15,8 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 | `int_config_batch240` | `240` | Consecutive UTC hours per AQS/training feature batch (10 days). |
 | `int_config_batch24` | `24` | Consecutive UTC hours per grid index, extraction, and merge batch (one day). |
 | `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters for NLCD, GMTED, gRoads, and population; exponential decay ranges for TRI. NEI uses county totals without a radius, and HMS explicitly passes `radius = 0`. |
-| `int_base_iter` | `10` | Number of base CV repeats and fitted learners, with one parameter row per repeat. |
-| `int_meta_iter` | `5` | Number of meta CV repeats and fitted learners, with one parameter row per repeat. |
+| `int_base_iter` | `10` | Learner count passed by `cv_params`; currently overridden to `1L` in `d03_params.R` for the proof-of-concept run. |
+| `int_meta_iter` | `5` | Legacy meta repeat count; its CV producer is archived and meta fitting currently reads saved folds. |
 | `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
 
 Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter final batch if needed. The configured range covers 17,760 hours, producing 74 training batches and 740 grid batches. These describe the full requested period; the training calculation schedules can contain smaller site subsets or fewer tasks after completed work is accounted for. Separate `*_feat_*` and `*_grid_*` initialization objects preserve the common study period while allowing different batch sizes. Changing a batch size requires reviewing the affected domain's temporal caches and manifests; training source manifests can regroup completed tasks under new batch labels.
@@ -27,7 +27,7 @@ Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter
 
 Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Training TRI calls `amadeusdb::sedona_tri()` for each unfinished annual task using its scheduled site subset. Grid TRI passes the full fixed grid and configured years. Both use `batch = 1L` for one reporting year per raw output dataset. Training fits its initial PCA basis jointly across the initial sites and years, then applies that saved basis to later tasks; grid TRI applies the same recipes across its requested site-year rows. TRI passes `int_config_radii` as `decay_range`, with the default threshold considering facilities within five times each range (5, 25, and 50 km), and `radius = 0L` leaves the locations unbuffered. See [annual sources](../inst/scripts/README.md#annual-sources) for inventory mapping and PCA behavior.
 
-`d01_cvbase.R` and `d03_cvmeta.R` use the learner counts from Snakemake parameters directly: the current configuration requests 10 base and 5 meta CV repeats. Each repeat has five folds, producing 50 base and 25 meta native boosters. `d02_base.R` and `d04_meta.R` construct one parameter row per repeat, using depth 10/300 rounds for base fits and depth 4/100 rounds for meta fits, with row sampling fractions of 1, base column sampling of 0.5, and meta column sampling of 1. These hyperparameters are set in the fitting scripts; learner counts are set in YAML. The complete settings and base passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g05_daily.R` and `g06_hourly.R`.
+`d01_cvbase.R`, `d02_base.R`, and `d03_cvmeta.R` are archived under `inst/archive/R/`. The active `cv_params` rule passes `int_base_iter` to `d03_params.R`, which currently replaces it with `1L` and defines four candidates per learner and seed `20260906`. Its 16-row grid supports at most four learners with four distinct candidates each; expand the grid before removing the override with the configured count of 10 learners. Changes to `int_base_iter` are tracked by `cv_params`, even while the script overrides the value. The remaining `d04_meta.R` fits against saved legacy folds and base predictions; `int_meta_iter` does not regenerate those folds. The settings and passthrough set are described under [Spark modelling](../inst/scripts/README.md#spark-modelling). Animation date windows and rendering settings are set directly in `g05_daily.R` and `g06_hourly.R`.
 
 ## SLURM launcher
 
@@ -52,7 +52,7 @@ All six plotting rules declare `resources: plot_slot=1`, and `run.sh` supplies `
 
 ## Spark runtime settings
 
-The fitting scripts (`d02_base.R`, `d04_meta.R`), withheld evaluation (`d05_eval.R`), and grid prediction scripts (`f01_base.R`, `f02_meta.R`) read `input/.hidden/chr_spark_local.txt` and `input/.hidden/chr_spark_home.txt` to connect to an existing Spark cluster; `run.sh` does not start it. `XGBOOST_JARS`, when set, supplies JAR paths; otherwise Spark requests `XGBOOST_MAVEN_PACKAGE`.
+The fitting scripts (`d04_base.R`, `d04_meta.R`), withheld evaluation (`d05_eval.R`), and grid prediction scripts (`f01_base.R`, `f02_meta.R`) read `input/.hidden/chr_spark_local.txt` and `input/.hidden/chr_spark_home.txt` to connect to an existing Spark cluster; `run.sh` does not start it. The nested `fit_base` rule passes these paths through parameters. Its sampled configurations come from `cv_params`, with the current one-learner override and four-candidate budget defined in `d03_params.R`. `XGBOOST_JARS`, when set, supplies JAR paths; otherwise Spark requests `XGBOOST_MAVEN_PACKAGE`.
 
 | Spark setting | Current value or default | Use |
 | --- | --- | --- |
