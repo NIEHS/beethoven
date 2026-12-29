@@ -71,7 +71,7 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [e34_population.R](e34_population.R) | Calculate grid population by buffer |
 | [e40_spacetime.R](e40_spacetime.R) | Derive grid spacetime covariates |
 | [e90_merge.R](e90_merge.R) | Merge grid covariates to Parquet and save the pre-imputation manifest |
-| [e92_impute.R](e92_impute.R) | Apply the saved training imputation fit to grid predictors in row batches |
+| [e91_impute.R](e91_impute.R) | Apply the saved training imputation fit to grid predictors in row batches |
 | [f01_base.R](f01_base.R) | Predict saved base models at grid sites |
 | [f02_meta.R](f02_meta.R) | Predict saved meta models at grid sites |
 | [g01_sites.R](g01_sites.R) | Map distinct site-hour contributions, training/test sites, and outer CV folds |
@@ -93,8 +93,8 @@ Script letters identify workflow tiers: `a` initialization, `b` downloads, `c` m
 | `30–39` | Static data | `b30_gmted.R`, `b31_koppengeiger.R`, `b32_ecoregions.R`, `b33_groads.R`, `b34_population.R` |
 | `40–49` | Derived covariates | `c40_spacetime.R`, `e40_spacetime.R` |
 | `90` | Merge | `c90_merge.R`, `e90_merge.R` |
-| `91` | Monitoring-site imputation | `c91_impute.R` |
-| `92` | Training/validation split or grid imputation | `c92_split.R`, `e92_impute.R` |
+| `91` | Monitoring-site and grid imputation | `c91_impute.R`, `e91_impute.R` |
+| `92` | Training/validation split | `c92_split.R` |
 
 Keep each source's number consistent across tiers where it is used: GEOS is `02`, HRRR is `03`, HMS is `10`, NLCD through TRI use `20–22`, GMTED through population use `30–34`, and spacetime is `40`. Annual sources enter the `annual` merge inputs with one row per site and observation year. Population uses a fixed 2020 snapshot in the static tier. Derived covariates are calculated from locations, dates, or other inputs and can vary over time. The spacetime scripts produce hourly data and therefore enter the hourly merge inputs. The numeric groups do not change the sequential numbering of initialization, modelling, or prediction scripts.
 
@@ -256,9 +256,9 @@ The sampled centers retain EPSG:4326 coordinates and their H3 IDs as `site_id`. 
 
 Grid GEOS and HRRR extraction reuse their training-stage variable lists. GMTED defines its own iterator from the seven statistics and configured radii. Grid NLCD depends on the training NLCD schema, and grid TRI depends on the fitted training PCA recipes. NEI uses the same inventory-year mapping in both domains.
 
-Both `e22_tri.R` and `e92_impute.R` use `beethoven::parquet_connect()`, `parquet_reader()`, and `parquet_close()` for file discovery, selected-column streaming, and connection cleanup. The scripts retain their own validation, transformations, SedonaDB writes, and manifest publication. Reinstall `beethoven` after adding or changing these package functions before dispatching the scripts.
+Both `e22_tri.R` and `e91_impute.R` use `beethoven::parquet_connect()`, `parquet_reader()`, and `parquet_close()` for file discovery, selected-column streaming, and connection cleanup. The scripts retain their own validation, transformations, SedonaDB writes, and manifest publication. Reinstall `beethoven` after adding or changing these package functions before dispatching the scripts.
 
-`e92_impute.R` reads compressed Parquet through DuckDB and streams decoded Arrow record batches in chunks of at most 50,000 rows, configured by `int_grid_impute_batch` in the rule. It selects the saved training identifier and predictor columns, passes predictors in training order to `beethoven::impute(fit = list_train_feat_fits)`, and preserves identifiers and observed values. The saved training factors are reused without refitting; results do not depend on the row-batch boundaries. Each completed chunk is written with `sedonadb::sd_write_parquet()` as a separate part under `output/grid/feat/impute/run_<unique-id>/`. The script saves `db_grid_feat_sptmpl.qs` only after all chunks finish, referencing only that run. `f01_base.R` reads this imputed manifest before base predictions feed `f02_meta.R`.
+`e91_impute.R` reads compressed Parquet through DuckDB and streams decoded Arrow record batches in chunks of at most 50,000 rows, configured by `int_grid_impute_batch` in the rule. It selects the saved training identifier and predictor columns, passes predictors in training order to `beethoven::impute(fit = list_train_feat_fits)`, and preserves identifiers and observed values. The saved training factors are reused without refitting; results do not depend on the row-batch boundaries. Each completed chunk is written with `sedonadb::sd_write_parquet()` as a separate part under `output/grid/feat/impute/run_<unique-id>/`. The script saves `db_grid_feat_impute_sptmpl.qs` only after all chunks finish, referencing only that run. `f01_base.R` reads this imputed manifest before base predictions feed `f02_meta.R`.
 
 Changes to the boundary, resolution, or sampled sites require regenerating the contents of `output/grid/sites/`, `index/`, `feat/`, and `pred/`. This includes cached Parquet data as well as `.qs` manifests, because extraction scripts reuse existing cache files. Downloaded source data, training outputs, and fitted models can be retained when only prediction locations change.
 

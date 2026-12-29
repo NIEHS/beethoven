@@ -315,7 +315,7 @@ rule prepare_grid_feat_impute:
         list_train_feat_fits="output/train/feat/list_train_feat_fits.qs"
 
     output:
-        db_grid_feat_sptmpl="output/grid/feat/db_grid_feat_sptmpl.qs"
+        db_grid_feat_impute_sptmpl="output/grid/feat/db_grid_feat_impute_sptmpl.qs"
 
     params:
         int_grid_impute_batch=50000
@@ -324,6 +324,6 @@ rule prepare_grid_feat_impute:
         "beethoven"
 
     script:
-        "../scripts/e92_impute.R"
+        "../scripts/e91_impute.R"
 
 # --------------------------------------------------------------------------------------

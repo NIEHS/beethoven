@@ -1,7 +1,7 @@
 # --- Base learners --------------------------------------------------------------------
 rule predict_grid_base:
     input:
-        db_grid_feat_sptmpl="output/grid/feat/db_grid_feat_sptmpl.qs",
+        db_grid_feat_impute_sptmpl="output/grid/feat/db_grid_feat_impute_sptmpl.qs",
         list_base_xgb_model="output/model/base/refit/list_base_xgb_model.qs"
 
     output:

@@ -57,7 +57,7 @@ Snakemake sections use labelled dashed comment separators padded to 88 character
 | grid | `e` | `prepare_grid_feat_koppengeiger`, `prepare_grid_feat_ecoregions`, `prepare_grid_feat_groads`, `prepare_grid_feat_population` | One `db_grid_feat_<source>_sp.parquet` file per source under `output/grid/feat/`. |
 | grid | `e` | `prepare_grid_feat_spacetime` | Derived hourly covariates under `output/grid/feat/spacetime/` and their path manifest. |
 | grid | `e` | `prepare_grid_feat_merge` | `output/grid/feat/db_grid_feat_merge_sptmpl.qs`, referencing `output/grid/feat/merge/`. |
-| grid | `e` | `prepare_grid_feat_impute` | `output/grid/feat/db_grid_feat_sptmpl.qs`, referencing the current `output/grid/feat/impute/run_*/` dataset. |
+| grid | `e` | `prepare_grid_feat_impute` | `output/grid/feat/db_grid_feat_impute_sptmpl.qs`, referencing the current `output/grid/feat/impute/run_*/` dataset. |
 | predict | `f` | `predict_grid_base` | `output/grid/pred/base/mean/db_grid_pred_base_mean_sptmpl.qs`. |
 | predict | `f` | `predict_grid_meta` | `output/grid/pred/meta/mean/db_grid_pred_meta_mean_sptmpl.qs`. |
 | plot | `g` | `plot_sites` | Site-hours map `gg_train_sites_hours_sp.png`, train/test map `gg_train_sites_split_sp.png`, and outer-fold map `gg_train_sites_outer_cv_sp.png`, all under `output/plots/`. |
@@ -89,7 +89,7 @@ Both `prepare_train_obs_aqs` and `prepare_train_feat_merge` supply `output/train
 
 `fit_refit` runs `d06_refit.R` using both splits, their site geometries, the base OOF manifest, outer parameters, and nested base/meta fitting results. It requires base parameter agreement across outer folds, then fits each final base learner on all retained training rows and the final meta learner on their OOF features. It passes validation sites as assessment to the existing fitter and publishes final metadata and validation predictions after both stages succeed. `fit_evaluation` runs `d07_eval.R` using those predictions, model metadata, validation observations, and variable definitions; its only outputs are the QS/CSV metrics. It performs no imputation or model fitting.
 
-Grid preparation uses `prepare_grid_feat_merge` (`e90_merge.R`) followed by `prepare_grid_feat_impute` (`e92_impute.R`). Grid imputation declares the merged manifest, monitoring-site predictor/identifier definitions, and saved imputation fit as inputs. It applies that fit in chunks controlled by `params.int_grid_impute_batch` (50,000 rows by default), then publishes the final grid-feature manifest. Updating the saved fit invalidates grid imputation and downstream predictions without directly invalidating grid extraction.
+Grid preparation uses `prepare_grid_feat_merge` (`e90_merge.R`) followed by `prepare_grid_feat_impute` (`e91_impute.R`). Grid imputation declares the merged manifest, monitoring-site predictor/identifier definitions, and saved imputation fit as inputs. It applies that fit in chunks controlled by `params.int_grid_impute_batch` (50,000 rows by default), then publishes the final grid-feature manifest. Updating the saved fit invalidates grid imputation and downstream predictions without directly invalidating grid extraction.
 
 Both spacetime rules record their sites and full date range in `output/<domain>/feat/spacetime/list_<domain>_feat_spacetime_request_sptmpl.qs`. These script-managed records permit reuse only when the request matches and each batch file exists. A changed or missing record causes all requested batches to be regenerated with one consistent trend reference. The record is saved after the batches and manifest complete.
 

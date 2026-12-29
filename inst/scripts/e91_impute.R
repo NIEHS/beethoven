@@ -31,7 +31,7 @@ list_grid_feat_reader_sptmpl <- beethoven::parquet_reader(
 ################################################################################
 # Write each execution into its own directory, excluding earlier run files.
 chr_grid_feat_impute_sptmpl <- file.path(
-  dirname(snakemake@output[["db_grid_feat_sptmpl"]]),
+  dirname(snakemake@output[["db_grid_feat_impute_sptmpl"]]),
   "impute"
 )
 dir.create(chr_grid_feat_impute_sptmpl, recursive = TRUE, showWarnings = FALSE)
@@ -84,9 +84,12 @@ beethoven::parquet_close(list_grid_feat_reader_sptmpl)
 
 ################################################################################
 # Publish only the completed run's Parquet paths for base grid prediction.
-db_grid_feat_sptmpl <- list.files(
+db_grid_feat_impute_sptmpl <- list.files(
   chr_grid_feat_impute_run_sptmpl,
   full.names = TRUE,
   pattern = "\\.parquet$"
 )
-qs2::qs_save(db_grid_feat_sptmpl, snakemake@output[["db_grid_feat_sptmpl"]])
+qs2::qs_save(
+  db_grid_feat_impute_sptmpl,
+  snakemake@output[["db_grid_feat_impute_sptmpl"]]
+)

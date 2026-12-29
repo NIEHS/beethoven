@@ -78,8 +78,8 @@ Grid preparation follows the same merge/imputation separation, without a site sp
 
 | Manifest under `output/grid/feat/` | Producer | Referenced data | Consumer |
 | --- | --- | --- | --- |
-| `db_grid_feat_merge_sptmpl.qs` | `e90_merge.R` | Merged grid batches under `merge/` | `e92_impute.R` |
-| `db_grid_feat_sptmpl.qs` | `e92_impute.R` | Current imputed parts under `impute/run_<unique-id>/` | `f01_base.R` |
+| `db_grid_feat_merge_sptmpl.qs` | `e90_merge.R` | Merged grid batches under `merge/` | `e91_impute.R` |
+| `db_grid_feat_impute_sptmpl.qs` | `e91_impute.R` | Current imputed parts under `impute/run_<unique-id>/` | `f01_base.R` |
 
 Grid imputation applies the saved training fit and predictor order in bounded row chunks. It writes one Parquet part per chunk and publishes only the completed run's paths; older run directories are not included in the final manifest.
 
@@ -173,7 +173,7 @@ output/
 │   │   ├── db_grid_feat_groads_sp.parquet
 │   │   ├── db_grid_feat_population_sp.parquet
 │   │   ├── db_grid_feat_merge_sptmpl.qs  # Pre-imputation merge manifest
-│   │   ├── db_grid_feat_sptmpl.qs        # Current imputed-data manifest
+│   │   ├── db_grid_feat_impute_sptmpl.qs        # Current imputed-data manifest
 │   │   ├── geos/               # raw/ data and join/<start>_<end>/
 │   │   ├── hrrr/               # raw/ data and join/<start>_<end>/
 │   │   ├── hms/                # HMS batches
