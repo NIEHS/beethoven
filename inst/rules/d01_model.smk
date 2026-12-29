@@ -69,20 +69,20 @@ rule fit_base:
 # --- Meta learners --------------------------------------------------------------------
 rule fit_meta:
     input:
-        list_base_params_static="output/cv/base/list_base_params_static.qs",
-        db_train_pred_base_oof_sptmpl="output/train/pred/base/oof/db_train_pred_base_oof_sptmpl.qs",
-        list_meta_cv_idx="output/cv/meta/list_meta_cv_idx.qs"
+        list_base_params_static="output/cv/outer/list_base_params_static.qs",
+        db_train_pred_base_oof_sptmpl="output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs",
+        list_outer_cv_idx="output/cv/outer/list_outer_cv_idx.qs"
 
     output:
-        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/oof/db_train_pred_meta_oof_sptmpl.qs",
-        dt_meta_xgb_eval="output/eval/meta/dt_meta_xgb_eval.qs",
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
+        db_train_pred_meta_oof_sptmpl="output/train/pred/meta/nested/db_train_pred_meta_oof_sptmpl.qs",
+        dt_meta_xgb_eval="output/eval/meta/nested/dt_meta_xgb_eval.qs",
+        list_meta_xgb_fit="output/model/meta/nested/list_meta_xgb_fit.qs"
 
     conda:
         "beethoven"
 
     script:
-        "../scripts/d04_meta.R"
+        "../scripts/d05_meta.R"
 
 # --- Evaluate -------------------------------------------------------------------------
 rule fit_evaluation:
