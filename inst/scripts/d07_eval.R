@@ -1,115 +1,46 @@
 ################################################################################
-# Predict and evaluate at monitoring sites withheld from model fitting.
+# Evaluate saved predictions at monitoring sites withheld from model fitting.
 
 ################################################################################
 # Load libraries.
 library(beethoven)
 
 ################################################################################
-# Read test features, split membership, variable names, and fitted models.
+# Read validation observations, saved predictions, and final model metadata.
 db_test_feat_split_sptmpl <- qs2::qs_read(
   snakemake@input[["db_test_feat_split_sptmpl"]]
 )
 sf_test_sites_split_sp <- qs2::qs_read(
   snakemake@input[["sf_test_sites_split_sp"]]
 )
-chr_train_feat_xvar <- qs2::qs_read(snakemake@input[["chr_train_feat_xvar"]])
 chr_train_feat_yvar <- qs2::qs_read(snakemake@input[["chr_train_feat_yvar"]])
 chr_train_feat_dvar <- qs2::qs_read(snakemake@input[["chr_train_feat_dvar"]])
 list_base_xgb_model <- qs2::qs_read(snakemake@input[["list_base_xgb_model"]])
 list_meta_xgb_model <- qs2::qs_read(snakemake@input[["list_meta_xgb_model"]])
+db_test_pred_base_mean_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_test_pred_base_mean_sptmpl"
+]])
+db_test_pred_meta_mean_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_test_pred_meta_mean_sptmpl"
+]])
 
 ################################################################################
-# Collect test predictors and retain outcomes separately for evaluation only.
-dt_test_feat_split_sptmpl <- sedonadb::sd_read_parquet(
+# Collect only validation identifiers and observed outcomes for evaluation.
+dt_test_obs_aqs_sptmpl <- sedonadb::sd_read_parquet(
   db_test_feat_split_sptmpl
 ) |>
+  sedonadb::sd_select(tidyselect::all_of(c(
+    chr_train_feat_dvar,
+    chr_train_feat_yvar
+  ))) |>
   sedonadb::sd_collect() |>
   data.table::data.table()
-dt_test_obs_aqs_sptmpl <- dt_test_feat_split_sptmpl[,
-  c(chr_train_feat_dvar, chr_train_feat_yvar),
-  with = FALSE
-]
-data.table::set(
-  dt_test_feat_split_sptmpl,
-  j = chr_train_feat_yvar,
-  value = NULL
+checkmate::assert_set_equal(
+  unique(dt_test_obs_aqs_sptmpl$site_id),
+  sf_test_sites_split_sp$site_id
 )
-
-################################################################################
-# Write the prepared test features and publish only this run's Parquet paths.
-chr_test_feat_data_sptmpl <- file.path(
-  dirname(snakemake@output[["db_test_feat_sptmpl"]]),
-  "data"
-)
-dir.create(chr_test_feat_data_sptmpl, recursive = TRUE, showWarnings = FALSE)
-chr_test_feat_data_run_sptmpl <- tempfile(
-  "run_",
-  tmpdir = chr_test_feat_data_sptmpl
-)
-sedonadb::sd_write_parquet(
-  dt_test_feat_split_sptmpl,
-  chr_test_feat_data_run_sptmpl,
-  single_file_output = FALSE
-)
-db_test_feat_sptmpl <- list.files(
-  chr_test_feat_data_run_sptmpl,
-  full.names = TRUE,
-  pattern = "\\.parquet$"
-)
-qs2::qs_save(db_test_feat_sptmpl, snakemake@output[["db_test_feat_sptmpl"]])
-rm(dt_test_feat_split_sptmpl)
-gc()
-
-################################################################################
-# Use the saved models with the same Spark settings as model fitting.
-Sys.setenv(
-  SPARK_CORES_MAX = "64",
-  SPARK_EXECUTOR_CORES = "2",
-  SPARK_EXECUTOR_MEMORY = "4g",
-  SPARK_SHUFFLE_PARTITIONS = "128",
-  XGB_NUM_WORKERS = "32",
-  XGB_NTHREAD = "2"
-)
-chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
-chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
-
-################################################################################
-# Predict base learners, averaging folds and retaining meta passthrough inputs.
-db_test_pred_base_mean_sptmpl <- beethoven::predict_xgb_spark(
-  master = chr_spark_master,
-  home = chr_spark_home,
-  workspace = file.path(getwd(), "spark-warehouse"),
-  database = "duckdb",
-  input = db_test_feat_sptmpl,
-  models = list_base_xgb_model,
-  pred = file.path(
-    dirname(snakemake@output[["db_test_pred_base_mean_sptmpl"]]),
-    "data"
-  )
-)
-qs2::qs_save(
-  db_test_pred_base_mean_sptmpl,
-  snakemake@output[["db_test_pred_base_mean_sptmpl"]]
-)
-
-################################################################################
-# Predict meta learners from the base predictions and retained covariates.
-db_test_pred_meta_mean_sptmpl <- beethoven::predict_xgb_spark(
-  master = chr_spark_master,
-  home = chr_spark_home,
-  workspace = file.path(getwd(), "spark-warehouse"),
-  database = "duckdb",
-  input = db_test_pred_base_mean_sptmpl,
-  models = list_meta_xgb_model,
-  pred = file.path(
-    dirname(snakemake@output[["db_test_pred_meta_mean_sptmpl"]]),
-    "data"
-  )
-)
-qs2::qs_save(
-  db_test_pred_meta_mean_sptmpl,
-  snakemake@output[["db_test_pred_meta_mean_sptmpl"]]
+checkmate::assert_true(
+  !anyDuplicated(dt_test_obs_aqs_sptmpl, by = chr_train_feat_dvar)
 )
 
 ################################################################################

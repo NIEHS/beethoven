@@ -84,6 +84,30 @@ rule fit_meta:
     script:
         "../scripts/d05_meta.R"
 
+# --- Final refits and validation predictions -------------------------------------------
+rule fit_refit:
+    input:
+        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
+        db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
+        db_train_pred_base_oof_sptmpl="output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs",
+        sf_train_sites_split_sp="output/train/sites/sf_train_sites_split_sp.qs",
+        sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",
+        list_base_params_static="output/cv/outer/list_base_params_static.qs",
+        list_base_xgb_fit="output/model/base/nested/list_base_xgb_fit.qs",
+        list_meta_xgb_fit="output/model/meta/nested/list_meta_xgb_fit.qs"
+
+    output:
+        list_base_xgb_model="output/model/base/refit/list_base_xgb_model.qs",
+        list_meta_xgb_model="output/model/meta/refit/list_meta_xgb_model.qs",
+        db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
+        db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs"
+
+    conda:
+        "beethoven"
+
+    script:
+        "../scripts/d06_refit.R"
+
 # --- Evaluate -------------------------------------------------------------------------
 rule fit_evaluation:
     input:
@@ -91,14 +115,12 @@ rule fit_evaluation:
         sf_test_sites_split_sp="output/test/sites/sf_test_sites_split_sp.qs",
         chr_train_feat_yvar="output/train/feat/chr_train_feat_yvar.qs",
         chr_train_feat_dvar="output/train/feat/chr_train_feat_dvar.qs",
-        chr_train_feat_xvar="output/train/feat/chr_train_feat_xvar.qs",
-        list_base_xgb_model="output/model/base/list_base_xgb_model.qs",
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs"
-
-    output:
-        db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
+        list_base_xgb_model="output/model/base/refit/list_base_xgb_model.qs",
+        list_meta_xgb_model="output/model/meta/refit/list_meta_xgb_model.qs",
         db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
         db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
+
+    output:
         dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
         dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs",
         dt_test_eval_base_csv="output/test/eval/base/dt_test_eval_base.csv",
@@ -108,6 +130,6 @@ rule fit_evaluation:
         "beethoven"
 
     script:
-        "../scripts/d05_eval.R"
+        "../scripts/d07_eval.R"
 
 # --------------------------------------------------------------------------------------

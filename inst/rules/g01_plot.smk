@@ -24,7 +24,7 @@ rule plot_sites:
 # --- Evaluation -----------------------------------------------------------------------
 rule plot_evaluation:
     input:
-        list_meta_xgb_model="output/model/meta/list_meta_xgb_model.qs",
+        list_meta_xgb_model="output/model/meta/refit/list_meta_xgb_model.qs",
         db_test_feat_split_sptmpl="output/test/feat/db_test_feat_split_sptmpl.qs",
         db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
         dt_test_eval_meta="output/test/eval/meta/dt_test_eval_meta.qs"

@@ -25,7 +25,7 @@ int_plot_nn <- 30L
 
 ################################################################################
 # Match withheld predictions to observations without collecting all covariates.
-# Test prediction files contain no outcome; join by site/time in SedonaDB.
+# Read observed outcomes from the validation split and join by site/time.
 sedonadb::sd_read_parquet(db_test_feat_split_sptmpl) |>
   sedonadb::sd_select(tidyselect::all_of(c(
     "site_id",
@@ -57,7 +57,7 @@ sedonadb::sd_sql(paste0(
   sedonadb::sd_to_view("plot_test_meta", overwrite = TRUE)
 
 ################################################################################
-# Use the full withheld-set metrics already calculated by d05_eval.R.
+# Use the full withheld-set metrics already calculated by d07_eval.R.
 df_test_meta_eval <- as.data.frame(
   dt_test_eval_meta[match(chr_meta_names, dt_test_eval_meta$learner), ]
 )

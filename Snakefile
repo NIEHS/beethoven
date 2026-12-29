@@ -17,7 +17,6 @@ rule all:
         db_train_pred_meta_oof_sptmpl="output/train/pred/meta/nested/db_train_pred_meta_oof_sptmpl.qs",
         dt_meta_xgb_eval="output/eval/meta/nested/dt_meta_xgb_eval.qs",
         list_meta_xgb_fit="output/model/meta/nested/list_meta_xgb_fit.qs",
-        db_test_feat_sptmpl="output/test/feat/db_test_feat_sptmpl.qs",
         db_test_pred_base_mean_sptmpl="output/test/pred/base/mean/db_test_pred_base_mean_sptmpl.qs",
         db_test_pred_meta_mean_sptmpl="output/test/pred/meta/mean/db_test_pred_meta_mean_sptmpl.qs",
         dt_test_eval_base="output/test/eval/base/dt_test_eval_base.qs",
