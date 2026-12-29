@@ -32,7 +32,7 @@ The root `Snakefile` loads `config/config.yaml` and the rules in `inst/rules/`, 
   <img src="man/figures/pipeline_dag.svg" alt="Beethoven pipeline DAG" width="600">
 </p>
 
-The DAG builder includes all workflow rules through plotting, independently of the current `rule all` endpoint. Run [inst/devel/snakevision.sh](inst/devel/snakevision.sh) without target arguments to render the current dependencies without executing pipeline jobs. The committed figure predates the `fit_refit` wiring and needs regeneration to show that stage. Plotting resource limits do not add edges. See [workflow graph](inst/rules/README.md#workflow-graph) for details.
+The DAG builder includes all workflow rules through plotting, independently of the current `rule all` endpoint. Run [inst/devel/snakevision.sh](inst/devel/snakevision.sh) without target arguments to render the current dependencies without executing pipeline jobs. Plotting resource limits do not add edges. See [workflow graph](inst/rules/README.md#workflow-graph) for details.
 
 ## Documentation
 

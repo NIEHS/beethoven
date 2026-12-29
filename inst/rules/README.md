@@ -109,7 +109,7 @@ Rules declare each single-file static Parquet output directly. For datasets hand
 
 ## Workflow graph
 
-[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the full workflow graph by discovering every target rule with Snakemake's `--list-target-rules`. Every current workflow rule is targetable by name. The endpoint-only `all` rule is excluded, so changing its inputs does not change the diagram's scope. The generated graph includes training merge, imputation, and splitting, nested base/meta tuning, final refitting, validation evaluation, separate spatial-grid and temporal-index preparation, grid covariates and imputation, grid prediction, and plotting. The committed DOT/SVG files predate the `fit_refit` wiring. Regenerate them by running the builder without target arguments.
+[inst/devel/snakevision.sh](../devel/snakevision.sh) builds the full workflow graph by discovering every target rule with Snakemake's `--list-target-rules`. Every current workflow rule is targetable by name. The endpoint-only `all` rule is excluded, so changing its inputs does not change the diagram's scope. The generated graph includes training merge, imputation, and splitting, nested base/meta tuning, final refitting, validation evaluation, separate spatial-grid and temporal-index preparation, grid covariates and imputation, grid prediction, and plotting. Run the builder without target arguments to regenerate the DOT/SVG files.
 
 ```bash
 bash inst/devel/snakevision.sh
