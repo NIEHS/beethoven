@@ -1,5 +1,5 @@
 ################################################################################
-# --- Validate site membership in a cross-validation partition -----------------
+# Validate site membership in a cross-validation partition.
 #' Assert complete site coverage across cross-validation folds
 #'
 #' Validate one outer partition or one set of inner folds using its eligible
@@ -32,7 +32,8 @@
 #' )
 #' assert_cv_folds(list_folds, sites = letters[1:4], v = 2L)
 assert_cv_folds <- function(folds, sites, v, allow_excluded = FALSE) {
-  # --- Validate the eligible sites and fold structure -------------------------
+  # ----------------------------------------------------------------------------
+  # Validate the eligible sites and fold structure.
   checkmate::assert_character(
     sites,
     any.missing = FALSE,
@@ -42,7 +43,8 @@ assert_cv_folds <- function(folds, sites, v, allow_excluded = FALSE) {
   checkmate::assert_int(v, lower = 2L, upper = length(sites))
   checkmate::assert_flag(allow_excluded)
   checkmate::assert_list(folds, types = "list", len = v, names = "unique")
-  # --- Check nonempty, disjoint memberships within the eligible site set ------
+  # ----------------------------------------------------------------------------
+  # Check nonempty, disjoint memberships within the eligible site set.
   for (list_fold in folds) {
     checkmate::assert_names(
       names(list_fold),
@@ -65,7 +67,8 @@ assert_cv_folds <- function(folds, sites, v, allow_excluded = FALSE) {
     checkmate::assert_subset(list_fold$assessment, sites)
     checkmate::assert_disjunct(list_fold$analysis, list_fold$assessment)
   }
-  # --- Count each site's assessment and analysis appearances ------------------
+  # ----------------------------------------------------------------------------
+  # Count each site's assessment and analysis appearances.
   chr_assessment <- unlist(lapply(folds, "[[", "assessment"), use.names = FALSE)
   chr_analysis <- unlist(lapply(folds, "[[", "analysis"), use.names = FALSE)
   int_assessment_count <- tabulate(
@@ -83,4 +86,96 @@ assert_cv_folds <- function(folds, sites, v, allow_excluded = FALSE) {
     upper = v - 1L
   )
   invisible(folds)
+}
+################################################################################
+# Score candidate predictions and select the lowest pooled MAE
+#' Select the best candidate parameters using pooled MAE
+#'
+#' Score out-of-fold predictions in Parquet without collecting the full table.
+#' Each observation receives equal weight, even when fold sizes differ.
+#'
+#' @param input Character vector of prediction Parquet files or directories.
+#' @param params Data frame with one row per candidate, in prediction order.
+#' @param yvar Name of the observed response column.
+#' @param n_obs Expected number of observations across the assessment folds.
+#'
+#' @details
+#' Predictions must be named `candidate_001`, `candidate_002`, and so on,
+#' matching [fit_xgb_spark()] with `stage = "candidate"`. Every candidate
+#' must have `n_obs` complete response-prediction pairs and finite MAE.
+#' Counts check completeness, but do not check uniqueness of site-time keys.
+#' Ties select the first candidate in parameter-grid order.
+#'
+#' @return A list containing `eval`, a data frame of candidate IDs, counts,
+#'   MAE, parameters, and selection flags; and `params`, the selected row
+#'   of the supplied parameter grid.
+#' @seealso [count_sites()]
+#' @export
+select_best <- function(
+  input,
+  params,
+  yvar,
+  n_obs
+) {
+  # ----------------------------------------------------------------------------
+  # Validate the grid, response name, and expected observation count.
+  checkmate::assert_data_frame(params, min.rows = 1L)
+  checkmate::assert_string(yvar, min.chars = 1L)
+  checkmate::assert_count(n_obs, positive = TRUE)
+
+  # ----------------------------------------------------------------------------
+  # Aggregate all candidate errors in one query.
+  db_connection <- parquet_connect(input)
+  on.exit(parquet_close(db_connection), add = TRUE)
+  int_candidate <- seq_len(nrow(params))
+  chr_response_sql <- as.character(DBI::dbQuoteIdentifier(db_connection, yvar))
+  chr_prediction_sql <- as.character(DBI::dbQuoteIdentifier(
+    db_connection,
+    sprintf("candidate_%03d", int_candidate)
+  ))
+  chr_error_sql <- paste(chr_prediction_sql, "-", chr_response_sql)
+  chr_loss_sql <- sprintf(
+    "COUNT(%s) AS n_%d, AVG(ABS(%s)) AS mae_%d",
+    chr_error_sql,
+    int_candidate,
+    chr_error_sql,
+    int_candidate
+  )
+  df_summary <- DBI::dbGetQuery(
+    db_connection,
+    paste0(
+      "SELECT COUNT(*) AS n_total, ",
+      paste(chr_loss_sql, collapse = ", "),
+      " FROM parquet_data"
+    )
+  )
+
+  # ----------------------------------------------------------------------------
+  # Retain scores and verify complete, finite candidate evaluations.
+  df_eval <- data.frame(
+    candidate = int_candidate,
+    n_obs = as.numeric(unlist(
+      df_summary[paste0("n_", int_candidate)],
+      use.names = FALSE
+    )),
+    mae = as.numeric(unlist(
+      df_summary[paste0("mae_", int_candidate)],
+      use.names = FALSE
+    )),
+    params
+  )
+  checkmate::assert_true(df_summary$n_total == n_obs)
+  checkmate::assert_true(all(df_eval$n_obs == n_obs))
+  checkmate::assert_numeric(
+    df_eval$mae,
+    lower = 0,
+    finite = TRUE,
+    any.missing = FALSE
+  )
+
+  # ----------------------------------------------------------------------------
+  # Select the first minimum and preserve the supplied parameter row.
+  int_best <- which.min(df_eval$mae)
+  df_eval$selected <- df_eval$candidate == int_best
+  list(eval = df_eval, params = params[int_best, , drop = FALSE])
 }

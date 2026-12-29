@@ -50,15 +50,8 @@ chr_meta_xvar <- setdiff(
 
 ################################################################################
 # Count observations and check that the existing outer folds cover the input.
-db_train_connection <- beethoven::parquet_connect(
+df_train_site_counts <- beethoven::count_sites(
   db_train_pred_base_oof_sptmpl
-)
-df_train_site_counts <- tryCatch(
-  DBI::dbGetQuery(
-    db_train_connection,
-    "SELECT site_id, COUNT(*) AS n_obs FROM parquet_data GROUP BY site_id"
-  ),
-  finally = beethoven::parquet_close(db_train_connection)
 )
 beethoven::assert_cv_folds(
   folds = list_outer_cv_idx,
@@ -79,7 +72,6 @@ df_meta_params_grid <- expand.grid(
   lambda = 1,
   KEEP.OUT.ATTRS = FALSE
 )
-int_candidate <- seq_len(nrow(df_meta_params_grid))
 list_meta_rset <- rep(list(list_outer_cv_idx), nrow(df_meta_params_grid))
 
 ################################################################################
@@ -110,68 +102,20 @@ list_meta_cv_fit <- beethoven::fit_xgb_spark(
 )
 
 ################################################################################
-# Pool errors across observations so unequal folds get fair weight.
-db_meta_connection <- beethoven::parquet_connect(list_meta_cv_fit$pred)
-df_meta_summary <- tryCatch(
-  {
-    chr_response_sql <- as.character(DBI::dbQuoteIdentifier(
-      db_meta_connection,
-      list_base_params_static$yvar
-    ))
-    chr_prediction_sql <- as.character(DBI::dbQuoteIdentifier(
-      db_meta_connection,
-      sprintf("candidate_%03d", int_candidate)
-    ))
-    chr_error_sql <- paste(chr_prediction_sql, "-", chr_response_sql)
-    chr_loss_sql <- sprintf(
-      "COUNT(%s) AS n_%d, AVG(ABS(%s)) AS mae_%d",
-      chr_error_sql,
-      int_candidate,
-      chr_error_sql,
-      int_candidate
-    )
-    DBI::dbGetQuery(
-      db_meta_connection,
-      paste0(
-        "SELECT COUNT(*) AS n_total, ",
-        paste(chr_loss_sql, collapse = ", "),
-        " FROM parquet_data"
-      )
-    )
-  },
-  finally = beethoven::parquet_close(db_meta_connection)
+# Pool observation errors and select the first minimum across all folds.
+list_meta_selection <- beethoven::select_best(
+  input = list_meta_cv_fit$pred,
+  params = df_meta_params_grid,
+  yvar = list_base_params_static$yvar,
+  n_obs = num_meta_obs
 )
-df_meta_eval <- data.frame(
-  candidate = int_candidate,
-  n_obs = as.numeric(unlist(
-    df_meta_summary[paste0("n_", int_candidate)],
-    use.names = FALSE
-  )),
-  mae = as.numeric(unlist(
-    df_meta_summary[paste0("mae_", int_candidate)],
-    use.names = FALSE
-  )),
-  df_meta_params_grid
-)
-checkmate::assert_true(df_meta_summary$n_total == num_meta_obs)
-checkmate::assert_true(all(df_meta_eval$n_obs == num_meta_obs))
-checkmate::assert_numeric(
-  df_meta_eval$mae,
-  lower = 0,
-  finite = TRUE,
-  any.missing = FALSE
-)
-
-################################################################################
-# Select one configuration across all folds; break ties by candidate order.
-int_best_candidate <- which.min(df_meta_eval$mae)
-df_meta_eval$selected <- df_meta_eval$candidate == int_best_candidate
-df_meta_params_best <- df_meta_params_grid[int_best_candidate, , drop = FALSE]
+df_meta_eval <- list_meta_selection$eval
+df_meta_params_best <- list_meta_selection$params
 message(
   "Selected meta candidate ",
-  int_best_candidate,
+  df_meta_eval$candidate[df_meta_eval$selected],
   " with pooled outer MAE ",
-  signif(df_meta_eval$mae[int_best_candidate], 6L)
+  signif(df_meta_eval$mae[df_meta_eval$selected], 6L)
 )
 list_meta_xgb_fit <- list(
   fit = list_meta_cv_fit,

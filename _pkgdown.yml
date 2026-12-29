@@ -35,6 +35,8 @@ reference:
   desc: Configure Spark and fit, predict, and evaluate base and meta learners.
   contents:
   - assert_cv_folds
+  - count_sites
+  - select_best
   - spark_environment
   - assemble_xgb_features
   - fit_xgb_spark

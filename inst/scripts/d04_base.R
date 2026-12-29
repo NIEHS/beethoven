@@ -72,14 +72,8 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 ################################################################################
 # Count observations per site without collecting the full predictor table.
 # Counts verify that inner tuning covers all requested hours.
-chr_site_counts_sql <- paste(
-  "SELECT site_id, COUNT(*) AS n_obs",
-  "FROM parquet_data GROUP BY site_id"
-)
-db_train_connection <- beethoven::parquet_connect(db_train_feat_split_sptmpl)
-df_train_site_counts <- tryCatch(
-  DBI::dbGetQuery(db_train_connection, chr_site_counts_sql),
-  finally = beethoven::parquet_close(db_train_connection)
+df_train_site_counts <- beethoven::count_sites(
+  db_train_feat_split_sptmpl
 )
 
 ################################################################################
@@ -111,7 +105,6 @@ list_base_xgb_fit <- stats::setNames(
           names(list_base_params_grid),
           function(y) {
             df_candidates <- list_base_params_grid[[y]]
-            int_candidate <- seq_len(nrow(df_candidates))
             # Repeat the same inner partition for each candidate configuration.
             list_inner_rset <- rep(list(list_inner_folds), nrow(df_candidates))
             list_inner_fit <- beethoven::fit_xgb_spark(
@@ -130,72 +123,21 @@ list_base_xgb_fit <- stats::setNames(
               params = df_candidates
             )
             # Pool errors across observations so unequal folds get fair weight.
-            db_inner_connection <- beethoven::parquet_connect(
-              list_inner_fit$pred
-            )
-            df_inner_summary <- tryCatch(
-              {
-                chr_response_sql <- as.character(DBI::dbQuoteIdentifier(
-                  db_inner_connection,
-                  list_base_params_static$yvar
-                ))
-                chr_prediction_sql <- as.character(DBI::dbQuoteIdentifier(
-                  db_inner_connection,
-                  sprintf("candidate_%03d", int_candidate)
-                ))
-                chr_error_sql <- paste(
-                  chr_prediction_sql,
-                  "-",
-                  chr_response_sql
-                )
-                chr_loss_sql <- sprintf(
-                  "COUNT(%s) AS n_%d, AVG(ABS(%s)) AS mae_%d",
-                  chr_error_sql,
-                  int_candidate,
-                  chr_error_sql,
-                  int_candidate
-                )
-                DBI::dbGetQuery(
-                  db_inner_connection,
-                  paste0(
-                    "SELECT COUNT(*) AS n_total, ",
-                    paste(chr_loss_sql, collapse = ", "),
-                    " FROM parquet_data"
-                  )
-                )
-              },
-              finally = beethoven::parquet_close(db_inner_connection)
+            list_inner_selection <- beethoven::select_best(
+              input = list_inner_fit$pred,
+              params = df_candidates,
+              yvar = list_base_params_static$yvar,
+              n_obs = num_inner_obs
             )
             df_inner_eval <- data.frame(
               outer_fold = x,
               learner = y,
-              candidate = int_candidate,
-              n_obs = as.numeric(unlist(
-                df_inner_summary[paste0("n_", int_candidate)],
-                use.names = FALSE
-              )),
-              mae = as.numeric(unlist(
-                df_inner_summary[paste0("mae_", int_candidate)],
-                use.names = FALSE
-              )),
-              df_candidates
+              list_inner_selection$eval
             )
-            checkmate::assert_true(df_inner_summary$n_total == num_inner_obs)
-            checkmate::assert_true(all(df_inner_eval$n_obs == num_inner_obs))
-            checkmate::assert_numeric(
-              df_inner_eval$mae,
-              lower = 0,
-              finite = TRUE,
-              any.missing = FALSE
-            )
-            # Break MAE ties by choosing the first candidate in grid order.
-            int_best_candidate <- which.min(df_inner_eval$mae)
-            df_inner_eval$selected <-
-              df_inner_eval$candidate == int_best_candidate
             list(
               fit = list_inner_fit,
               eval = df_inner_eval,
-              params = df_candidates[int_best_candidate, , drop = FALSE]
+              params = list_inner_selection$params
             )
           }
         ),

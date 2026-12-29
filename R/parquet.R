@@ -1,5 +1,5 @@
 ################################################################################
-# --- Open a Parquet dataset for validation and streaming ----------------------
+# Open a Parquet dataset for validation and streaming.
 #' Open a Parquet dataset through DuckDB
 #'
 #' Create an in-memory DuckDB connection with a temporary view named
@@ -20,43 +20,58 @@
 #' @seealso [parquet_reader()], [parquet_close()]
 #' @export
 parquet_connect <- function(input) {
-  # --- Validate and resolve the input files -----------------------------------
+  # ----------------------------------------------------------------------------
+  # Validate and resolve the input files.
   rlang::check_installed(c("DBI", "duckdb"))
   checkmate::assert_character(input, any.missing = FALSE, min.len = 1L)
-  chr_files <- unlist(lapply(input, function(chr_path) {
-    if (dir.exists(chr_path)) {
-      list.files(
-        chr_path, pattern = "\\.parquet$", full.names = TRUE, recursive = TRUE
-      )
-    } else {
-      chr_path
-    }
-  }), use.names = FALSE)
+  chr_files <- unlist(
+    lapply(input, function(chr_path) {
+      if (dir.exists(chr_path)) {
+        list.files(
+          chr_path,
+          pattern = "\\.parquet$",
+          full.names = TRUE,
+          recursive = TRUE
+        )
+      } else {
+        chr_path
+      }
+    }),
+    use.names = FALSE
+  )
   checkmate::assert_character(chr_files, min.len = 1L)
   checkmate::assert_file_exists(chr_files)
   chr_files <- unique(normalizePath(chr_files, winslash = "/", mustWork = TRUE))
-  # --- Create the view and release the connection if setup fails --------------
+  # ----------------------------------------------------------------------------
+  # Create the view and release the connection if setup fails.
   db_connection <- DBI::dbConnect(
     duckdb::duckdb(shared_home = FALSE),
     dbdir = ":memory:",
     config = list(threads = "1")
   )
   lgl_ready <- FALSE
-  on.exit({
-    if (!lgl_ready) {
-      DBI::dbDisconnect(db_connection, shutdown = TRUE)
-    }
-  }, add = TRUE)
-  DBI::dbExecute(db_connection, paste0(
-    "CREATE TEMP VIEW parquet_data AS SELECT * FROM read_parquet([",
-    paste(DBI::dbQuoteString(db_connection, chr_files), collapse = ", "),
-    "], union_by_name = true)"
-  ))
+  on.exit(
+    {
+      if (!lgl_ready) {
+        DBI::dbDisconnect(db_connection, shutdown = TRUE)
+      }
+    },
+    add = TRUE
+  )
+  DBI::dbExecute(
+    db_connection,
+    paste0(
+      "CREATE TEMP VIEW parquet_data AS SELECT * FROM read_parquet([",
+      paste(DBI::dbQuoteString(db_connection, chr_files), collapse = ", "),
+      "], union_by_name = true)"
+    )
+  )
   lgl_ready <- TRUE
   db_connection
 }
+
 ################################################################################
-# --- Stream selected columns in bounded Arrow record batches ------------------
+# Stream selected columns in bounded Arrow record batches.
 #' Stream Parquet rows in bounded batches
 #'
 #' Select columns from a connection created by [parquet_connect()] and
@@ -81,8 +96,13 @@ parquet_connect <- function(input) {
 #'   If reader setup fails, the connection remains available for cleanup.
 #' @seealso [parquet_connect()], [parquet_close()]
 #' @export
-parquet_reader <- function(connection, columns = NULL, batch = 5000L) {
-  # --- Validate the connection, requested columns, and batch size -------------
+parquet_reader <- function(
+  connection,
+  columns = NULL,
+  batch = 5000L
+) {
+  # ----------------------------------------------------------------------------
+  # Validate the connection, requested columns, and batch size.
   rlang::check_installed(c("DBI", "duckdb", "arrow"))
   checkmate::assert_class(connection, "duckdb_connection")
   checkmate::assert_true(DBI::dbIsValid(connection))
@@ -92,27 +112,39 @@ parquet_reader <- function(connection, columns = NULL, batch = 5000L) {
     columns <- chr_available
   }
   checkmate::assert_character(
-    columns, any.missing = FALSE, min.len = 1L, unique = TRUE
+    columns,
+    any.missing = FALSE,
+    min.len = 1L,
+    unique = TRUE
   )
   checkmate::assert_subset(columns, chr_available)
-  # --- Open the query and release its result if reader setup fails ------------
-  db_result <- DBI::dbSendQuery(connection, paste0(
-    "SELECT ",
-    paste(DBI::dbQuoteIdentifier(connection, columns), collapse = ", "),
-    " FROM parquet_data"
-  ), arrow = TRUE)
+  # ----------------------------------------------------------------------------
+  # Open the query and release its result if reader setup fails.
+  db_result <- DBI::dbSendQuery(
+    connection,
+    paste0(
+      "SELECT ",
+      paste(DBI::dbQuoteIdentifier(connection, columns), collapse = ", "),
+      " FROM parquet_data"
+    ),
+    arrow = TRUE
+  )
   lgl_ready <- FALSE
-  on.exit({
-    if (!lgl_ready) {
-      DBI::dbClearResult(db_result)
-    }
-  }, add = TRUE)
+  on.exit(
+    {
+      if (!lgl_ready) {
+        DBI::dbClearResult(db_result)
+      }
+    },
+    add = TRUE
+  )
   db_reader <- duckdb::duckdb_fetch_record_batch(db_result, chunk_size = batch)
   lgl_ready <- TRUE
   list(connection = connection, result = db_result, reader = db_reader)
 }
+
 ################################################################################
-# --- Release the reader, query, and connection --------------------------------
+# Release the reader, query, and connection.
 #' Close a Parquet reader or connection
 #'
 #' Release the resources opened by [parquet_reader()] or [parquet_connect()].
@@ -125,11 +157,13 @@ parquet_reader <- function(connection, columns = NULL, batch = 5000L) {
 #' @seealso [parquet_connect()], [parquet_reader()]
 #' @export
 parquet_close <- function(reader) {
-  # --- Identify the connection and allow repeated cleanup ---------------------
+  # ----------------------------------------------------------------------------
+  # Identify the connection and allow repeated cleanup.
   rlang::check_installed("DBI")
   if (is.list(reader)) {
     checkmate::assert_names(
-      names(reader), must.include = c("connection", "result", "reader")
+      names(reader),
+      must.include = c("connection", "result", "reader")
     )
     db_connection <- reader$connection
   } else {
@@ -139,7 +173,8 @@ parquet_close <- function(reader) {
   if (!DBI::dbIsValid(db_connection)) {
     return(invisible(NULL))
   }
-  # --- Disconnect even if closing the reader or clearing its result fails -----
+  # ----------------------------------------------------------------------------
+  # Disconnect even if closing the reader or clearing its result fails.
   on.exit(DBI::dbDisconnect(db_connection, shutdown = TRUE), add = TRUE)
   if (is.list(reader)) {
     reader$reader$Close()
