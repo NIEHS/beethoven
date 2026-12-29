@@ -157,16 +157,9 @@ plot_test_meta_mean_observed <- ggplot2::ggplot(
     ylim = num_test_plot_limits
   ) +
   ggplot2::labs(
-    title = "Withheld-site meta predictions versus observed PM2.5",
+    title = "Meta learner predictions versus observed PM2.5",
     x = expression(Observed ~ PM[2.5] ~ (mu * g / m^3)),
-    y = expression(Predicted ~ PM[2.5] ~ (mu * g / m^3)),
-    caption = sprintf(
-      paste0(
-        "Points: up to %s sampled site-hours per learner.\n",
-        "Metrics: all valid withheld-site pairs.\n"
-      ),
-      format(nrow(df_test_pred_meta_mean_sample_sptmpl), big.mark = ",")
-    )
+    y = expression(Predicted ~ PM[2.5] ~ (mu * g / m^3))
   ) +
   ggplot2::theme_minimal() +
   ggplot2::theme(strip.text = ggplot2::element_text(size = 8))
