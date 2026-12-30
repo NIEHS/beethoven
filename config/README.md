@@ -15,8 +15,8 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 | `int_config_batch240` | `240` | Consecutive UTC hours per AQS/training feature batch (10 days). |
 | `int_config_batch24` | `24` | Consecutive UTC hours per grid index, extraction, and merge batch (one day). |
 | `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters for NLCD, GMTED, gRoads, and population; exponential decay ranges for TRI. NEI uses county totals without a radius, and HMS explicitly passes `radius = 0`. |
-| `int_base_iter` | `10` | Learner count passed by `cv_params`; currently overridden to `1L` in `d03_params.R` for the proof-of-concept run. |
-| `int_meta_iter` | `5` | Reserved configured count; currently unused by `d05_meta.R`, which tunes one meta learner. |
+| `int_base_iter` | `10` | Learner count passed by `fit_base`; currently overridden to `1L` in `d03_base.R` for the proof-of-concept run. |
+| `int_meta_iter` | `5` | Reserved configured count; currently unused by `d04_meta.R`, which tunes one meta learner. |
 | `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
 
 Both batch sizes use an inclusive start and exclusive end in UTC, with a shorter final batch if needed. The configured range covers 43,824 hours, producing 183 training batches and 1,826 grid batches. These describe the full requested period; the training calculation schedules can contain smaller site subsets or fewer tasks after completed work is accounted for. Separate `*_feat_*` and `*_grid_*` initialization objects preserve the common study period while allowing different batch sizes. Changing a batch size requires reviewing the affected domain's temporal caches and manifests; training source manifests can regroup completed tasks under new batch labels.
@@ -29,7 +29,7 @@ Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Training 
 
 The active model workflow uses five outer folds, four inner folds per outer analysis set, and a separate validation split. `c92_split.R` selects one of 20 spatial folds for approximately 5% validation sites, using 100 km cells and seed `20260904`. `d01_outer.R` uses 100 km outer cells without buffering; `d02_inner.R` uses a 50 km inner buffer. These settings and seeds are defined in the scripts, not in YAML. Imputation occurs once before the split in `c91_impute.R`, using predictors but excluding the outcome.
 
-`cv_params` passes `int_base_iter` to `d03_params.R`, which overrides it to one learner and defines four candidates and seed `20260906`. Its 16-row grid supports at most four learners with four distinct candidates each; expand the grid before removing the override with the configured count of 10. Changes to `int_base_iter` are tracked even while overridden. `d05_meta.R` evaluates four configurations for one meta learner on the outer folds and does not read `int_meta_iter`. The current workload is 80 inner base fits, five outer base refits, 20 meta CV fits, and two final fits. `d06_refit.R` requires base selections to agree across outer folds; additional base retuning on all retained training data remains deferred. See [Spark modelling](../inst/scripts/README.md#spark-modelling) for grids, selection, and final fitting. Animation windows remain defined in `g05_daily.R` and `g06_hourly.R`.
+`fit_base` passes `int_base_iter` to `d03_base.R`, which generates its own candidate grid, overrides the count to one learner, and defines five candidates and seed `20260906`. Its five-row grid supports one learner with five distinct candidates; expand the grid before removing the override with the configured count of 10. Changes to `int_base_iter` are tracked even while overridden. `d04_meta.R` defines and evaluates five configurations for one meta learner on the outer folds and does not read `int_meta_iter`. The current workload is 100 inner base fits, five outer base refits, 25 meta CV fits, and two final fits. `d05_refit.R` requires base selections to agree across outer folds; additional base retuning on all retained training data remains deferred. See [Spark modelling](../inst/scripts/README.md#spark-modelling) for grids, selection, and final fitting. Animation windows remain defined in `g05_daily.R` and `g06_hourly.R`.
 
 ## SLURM launcher
 
@@ -54,7 +54,7 @@ All six plotting rules declare `resources: plot_slot=1`, and `run.sh` supplies `
 
 ## Spark runtime settings
 
-The fitting scripts (`d04_base.R`, `d05_meta.R`, `d06_refit.R`) and grid prediction scripts (`f01_base.R`, `f02_meta.R`) read `input/.hidden/chr_spark_local.txt` and `input/.hidden/chr_spark_home.txt` directly to connect to an existing Spark cluster; these paths are not currently declared as rule inputs or parameters. `run.sh` does not start Spark. `d07_eval.R` evaluates saved predictions without a Spark connection. `XGBOOST_JARS`, when set, supplies JAR paths; otherwise Spark requests `XGBOOST_MAVEN_PACKAGE`.
+The fitting scripts (`d03_base.R`, `d04_meta.R`, `d05_refit.R`) and grid prediction scripts (`f01_base.R`, `f02_meta.R`) read `input/.hidden/chr_spark_local.txt` and `input/.hidden/chr_spark_home.txt` directly to connect to an existing Spark cluster; these paths are not currently declared as rule inputs or parameters. `run.sh` does not start Spark. `d06_eval.R` evaluates saved predictions without a Spark connection. `XGBOOST_JARS`, when set, supplies JAR paths; otherwise Spark requests `XGBOOST_MAVEN_PACKAGE`.
 
 | Spark setting | Current value or default | Use |
 | --- | --- | --- |

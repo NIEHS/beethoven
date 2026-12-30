@@ -7,6 +7,7 @@ library(beethoven)
 
 ################################################################################
 # Import configured variables and inputs.
+int_base_iter <- snakemake@params[["int_base_iter"]]
 db_train_feat_split_sptmpl <- qs2::qs_read(snakemake@input[[
   "db_train_feat_split_sptmpl"
 ]])
@@ -15,13 +16,56 @@ list_base_params_static <- qs2::qs_read(snakemake@input[[
 ]])
 list_outer_cv_idx <- qs2::qs_read(snakemake@input[["list_outer_cv_idx"]])
 list_inner_cv_idx <- qs2::qs_read(snakemake@input[["list_inner_cv_idx"]])
-list_base_params_grid <- qs2::qs_read(snakemake@input[[
-  "list_base_params_grid"
-]])
 
 ################################################################################
 # Ensure selection is based on MAE.
 checkmate::assert_choice(list_base_params_static$metric, "mae")
+
+################################################################################
+# Set candidates and random seed.
+int_base_iter <- 1L
+int_base_candidates <- 5L
+int_base_seed <- 20260906L
+
+################################################################################
+# Compare tree depth, learning rate, and regularization across five candidates.
+df_base_params_grid <- expand.grid(
+  max_depth = 6:8L,
+  min_child_weight = c(10, 100),
+  subsample = 0.7,
+  colsample_bytree = 0.7,
+  lambda = c(10, 30)
+) |>
+  merge(
+    data.frame(
+      eta = c(0.1, 0.075, 0.05, 0.1),
+      num_round = c(200L, 300L, 400L, 400L)
+    ),
+    by = NULL
+  )
+checkmate::assert_true(
+  int_base_iter * int_base_candidates <= nrow(df_base_params_grid)
+)
+
+################################################################################
+# Sample distinct configurations and reuse them across outer and inner folds.
+set.seed(int_base_seed)
+int_base_sample <- sample.int(
+  nrow(df_base_params_grid),
+  size = int_base_iter * int_base_candidates,
+  replace = FALSE
+)
+df_base_params_sample <- df_base_params_grid[int_base_sample, , drop = FALSE]
+list_base_params_grid <- stats::setNames(
+  lapply(
+    seq_len(int_base_iter),
+    function(x) {
+      int_rows <- seq_len(int_base_candidates) + (x - 1L) * int_base_candidates
+      df_base_params_sample[int_rows, , drop = FALSE]
+    }
+  ),
+  sprintf("base_%03d", seq_len(int_base_iter))
+)
 
 ################################################################################
 # Define covariates to retain beside the base predictions.

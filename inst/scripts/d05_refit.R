@@ -48,10 +48,16 @@ list_meta_model_template <- list_meta_xgb_fit$fit$model
 chr_train_sites_sp <- sf_train_sites_split_sp$site_id
 chr_test_sites_sp <- sf_test_sites_split_sp$site_id
 checkmate::assert_character(
-  chr_train_sites_sp, any.missing = FALSE, unique = TRUE, min.len = 1L
+  chr_train_sites_sp,
+  any.missing = FALSE,
+  unique = TRUE,
+  min.len = 1L
 )
 checkmate::assert_character(
-  chr_test_sites_sp, any.missing = FALSE, unique = TRUE, min.len = 1L
+  chr_test_sites_sp,
+  any.missing = FALSE,
+  unique = TRUE,
+  min.len = 1L
 )
 checkmate::assert_disjunct(chr_train_sites_sp, chr_test_sites_sp)
 list_refit_idx <- list(

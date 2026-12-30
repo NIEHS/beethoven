@@ -33,10 +33,17 @@ rule cv_inner:
     script:
         "../scripts/d02_inner.R"
 
-# --- Base parameters ------------------------------------------------------------------
-rule cv_params:
+# --- Base learners --------------------------------------------------------------------
+rule fit_base:
+    input:
+        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
+        list_base_params_static="output/cv/outer/list_base_params_static.qs",
+        list_outer_cv_idx="output/cv/outer/list_outer_cv_idx.qs",
+        list_inner_cv_idx="output/cv/inner/list_inner_cv_idx.qs"
+
     output:
-        list_base_params_grid="output/cv/base/list_base_params_grid.qs"
+        db_train_pred_base_oof_sptmpl="output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs",
+        list_base_xgb_fit="output/model/base/nested/list_base_xgb_fit.qs"
 
     params:
         int_base_iter=config["int_base_iter"]
@@ -45,26 +52,7 @@ rule cv_params:
         "beethoven"
 
     script:
-        "../scripts/d03_params.R"
-
-# --- Base learners --------------------------------------------------------------------
-rule fit_base:
-    input:
-        db_train_feat_split_sptmpl="output/train/feat/db_train_feat_split_sptmpl.qs",
-        list_base_params_static="output/cv/outer/list_base_params_static.qs",
-        list_outer_cv_idx="output/cv/outer/list_outer_cv_idx.qs",
-        list_inner_cv_idx="output/cv/inner/list_inner_cv_idx.qs",
-        list_base_params_grid="output/cv/base/list_base_params_grid.qs"
-
-    output:
-        db_train_pred_base_oof_sptmpl="output/train/pred/base/nested/db_train_pred_base_oof_sptmpl.qs",
-        list_base_xgb_fit="output/model/base/nested/list_base_xgb_fit.qs"
-
-    conda:
-        "beethoven"
-
-    script:
-        "../scripts/d04_base.R"
+        "../scripts/d03_base.R"
 
 # --- Meta learners --------------------------------------------------------------------
 rule fit_meta:
@@ -82,7 +70,7 @@ rule fit_meta:
         "beethoven"
 
     script:
-        "../scripts/d05_meta.R"
+        "../scripts/d04_meta.R"
 
 # --- Final refits and validation predictions -------------------------------------------
 rule fit_refit:
@@ -106,7 +94,7 @@ rule fit_refit:
         "beethoven"
 
     script:
-        "../scripts/d06_refit.R"
+        "../scripts/d05_refit.R"
 
 # --- Evaluate -------------------------------------------------------------------------
 rule fit_evaluation:
@@ -130,6 +118,6 @@ rule fit_evaluation:
         "beethoven"
 
     script:
-        "../scripts/d07_eval.R"
+        "../scripts/d06_eval.R"
 
 # --------------------------------------------------------------------------------------

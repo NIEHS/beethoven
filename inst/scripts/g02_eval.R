@@ -57,7 +57,7 @@ sedonadb::sd_sql(paste0(
   sedonadb::sd_to_view("plot_test_meta", overwrite = TRUE)
 
 ################################################################################
-# Use the full withheld-set metrics already calculated by d07_eval.R.
+# Use the full withheld-set metrics already calculated by d06_eval.R.
 df_test_meta_eval <- as.data.frame(
   dt_test_eval_meta[match(chr_meta_names, dt_test_eval_meta$learner), ]
 )

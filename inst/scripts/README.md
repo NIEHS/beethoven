@@ -51,11 +51,10 @@ These R scripts implement the stages dispatched by the [Snakemake rules](../rule
 | [c92_split.R](c92_split.R) | Separate retained training sites and withheld validation sites and their imputed feature datasets |
 | [d01_outer.R](d01_outer.R) | Generate and validate outer spatial folds |
 | [d02_inner.R](d02_inner.R) | Generate buffered inner folds within each outer analysis set |
-| [d03_params.R](d03_params.R) | Sample candidate configurations for base learners |
-| [d04_base.R](d04_base.R) | Tune base learners within inner folds and predict outer assessment sites |
-| [d05_meta.R](d05_meta.R) | Tune one meta learner on fixed base OOF predictions using the outer folds |
-| [d06_refit.R](d06_refit.R) | Refit selected base/meta learners on all retained training data and predict validation sites |
-| [d07_eval.R](d07_eval.R) | Evaluate saved base/meta predictions at validation sites and save metrics |
+| [d03_base.R](d03_base.R) | Generate base candidates, tune within inner folds, and predict outer assessment sites |
+| [d04_meta.R](d04_meta.R) | Tune one meta learner on fixed base OOF predictions using the outer folds |
+| [d05_refit.R](d05_refit.R) | Refit selected base/meta learners on all retained training data and predict validation sites |
+| [d06_eval.R](d06_eval.R) | Evaluate saved base/meta predictions at validation sites and save metrics |
 | [e00_grid.R](e00_grid.R) | Sample CONUS H3 sites and save spatial geometry and coordinates |
 | [e01_grid.R](e01_grid.R) | Expand saved grid sites across initialized hourly batches |
 | [e02_geos.R](e02_geos.R) | Extract and join grid GEOS-CF Parquet batches |
@@ -264,39 +263,41 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 ## Spark modelling
 
-The active sequence is `d01_outer.R` → `d02_inner.R` → `d04_base.R` → `d05_meta.R` → `d06_refit.R` → `d07_eval.R`; `d03_params.R` supplies the base candidate grid independently of fold creation. Outer CV uses five spatial folds with 100 km cells and no buffer. Each outer analysis set has four inner folds with 100 km cells and a 50 km buffer. All hours at a site use the same membership. The fold scripts use `assert_cv_folds()` to check assessment coverage and disjoint memberships, allowing inner analysis exclusions caused by buffering.
+The active sequence is `d01_outer.R` → `d02_inner.R` → `d03_base.R` → `d04_meta.R` → `d05_refit.R` → `d06_eval.R`. Base and meta candidate grids are generated inside their respective fitting scripts. Outer CV uses five spatial folds with 100 km cells and no buffer. Each outer analysis set has four inner folds with 100 km cells and a 50 km buffer. All hours at a site use the same membership. The fold scripts use `assert_cv_folds()` to check assessment coverage and disjoint memberships, allowing inner analysis exclusions caused by buffering.
 
-`cv_params` passes `int_base_iter` to `d03_params.R`, which currently overrides it to `1L` and defines four candidates per learner and sampling seed `20260906`. It samples without replacement from a 16-row grid and saves a candidate data frame per learner in `output/cv/base/list_base_params_grid.qs`. Candidate assignments are reused across every inner and outer fold. The grid supports at most four learners with four distinct candidates each; enlarge it before removing the override with the configured count of 10. `d05_meta.R` defines its own four-row grid for one meta learner; `int_meta_iter` is not currently consumed.
+`fit_base` passes `int_base_iter` to `d03_base.R`, which currently overrides it to `1L` and defines five candidates per learner and sampling seed `20260906`. It samples without replacement from its five-row grid into an in-memory `list_base_params_grid`; no standalone candidate-grid file is written or consumed. Candidate assignments are reused across every inner and outer fold, with candidate parameters retained in the nested fitting results. The grid supports one learner with five distinct candidates; enlarge it before removing the override with the configured count of 10. `d04_meta.R` defines its own five-row grid for one meta learner; `int_meta_iter` is not currently consumed.
 
-| Parameter | Base candidate pool (`d03_params.R`) | Meta candidates (`d05_meta.R`) |
+| Parameter | Base candidates (`d03_base.R`) | Meta candidates (`d04_meta.R`) |
 | --- | --- | --- |
-| `max_depth` | `2`, `3` | `2`, `3` |
-| `min_child_weight` | `1` | `1` |
-| `eta` | `0.1`, `0.2` | `0.1`, `0.2` |
-| `num_round` | `5`, `10` | `10` |
-| `subsample` | `0.2`, `0.3` | `0.3` |
-| `colsample_bytree` | `0.5` | `1` |
-| `lambda` | `1` | `1` |
+| `max_depth` | `4`, `6`, `7` | `1`, `2`, `3` |
+| `min_child_weight` | `10`, `100` | `10`, `100` |
+| `eta` | `0.05`, `0.1` | `0.05`, `0.1` |
+| `num_round` | `200`, `400` | `200`, `400` |
+| `subsample` | `0.7` | `0.8` |
+| `colsample_bytree` | `0.7` | `1` |
+| `lambda` | `10`, `30` | `10`, `30` |
 
-`d04_base.R` fits each learner's candidates on the inner analysis sites and selects by pooled MAE over all inner assessment observations. It refits the selected parameters on the full outer analysis set, including sites excluded from individual inner analysis folds by buffering, and predicts the outer assessment sites. Stacking those outer predictions produces one OOF row per retained training site-hour and one `base_NNN` column per learner, alongside coordinates, the outcome, and the retained covariates below. The OOF manifest and nested results are saved under `output/train/pred/base/nested/` and `output/model/base/nested/`.
+Each script specifies five candidate rows using these values; it does not evaluate their full Cartesian product.
 
-`d05_meta.R` reads that fixed base OOF dataset and evaluates each meta candidate on the same five outer folds. Meta predictors are the base prediction columns, coordinates, and retained covariates. It selects one configuration by pooled outer MAE and saves `list_meta_xgb_fit.qs` with `fit`, `eval`, and selected `params`. Its manifest under `output/train/pred/meta/nested/` retains all `candidate_NNN` prediction columns. `output/eval/meta/nested/dt_meta_xgb_eval.qs` contains the pooled candidate scores and selection flag. These are tuning scores; external validation is evaluated separately.
+`d03_base.R` fits each learner's candidates on the inner analysis sites and selects by pooled MAE over all inner assessment observations. It refits the selected parameters on the full outer analysis set, including sites excluded from individual inner analysis folds by buffering, and predicts the outer assessment sites. Stacking those outer predictions produces one OOF row per retained training site-hour and one `base_NNN` column per learner, alongside coordinates, the outcome, and the retained covariates below. The OOF manifest and nested results are saved under `output/train/pred/base/nested/` and `output/model/base/nested/`.
+
+`d04_meta.R` reads that fixed base OOF dataset and evaluates each meta candidate on the same five outer folds. Meta predictors are the base prediction columns, coordinates, and retained covariates. It selects one configuration by pooled outer MAE and saves `list_meta_xgb_fit.qs` with `fit`, `eval`, and selected `params`. Its manifest under `output/train/pred/meta/nested/` retains all `candidate_NNN` prediction columns. `output/eval/meta/nested/dt_meta_xgb_eval.qs` contains the pooled candidate scores and selection flag. These are tuning scores; external validation is evaluated separately.
 
 Both fitting scripts call the exported helpers `count_sites(input, site_id = "site_id")` and `select_best(input, params, yvar, n_obs)`. `count_sites()` returns Parquet observation counts by site. `select_best()` queries candidate prediction files with DuckDB, weights observations equally across unequal folds, checks expected row counts and finite scores, and returns `list(eval, params)`. Ties select the first minimum in grid order. Counts do not independently verify unique site-time keys. The helpers manage their database connections, while fitting loops, paths, and saved result structures remain in the scripts. Reinstall `beethoven` after changing these functions before dispatching jobs.
 
-`d06_refit.R` currently requires each base learner's selected parameter row to agree across all outer folds; otherwise it stops. Additional full-training base retuning remains deferred. It uses those agreed base parameters and the selected meta parameters for final fits on all retained training data. Base learners train on the original predictor columns; the meta learner trains on the complete base OOF dataset. The unchanged `fit_xgb_spark()` receives a single split with retained training sites as analysis and validation sites as assessment. The final base predictions at validation sites feed the final meta assessment. Validation outcomes are scored by the fitter but never used to select parameters.
+`d05_refit.R` currently requires each base learner's selected parameter row to agree across all outer folds; otherwise it stops. Additional full-training base retuning remains deferred. It uses those agreed base parameters and the selected meta parameters for final fits on all retained training data. Base learners train on the original predictor columns; the meta learner trains on the complete base OOF dataset. The unchanged `fit_xgb_spark()` receives a single split with retained training sites as analysis and validation sites as assessment. The final base predictions at validation sites feed the final meta assessment. Validation outcomes are scored by the fitter but never used to select parameters.
 
 Final model metadata and native boosters are saved under `output/model/{base,meta}/refit/`; validation prediction manifests are saved under `output/test/pred/{base,meta}/mean/`. The `mean` names are retained for compatibility: each final learner has one fitted model, so these predictions do not average the CV models. With more base learners, each receives its own final refit and prediction column for the meta learner.
 
 | Current proof-of-concept stage | Fits |
 | --- | --- |
-| Base inner tuning: 1 learner × 4 candidates × 4 inner folds × 5 outer folds | 80 |
+| Base inner tuning: 1 learner × 5 candidates × 4 inner folds × 5 outer folds | 100 |
 | Base outer refits: 1 learner × 5 outer folds | 5 |
-| Meta tuning: 4 candidates × 5 outer folds | 20 |
+| Meta tuning: 5 candidates × 5 outer folds | 25 |
 | Final base and meta refits | 2 |
-| **Total** | **107** |
+| **Total** | **132** |
 
-All eligible site-hours are used; short boosting runs reduce fitting cost but do not remove data-loading overhead. The archived [d01_cvbase.R](../archive/R/d01_cvbase.R), [d02_base.R](../archive/R/d02_base.R), and [d03_cvmeta.R](../archive/R/d03_cvmeta.R) have no producer rules, and active meta, refit, evaluation, and grid prediction no longer depend on their legacy artifacts.
+All eligible site-hours are used; inner-fold row sampling and racing are not currently implemented. The archived [d01_cvbase.R](../archive/R/d01_cvbase.R), [d02_base.R](../archive/R/d02_base.R), and [d03_cvmeta.R](../archive/R/d03_cvmeta.R) have no producer rules, and active meta, refit, evaluation, and grid prediction no longer depend on their legacy artifacts.
 
 `fit_xgb_spark()` fits one model per supplied candidate/learner and fold, saves a native booster, and predicts assessment sites. It materializes fold predictions, stacks them per candidate/learner, and joins the resulting columns by `site_id` and `time`. Its intermediate prediction directory appends `_by_model` to the requested output path. The returned list contains `pred`, `eval`, and `model`; the metadata uses `rset` to identify candidates or learners.
 
@@ -306,7 +307,7 @@ Models use CPU histogram training (`hist`), objective `reg:squarederror`, and es
 
 ### Covariate passthrough
 
-`d04_base.R` passes these 16 predictor names to `fit_xgb_spark(passthrough = ...)`, retaining the selection used by the archived base script:
+`d03_base.R` passes these 16 predictor names to `fit_xgb_spark(passthrough = ...)`, retaining the selection used by the archived base script:
 
 | Group | Columns retained beside base predictions |
 | --- | --- |
@@ -318,11 +319,11 @@ Models use CPU histogram training (`hist`), objective `reg:squarederror`, and es
 
 Passthrough does not restrict the base fitting predictors. The helper joins these columns once onto the combined base OOF output before writing it, and records the selection in model metadata. Base grid prediction defaults to `models$passthrough` and carries the same columns through its existing prediction write, without an extra merge script or duplicate merged prediction dataset.
 
-`d05_meta.R` derives its predictors from the nested base OOF schema, excluding identifiers and the response. With the current single base learner, this gives 19 predictors: `base_001`, 16 covariates, and `lon`/`lat`. Each additional base learner adds one prediction column. The expanded GEOS suite and annual covariates enter base fitting through the merged feature schema; adding base features does not automatically add them to the passthrough set. Meta fitting leaves passthrough at its default `NULL`: the covariates are used as predictors but are not retained in the meta prediction output.
+`d04_meta.R` derives its predictors from the nested base OOF schema, excluding identifiers and the response. With the current single base learner, this gives 19 predictors: `base_001`, 16 covariates, and `lon`/`lat`. Each additional base learner adds one prediction column. The expanded GEOS suite and annual covariates enter base fitting through the merged feature schema; adding base features does not automatically add them to the passthrough set. Meta fitting leaves passthrough at its default `NULL`: the covariates are used as predictors but are not retained in the meta prediction output.
 
 ## Evaluation and plots
 
-`fit_evaluation` dispatches `d07_eval.R` to score validation predictions already written by `fit_refit`. It reads the validation split, final model metadata, and base/meta prediction manifests, then checks site-time coverage and joins observations by key. It performs no imputation, fitting, or prediction. QS/CSV tables under `output/test/eval/{base,meta}/` contain per-learner and equal-weight ensemble RMSE, MAE, bias, R² (`1 - SSE/SST`), site counts, and valid/missing pair counts. These metrics use sites withheld from learner training and hyperparameter selection; predictor imputation was performed once before the split as described above.
+`fit_evaluation` dispatches `d06_eval.R` to score validation predictions already written by `fit_refit`. It reads the validation split, final model metadata, and base/meta prediction manifests, then checks site-time coverage and joins observations by key. It performs no imputation, fitting, or prediction. QS/CSV tables under `output/test/eval/{base,meta}/` contain per-learner and equal-weight ensemble RMSE, MAE, bias, R² (`1 - SSE/SST`), site counts, and valid/missing pair counts. These metrics use sites withheld from learner training and hyperparameter selection; predictor imputation was performed once before the split as described above.
 
 [g01_plot.smk](../rules/g01_plot.smk) dispatches plotting through Snakemake. The current `rule all` requests nested base/meta fitting results, validation predictions and metrics, all three site maps, and the validation evaluation plot. Their dependencies include `fit_refit`. Grid prediction and grid plots require explicit targets. Each script uses named Snakemake inputs and outputs. Static plots use `ggplot2::ggsave()` with `ragg::agg_png`; both animations use `gganimate` and `gifski`. All six plotting rules declare `plot_slot=1`; `run.sh` supplies one slot so they run one at a time.
 
@@ -341,7 +342,7 @@ Passthrough does not restrict the base fitting predictors. The helper joins thes
 
 `d02_inner.R` runs through `cv_inner`, consuming those outer artifacts and the retained training-site geometry. With seed `20260905`, it creates four inner folds within each outer analysis set using the same 100 km cells and a 50 km buffer. Both scripts validate memberships with `beethoven::assert_cv_folds()`; inner validation allows buffered analysis exclusions while requiring assessment coverage exactly once. The nested list is saved as `output/cv/inner/list_inner_cv_idx.qs` and is included in `rule all`.
 
-`g02_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full validation-set evaluation in `d07_eval.R`. Plotting therefore waits for `fit_evaluation` and has no grid-prediction dependency.
+`g02_eval.R` reads the withheld meta prediction manifest, the withheld feature manifest containing observed outcomes, model metadata, and `dt_test_eval_meta.qs`. It joins predictions to observations by `site_id` and `time` in SedonaDB and plots up to 5,000 sampled site-hours per meta learner. Density coloring uses up to 30 nearest neighbours, reduced for small samples. The scatter sample is shared across learners; facet metrics come directly from the full validation-set evaluation in `d06_eval.R`. Plotting therefore waits for `fit_evaluation` and has no grid-prediction dependency.
 
 `g03_map.R` reads the grid-site geometry and meta prediction manifest, then calculates time-averaged predictions by site in SedonaDB. It plots the mean across learners and a separate panel for each learner. `g04_time.R` reads the same prediction manifest and plots hourly ensemble means at three selected H3 sites, breaking lines across missing hours. Both scripts select the same three sites using an ordered site list and seed `20261117`; the maps label those sites A, B, and C. They discover the available `meta_NNN` columns from the Parquet schema, so the learner count follows the saved predictions.
 
