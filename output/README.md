@@ -100,7 +100,7 @@ Current CV artifacts are `list_outer_cv_idx`, `list_inner_cv_idx`, and `list_bas
 
 The old shared `chr_init_index_tmpl.qs`, `list_init_index_tmpl.qs`, `list_init_stamp_tmpl.qs`, and `chr_init_stamp_tmpl.qs` are no longer produced or consumed by the current rules.
 
-Nested CV preparation saves `list_base_params_static.qs` and `list_outer_cv_idx.qs` under `output/cv/outer/`, followed by `list_inner_cv_idx.qs` under `output/cv/inner/`. The inner list is indexed first by outer fold and then by inner fold; each inner fold contains `analysis` and `assessment` site IDs from its outer analysis set. `output/cv/base/` holds the active candidate grid. Legacy `list_base_cv_idx.qs` and `list_meta_cv_idx.qs` are not inputs to the current model rules.
+Nested CV preparation saves `list_base_params_static.qs` and `list_outer_cv_idx.qs` under `output/cv/outer/`, followed by `list_inner_cv_idx.qs` under `output/cv/inner/`. The inner list is indexed first by outer fold and then by inner fold; each inner fold contains `analysis` and `assessment` site IDs from its outer analysis set. Existing files under `output/cv/base/` are legacy artifacts; current candidate parameters are retained in the nested fitting results. Legacy `list_base_cv_idx.qs` and `list_meta_cv_idx.qs` are not inputs to the current model rules.
 
 The archived base/CV scripts have no producer rules. The active workflow uses nested base/meta results and final refit models; legacy OOF datasets and model metadata are separate historical artifacts.
 
@@ -108,7 +108,7 @@ The archived base/CV scripts have no producer rules. The active workflow uses ne
 
 `fit_meta` writes `output/train/pred/meta/nested/db_train_pred_meta_oof_sptmpl.qs`, referencing all candidate OOF columns under `cv/`. Its `output/model/meta/nested/list_meta_xgb_fit.qs` contains `fit`, pooled `eval`, and selected `params`; native candidate models live under its `cv/` directory. `dt_meta_xgb_eval.qs` is also saved under `output/eval/meta/nested/`. Selection uses pooled observation MAE, with ties resolved in parameter-grid order.
 
-`fit_refit` writes `output/model/base/refit/list_base_xgb_model.qs` and `output/model/meta/refit/list_meta_xgb_model.qs`, with one final model per learner. Base selections must currently agree across all outer folds. The final base models use all retained training rows; the final meta model uses their base OOF features. These are the model inputs for both validation and grid prediction. Model outputs are not versioned with source `vN` directories and do not resume fitting from completed folds.
+`fit_refit` writes `output/model/base/refit/list_base_xgb_model.qs` and `output/model/meta/refit/list_meta_xgb_model.qs`, with one final model per learner. Final base parameters minimize the observation-weighted inner-CV MAE across outer iterations; exact ties favor fewer rounds, shallower trees, then the lowest candidate ID. Meta parameters reuse the saved `fit_meta` selection. The aggregate base ranking `dt_base_refit_eval` remains in memory; selected parameter rows are saved in each final model metadata object's `params` element. The final base models use all retained training rows; the final meta model uses their base OOF features. These are the model inputs for both validation and grid prediction. Model outputs are not versioned with source `vN` directories and do not resume fitting from completed folds.
 
 ## Directory layout
 
@@ -190,7 +190,7 @@ output/
 ├── model/{base,meta}/
 │   ├── nested/                # Candidate/fold native models and list_*_xgb_fit.qs
 │   └── refit/                 # Final .ubj models and list_*_xgb_model.qs
-├── cv/{outer,inner,base}/      # Fold indices, static parameters, base grid
+├── cv/{outer,inner}/           # Fold indices and static parameters
 ├── eval/meta/nested/          # Pooled candidate scores: dt_meta_xgb_eval.qs
 └── plots/                      # Seven PNGs and two GIFs declared by g01_plot.smk
 ```

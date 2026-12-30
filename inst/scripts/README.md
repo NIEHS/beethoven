@@ -265,19 +265,19 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 The active sequence is `d01_outer.R` → `d02_inner.R` → `d03_base.R` → `d04_meta.R` → `d05_refit.R` → `d06_eval.R`. Base and meta candidate grids are generated inside their respective fitting scripts. Outer CV uses five spatial folds with 100 km cells and no buffer. Each outer analysis set has four inner folds with 100 km cells and a 50 km buffer. All hours at a site use the same membership. The fold scripts use `assert_cv_folds()` to check assessment coverage and disjoint memberships, allowing inner analysis exclusions caused by buffering.
 
-`fit_base` passes `int_base_iter` to `d03_base.R`, which currently overrides it to `1L` and defines five candidates per learner and sampling seed `20260906`. It samples without replacement from its five-row grid into an in-memory `list_base_params_grid`; no standalone candidate-grid file is written or consumed. Candidate assignments are reused across every inner and outer fold, with candidate parameters retained in the nested fitting results. The grid supports one learner with five distinct candidates; enlarge it before removing the override with the configured count of 10. `d04_meta.R` defines its own five-row grid for one meta learner; `int_meta_iter` is not currently consumed.
+`fit_base` passes `int_base_iter` to `d03_base.R`, which currently overrides it to `1L` and defines five candidates per learner and sampling seed `20260906`. It samples without replacement from a 48-combination pool into an in-memory `list_base_params_grid`; no standalone candidate-grid file is written or consumed. Candidate assignments are reused across every inner and outer fold, with candidate parameters retained in the nested fitting results. All five candidates are sampled; no baseline configuration is reserved. The pool supports at most nine learners with five distinct candidates each; the configured count of 10 requires at least 50 combinations before removing the override. `d04_meta.R` defines its own five-row grid for one meta learner; `int_meta_iter` is not currently consumed.
 
-| Parameter | Base candidates (`d03_base.R`) | Meta candidates (`d04_meta.R`) |
+| Parameter | Base candidate pool (`d03_base.R`) | Meta candidates (`d04_meta.R`) |
 | --- | --- | --- |
-| `max_depth` | `4`, `6`, `7` | `1`, `2`, `3` |
+| `max_depth` | `6`, `7`, `8` | `1`, `2`, `3` |
 | `min_child_weight` | `10`, `100` | `10`, `100` |
-| `eta` | `0.05`, `0.1` | `0.05`, `0.1` |
-| `num_round` | `200`, `400` | `200`, `400` |
+| `eta` | `0.05`, `0.075`, `0.1` | `0.05`, `0.1` |
+| `num_round` | `200`, `300`, `400` | `200`, `400` |
 | `subsample` | `0.7` | `0.8` |
 | `colsample_bytree` | `0.7` | `1` |
 | `lambda` | `10`, `30` | `10`, `30` |
 
-Each script specifies five candidate rows using these values; it does not evaluate their full Cartesian product.
+The base pool crosses depth, child weight, and lambda with four `(eta, num_round)` pairs: `(0.1, 200)`, `(0.075, 300)`, `(0.05, 400)`, and `(0.1, 400)`. This produces 48 combinations, of which only the sampled five are fitted per learner. The meta grid specifies five fixed rows using the values above rather than their full Cartesian product.
 
 `d03_base.R` fits each learner's candidates on the inner analysis sites and selects by pooled MAE over all inner assessment observations. It refits the selected parameters on the full outer analysis set, including sites excluded from individual inner analysis folds by buffering, and predicts the outer assessment sites. Stacking those outer predictions produces one OOF row per retained training site-hour and one `base_NNN` column per learner, alongside coordinates, the outcome, and the retained covariates below. The OOF manifest and nested results are saved under `output/train/pred/base/nested/` and `output/model/base/nested/`.
 
@@ -285,7 +285,9 @@ Each script specifies five candidate rows using these values; it does not evalua
 
 Both fitting scripts call the exported helpers `count_sites(input, site_id = "site_id")` and `select_best(input, params, yvar, n_obs)`. `count_sites()` returns Parquet observation counts by site. `select_best()` queries candidate prediction files with DuckDB, weights observations equally across unequal folds, checks expected row counts and finite scores, and returns `list(eval, params)`. Ties select the first minimum in grid order. Counts do not independently verify unique site-time keys. The helpers manage their database connections, while fitting loops, paths, and saved result structures remain in the scripts. Reinstall `beethoven` after changing these functions before dispatching jobs.
 
-`d05_refit.R` currently requires each base learner's selected parameter row to agree across all outer folds; otherwise it stops. Additional full-training base retuning remains deferred. It uses those agreed base parameters and the selected meta parameters for final fits on all retained training data. Base learners train on the original predictor columns; the meta learner trains on the complete base OOF dataset. The unchanged `fit_xgb_spark()` receives a single split with retained training sites as analysis and validation sites as assessment. The final base predictions at validation sites feed the final meta assessment. Validation outcomes are scored by the fitter but never used to select parameters.
+`d05_refit.R` collects all saved inner candidate evaluations across outer iterations, including candidates that were not selected in an individual iteration. For each learner and candidate configuration, it computes `weighted.mean(mae, n_obs)`, where `n_obs` counts inner assessment site-hours. This gives each assessed site-hour equal weight across the repeated inner assessments. Candidate configurations are evaluated on the same folds. Final selection orders candidates by MAE, then fewer boosting rounds, shallower trees, and lowest candidate ID. The secondary criteria apply only to exact MAE ties; there is no near-tie tolerance. One parameter row is retained per learner in model-template order.
+
+Meta parameters reuse `list_meta_xgb_fit$params`, already selected by pooled outer MAE in `d04_meta.R`. The refit-specific tiebreakers apply only to final base selection; `select_best()` still resolves inner-base and meta ties by grid order. Refitting performs no additional hyperparameter search. Base learners train on all retained training rows using the original predictor columns; the meta learner trains on the complete base OOF dataset. `fit_xgb_spark()` receives a single split with retained training sites as analysis and validation sites as assessment. The final base predictions at validation sites feed the final meta assessment. Validation outcomes are scored by the fitter but never used to select parameters.
 
 Final model metadata and native boosters are saved under `output/model/{base,meta}/refit/`; validation prediction manifests are saved under `output/test/pred/{base,meta}/mean/`. The `mean` names are retained for compatibility: each final learner has one fitted model, so these predictions do not average the CV models. With more base learners, each receives its own final refit and prediction column for the meta learner.
 
