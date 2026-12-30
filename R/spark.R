@@ -271,6 +271,12 @@ spark_environment <- function(
 #' @param passthrough Optional character vector of additional predictor names
 #'   to retain in the final prediction output. Defaults to NULL. Input must
 #'   have one row per site_id and time. Names are saved with model metadata.
+#' @param fraction numeric(1). Fraction of each fold's analysis rows to
+#'   retain for fitting, in (0, 1]. Defaults to 1, retaining all training rows.
+#'   Fractions below 1 select approximately that proportion without replacement
+#'   using site_id, time, and XGB_SEED. The same keys and seed select the same
+#'   rows across candidates and Spark partitions. Assessment rows are retained
+#'   in full. This is separate from XGBoost's per-round `subsample` parameter.
 #' @param ... Reserved for future use. Currently ignored.
 #' @details
 #' Requires the sparklyr and DBI packages, a working Spark installation, and
@@ -311,10 +317,11 @@ spark_environment <- function(
 #'   columns for RMSE, MSE, R-squared, and MAE, and `time`, the elapsed fitting
 #'   time in seconds repeated for each metric within a fold.
 #' * `model`: list containing `index`, a data frame with integer `rset` and
-#'   `fold`, character `prediction`, and absolute native-booster `path` columns;
-#'   `xvar`, the ordered predictor names; `yvar`, the response name; and
-#'   `stage`, the prediction prefix. The caller can save this list for later
-#'    reuse.
+#'   `fold`, character `prediction`, absolute native-booster `path`, and numeric
+#'   `n_train` (training-row count) columns; `xvar`, ordered predictor names;
+#'   `yvar`, the response name; `stage`, the prediction prefix; `passthrough`,
+#'   retained covariates; and `fraction` and `train_seed`, the sampling
+#'   settings. Save this list for later reuse.
 #' @seealso [spark_environment()], [assemble_xgb_features()],
 #' [predict_xgb_spark()]
 #' @importFrom rlang .data :=
@@ -335,11 +342,16 @@ fit_xgb_spark <- function(
   stage = "base",
   params = data.frame(),
   passthrough = NULL,
+  fraction = 1,
   ...
 ) {
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
+  # ----------------------------------------------------------------------------
+  # Validate training-row sampling before opening a Spark connection.
+  checkmate::assert_number(fraction, lower = 0, upper = 1, finite = TRUE)
+  checkmate::assert_true(fraction > 0)
   # Validate passthrough columns before opening a Spark connection.
   checkmate::assert_character(
     passthrough,
@@ -661,6 +673,20 @@ fit_xgb_spark <- function(
         test = tbl_feat_merge_persist |>
           dplyr::filter(.data$site_id %in% !!chr_test)
       )
+      # ------------------------------------------------------------------------
+      # Sample analysis rows by stable keys, independently of candidate order.
+      if (fraction < 1) {
+        chr_train_sample <- sprintf(
+          paste0(
+            "pmod(xxhash64(site_id, time, CAST(%d AS BIGINT)), ",
+            "2147483647) < %.17g"
+          ),
+          config$int_seed,
+          fraction * .Machine$integer.max
+        )
+        list_feat_merge_splits$training <- list_feat_merge_splits$training |>
+          dplyr::filter(!!dplyr::sql(chr_train_sample))
+      }
       tbl_feat_merge_train <- sparklyr::sdf_persist(
         list_feat_merge_splits$training,
         storage.level = "MEMORY_AND_DISK",
@@ -685,6 +711,17 @@ fit_xgb_spark <- function(
       report_sites("Testing", chr_testsites)
       report_sites("Included", chr_included)
       report_sites("Excluded", chr_excluded)
+      num_train_rows <- as.numeric(sparklyr::invoke(
+        sparklyr::spark_dataframe(tbl_feat_merge_train),
+        "count"
+      ))
+      checkmate::assert_number(num_train_rows, lower = 1, finite = TRUE)
+      message(sprintf(
+        "  Training rows: %.0f (requested fraction: %.3g; seed: %d)",
+        num_train_rows,
+        fraction,
+        config$int_seed
+      ))
       # ------------------------------------------------------------------------
       # Fit XGBoost model on Spark cluster.
       time_base_xgb_model <- system.time({
@@ -715,7 +752,8 @@ fit_xgb_spark <- function(
         rset = r,
         fold = f,
         prediction = sprintf("%s_%03d", stage, r),
-        path = chr_model_path
+        path = chr_model_path,
+        n_train = num_train_rows
       )
       # ------------------------------------------------------------------------
       # Predict model on withheld test data.
@@ -865,7 +903,9 @@ fit_xgb_spark <- function(
       xvar = chr_feat_merge_xvar,
       yvar = yvar,
       stage = stage,
-      passthrough = passthrough
+      passthrough = passthrough,
+      fraction = fraction,
+      train_seed = config$int_seed
     )
   )
 }

@@ -464,7 +464,17 @@ testthat::test_that("fit_xgb_spark", {
   # Return the model index and the arguments needed for later prediction.
   testthat::expect_named(
     list_base_xgb_fit$model,
-    c("index", "xvar", "yvar", "stage", "passthrough")
+    c(
+      "index", "xvar", "yvar", "stage", "passthrough",
+      "fraction", "train_seed"
+    )
+  )
+  # Retain all training rows unless sampling is requested.
+  testthat::expect_identical(list_base_xgb_fit$model$fraction, 1)
+  # Record the configured seed for reproducible sampling.
+  testthat::expect_equal(
+    list_base_xgb_fit$model$train_seed,
+    beethoven::spark_environment()$int_seed
   )
   # Preserve the exact predictor order used by the feature assembler.
   testthat::expect_identical(list_base_xgb_fit$model$xvar, list_fit_args$xvar)
@@ -477,8 +487,13 @@ testthat::test_that("fit_xgb_spark", {
 
   # Return the saved-model index as a data frame.
   testthat::expect_s3_class(df_model, "data.frame")
-  # Include each model's repeat, fold, prediction column, and file path.
-  testthat::expect_named(df_model, c("rset", "fold", "prediction", "path"))
+  # Include fold identifiers, saved paths, and actual training-row counts.
+  testthat::expect_named(
+    df_model,
+    c("rset", "fold", "prediction", "path", "n_train")
+  )
+  # Each full analysis set contains 80 sites with 24 hours each.
+  testthat::expect_equal(df_model$n_train, rep(1920, 10L))
   # Save one native booster for each of the ten fitted folds.
   testthat::expect_equal(nrow(df_model), 10L)
   # Do not omit model identifiers or saved paths.

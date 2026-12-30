@@ -164,7 +164,8 @@ list_base_xgb_fit <- stats::setNames(
               yvar = list_base_params_static$yvar,
               dvar = list_base_params_static$dvar,
               stage = "candidate",
-              params = df_candidates
+              params = df_candidates,
+              fraction = 0.25
             )
             # Pool errors across observations so unequal folds get fair weight.
             list_inner_selection <- beethoven::select_best(

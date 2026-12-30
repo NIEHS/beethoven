@@ -19,6 +19,7 @@ fit_xgb_spark(
   stage = "base",
   params = data.frame(),
   passthrough = NULL,
+  fraction = 1,
   ...
 )
 }
@@ -85,6 +86,13 @@ accepted. \code{gamma}, \code{alpha}, and \code{max_bin} are fixed at 0, 0, and 
 to retain in the final prediction output. Defaults to NULL. Input must
 have one row per site_id and time. Names are saved with model metadata.}
 
+\item{fraction}{numeric(1). Fraction of each fold's analysis rows to
+retain for fitting, in (0, 1]. Defaults to 1, retaining all training rows.
+Fractions below 1 select approximately that proportion without replacement
+using site_id, time, and XGB_SEED. The same keys and seed select the same
+rows across candidates and Spark partitions. Assessment rows are retained
+in full. This is separate from XGBoost's per-round \code{subsample} parameter.}
+
 \item{...}{Reserved for future use. Currently ignored.}
 }
 \value{
@@ -96,10 +104,11 @@ present before writing. Paths with unchanged names are excluded.
 columns for RMSE, MSE, R-squared, and MAE, and \code{time}, the elapsed fitting
 time in seconds repeated for each metric within a fold.
 \item \code{model}: list containing \code{index}, a data frame with integer \code{rset} and
-\code{fold}, character \code{prediction}, and absolute native-booster \code{path} columns;
-\code{xvar}, the ordered predictor names; \code{yvar}, the response name; and
-\code{stage}, the prediction prefix. The caller can save this list for later
-reuse.
+\code{fold}, character \code{prediction}, absolute native-booster \code{path}, and numeric
+\code{n_train} (training-row count) columns; \code{xvar}, ordered predictor names;
+\code{yvar}, the response name; \code{stage}, the prediction prefix; \code{passthrough},
+retained covariates; and \code{fraction} and \code{train_seed}, the sampling
+settings. Save this list for later reuse.
 }
 }
 \description{
