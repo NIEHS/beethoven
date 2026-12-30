@@ -29,16 +29,37 @@ list_base_xgb_fit <- qs2::qs_read(snakemake@input[["list_base_xgb_fit"]])
 list_meta_xgb_fit <- qs2::qs_read(snakemake@input[["list_meta_xgb_fit"]])
 
 ################################################################################
-# Reuse unanimous base selections while full-training retuning is deferred.
-df_base_params_best <- list_base_xgb_fit[[1L]]$params
-checkmate::assert_true(
-  all(vapply(
+# Pool each candidate's inner-CV MAE across the outer iterations.
+chr_base_learners <- names(list_base_xgb_fit[[1L]]$inner)
+chr_base_parameters <- names(list_base_xgb_fit[[1L]]$params)
+dt_base_inner_eval <- data.table::rbindlist(
+  lapply(
     list_base_xgb_fit,
-    function(x) identical(x$params, df_base_params_best),
-    logical(1L)
-  )),
-  .var.name = "base hyperparameter agreement across outer folds"
+    function(x) {
+      data.table::rbindlist(lapply(x$inner, "[[", "eval"))
+    }
+  )
 )
+dt_base_refit_eval <- dt_base_inner_eval[,
+  list(mae = stats::weighted.mean(mae, n_obs)),
+  by = c("learner", "candidate", chr_base_parameters)
+]
+
+################################################################################
+# Lowest MAE, then fewer rounds, shallower trees, and lowest candidate ID.
+# Secondary criteria apply only to exact MAE ties.
+data.table::setorderv(
+  dt_base_refit_eval,
+  c("learner", "mae", "num_round", "max_depth", "candidate")
+)
+
+################################################################################
+# Take the first ranked candidate per learner, in the model-template order.
+df_base_params_best <- as.data.frame(dt_base_refit_eval[
+  match(chr_base_learners, dt_base_refit_eval$learner),
+  chr_base_parameters,
+  with = FALSE
+])
 df_meta_params_best <- list_meta_xgb_fit$params
 list_base_model_template <- list_base_xgb_fit[[1L]]$fit$model
 list_meta_model_template <- list_meta_xgb_fit$fit$model
@@ -47,18 +68,6 @@ list_meta_model_template <- list_meta_xgb_fit$fit$model
 # Use all training sites for analysis and validation sites for assessment only.
 chr_train_sites_sp <- sf_train_sites_split_sp$site_id
 chr_test_sites_sp <- sf_test_sites_split_sp$site_id
-checkmate::assert_character(
-  chr_train_sites_sp,
-  any.missing = FALSE,
-  unique = TRUE,
-  min.len = 1L
-)
-checkmate::assert_character(
-  chr_test_sites_sp,
-  any.missing = FALSE,
-  unique = TRUE,
-  min.len = 1L
-)
 checkmate::assert_disjunct(chr_train_sites_sp, chr_test_sites_sp)
 list_refit_idx <- list(
   Refit = list(analysis = chr_train_sites_sp, assessment = chr_test_sites_sp)
