@@ -15,7 +15,7 @@ Use [config.yaml](config.yaml) as the source of truth for run configuration and 
 | `int_config_batch240` | `240` | Consecutive UTC hours per AQS/training feature batch (10 days). |
 | `int_config_batch24` | `24` | Consecutive UTC hours per grid index, extraction, and merge batch (one day). |
 | `int_config_radii` | `1000`, `5000`, `10000` | Buffer radii in meters for NLCD, GMTED, gRoads, and population; exponential decay ranges for TRI. NEI uses county totals without a radius, and HMS explicitly passes `radius = 0`. |
-| `int_base_iter` | `10` | Learner count passed by `fit_base`; currently overridden to `1L` in `d03_base.R` for the proof-of-concept run. |
+| `int_base_iter` | `10` | Learner count passed by `fit_base`; currently overridden to `3L` in `d03_base.R` for the grouped candidate search. |
 | `int_meta_iter` | `5` | Reserved configured count; currently unused by `d04_meta.R`, which tunes one meta learner. |
 | `int_grid_res` | `8` | H3 resolution used to generate CONUS cells before development sampling. |
 
@@ -29,9 +29,11 @@ Annual NLCD, NEI, and TRI extraction is separate from hourly batching. Training 
 
 The active model workflow uses five outer folds, four inner folds per outer analysis set, and a separate validation split. `c92_split.R` selects one of 20 spatial folds for approximately 5% validation sites, using 100 km cells and seed `20260904`. `d01_outer.R` uses 100 km outer cells without buffering; `d02_inner.R` uses a 50 km inner buffer. These settings and seeds are defined in the scripts, not in YAML. Imputation occurs once before the split in `c91_impute.R`, using predictors but excluding the outcome.
 
-`fit_base` passes `int_base_iter` to `d03_base.R`, which overrides the count to one learner and samples five candidates without replacement from a 48-combination pool using seed `20260906`. The pool links learning rate to boosting rounds and supports at most nine learners with five distinct candidates each. The configured count of 10 requires at least 50 combinations before removing the override. Candidate assignments are reused across all inner and outer folds. Changes to `int_base_iter` are tracked even while overridden. `d04_meta.R` defines and evaluates five configurations for one meta learner on the outer folds and does not read `int_meta_iter`.
+`fit_base` passes `int_base_iter` to `d03_base.R`, which overrides the count to three learners and sets `int_base_candidates = 8L`. Its 24 fixed grid rows are assigned consecutively: rows 1–8 to deep `base_001`, 9–16 to shallow `base_002`, and 17–24 to intermediate `base_003`. Every assigned candidate is evaluated on the same saved folds. Changing the learner count or candidates per learner requires updating the grouped grid as well. Changes to the configured `int_base_iter` are tracked even while overridden. `d04_meta.R` evaluates ten fixed configurations for one meta learner on the outer folds and does not read `int_meta_iter`.
 
-The current workload is 100 inner base fits, five outer base refits, 25 meta CV fits, and two final fits. `d05_refit.R` selects each base learner's final parameters using saved inner-CV MAEs weighted by assessment observation counts across outer iterations. Exact ties favor fewer rounds, shallower trees, then the lowest candidate ID. Meta parameters reuse the selection saved by `d04_meta.R`; its ties follow grid order. Refitting performs no additional hyperparameter search. See [Spark modelling](../inst/scripts/README.md#spark-modelling) for grids, selection, and final fitting. Animation windows remain defined in `g05_daily.R` and `g06_hourly.R`.
+Inner base fitting passes `fraction = 0.25` to `fit_xgb_spark()`, retaining approximately 25% of each inner analysis set's rows. Selection uses stable `site_id`, `time`, and `XGB_SEED` values, so candidates share the same sampled rows within each fold. Every assessment row is retained. Outer base refits, meta CV, and final refits use the default `fraction = 1`. This argument is set in the script and is separate from XGBoost's per-round `subsample` parameter and the global `XGB_MAX_ROWS` limit.
+
+The current workload is 480 inner base fits, 15 outer base refits, 50 meta CV fits, and four final fits, totaling 549. `d05_refit.R` selects each base learner's final parameters using saved inner-CV MAEs weighted by assessment observation counts across outer iterations. Exact ties favor fewer rounds, shallower trees, then the lowest candidate ID. Meta parameters reuse the selection saved by `d04_meta.R`; its ties follow grid order. Refitting performs no additional hyperparameter search. See [Spark modelling](../inst/scripts/README.md#spark-modelling) for grids, selection, and final fitting. Animation windows remain defined in `g05_daily.R` and `g06_hourly.R`.
 
 ## SLURM launcher
 
@@ -68,8 +70,8 @@ The fitting scripts (`d03_base.R`, `d04_meta.R`, `d05_refit.R`) and grid predict
 | `XGB_NTHREAD` | Executor cores (`2` by default) | Threads per XGBoost worker; also sets `spark.task.cpus`. |
 | `XGBOOST_MAVEN_PACKAGE` | `ml.dmlc:xgboost4j-spark_2.13:3.4.0` | Package requested when `XGBOOST_JARS` is unset. |
 | `XGB_NUM_ROUND` | Helper default `50` | Fallback when no parameter grid is supplied. All three fitting scripts supply each selected or candidate row's `params$num_round`. |
-| `XGB_SEED` | `20260904` | XGBoost estimator seed; it does not seed spatial CV generation. |
-| `XGB_MAX_ROWS` | `0` | Optional SQL row limit; zero uses all rows. |
+| `XGB_SEED` | `20260904` | XGBoost estimator seed and stable training-row sampling seed for `fraction`; spatial CV uses separate R seeds. |
+| `XGB_MAX_ROWS` | `0` | Optional global SQL row limit before fold splitting; zero disables this limit. Inner training-row sampling is controlled separately by `fraction`. |
 
 Both grid prediction scripts set `SPARK_CORES_MAX = 256` and `SPARK_EXECUTOR_MEMORY = "8g"`. They use the final refit metadata and therefore wait for `fit_refit` to complete. Grid preparation can overlap model fitting, and grid prediction can overlap validation evaluation after refitting; resource availability still limits concurrent work.
 

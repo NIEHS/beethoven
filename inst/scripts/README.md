@@ -243,7 +243,7 @@ Imputation and split runs write new `run_*/` directories and publish only the cu
 
 ## Grid preparation
 
-Grid prediction uses a fixed CONUS sample of up to 100,000 H3 center points. For the configured January 1, 2018 through January 10, 2020 period, 100,000 sites produce 1.776 billion site-hours, with index preparation and covariate merging split into daily batches.
+Grid prediction uses a fixed CONUS sample of up to 100,000 H3 center points. For the configured January 1, 2018 through December 31, 2022 period, 100,000 sites across 43,824 hours produce 4.3824 billion site-hours, with index preparation and covariate merging split into 1,826 daily batches.
 
 `e00_grid.R` retrieves 2025 Census cartographic state boundaries with `tigris::states(cb = TRUE, resolution = "500k", year = 2025)`, retains the contiguous 48 states and District of Columbia, and validates and unions their geometry in WGS84 (EPSG:4326). The resulting generalized boundary is cached as `<chr_config_dir>/conus/sf_conus.gpkg` and reused on subsequent runs.
 
@@ -265,21 +265,27 @@ Changes to the boundary, resolution, or sampled sites require regenerating the c
 
 The active sequence is `d01_outer.R` → `d02_inner.R` → `d03_base.R` → `d04_meta.R` → `d05_refit.R` → `d06_eval.R`. Base and meta candidate grids are generated inside their respective fitting scripts. Outer CV uses five spatial folds with 100 km cells and no buffer. Each outer analysis set has four inner folds with 100 km cells and a 50 km buffer. All hours at a site use the same membership. The fold scripts use `assert_cv_folds()` to check assessment coverage and disjoint memberships, allowing inner analysis exclusions caused by buffering.
 
-`fit_base` passes `int_base_iter` to `d03_base.R`, which currently overrides it to `1L` and defines five candidates per learner and sampling seed `20260906`. It samples without replacement from a 48-combination pool into an in-memory `list_base_params_grid`; no standalone candidate-grid file is written or consumed. Candidate assignments are reused across every inner and outer fold, with candidate parameters retained in the nested fitting results. All five candidates are sampled; no baseline configuration is reserved. The pool supports at most nine learners with five distinct candidates each; the configured count of 10 requires at least 50 combinations before removing the override. `d04_meta.R` defines its own five-row grid for one meta learner; `int_meta_iter` is not currently consumed.
+`fit_base` passes `int_base_iter` to `d03_base.R`, which currently overrides it to `3L` and sets `int_base_candidates = 8L`. Its 24 fixed rows are assigned consecutively to the in-memory `list_base_params_grid`. Every assigned candidate is evaluated, and the assignments are reused across every inner and outer fold. Candidate parameters are retained in the nested fitting results; no standalone candidate-grid file is written or consumed. Changing either count requires updating the grouped grid as well. `d04_meta.R` defines its own ten-row grid for one meta learner; `int_meta_iter` is not currently consumed.
 
-| Parameter | Base candidate pool (`d03_base.R`) | Meta candidates (`d04_meta.R`) |
+| Base learner | Grid rows | Tree depths | Boosting rounds |
+| --- | --- | --- | --- |
+| `base_001`: deep | 1–8 | `7`, `8` | `200`, `300`, `400`, `600` |
+| `base_002`: shallow | 9–16 | `2`, `3`, `4` | `400`, `600` |
+| `base_003`: intermediate | 17–24 | `5`, `6` | `300`, `400`, `600` |
+
+| Parameter | Base candidates (`d03_base.R`) | Meta candidates (`d04_meta.R`) |
 | --- | --- | --- |
-| `max_depth` | `6`, `7`, `8` | `1`, `2`, `3` |
-| `min_child_weight` | `10`, `100` | `10`, `100` |
+| `max_depth` | `2` through `8`, grouped by learner above | `1`, `2`, `3` |
+| `min_child_weight` | `10`, `30`, `100` | `10`, `100` |
 | `eta` | `0.05`, `0.075`, `0.1` | `0.05`, `0.1` |
-| `num_round` | `200`, `300`, `400` | `200`, `400` |
+| `num_round` | `200`, `300`, `400`, `600` | `200`, `400` |
 | `subsample` | `0.7` | `0.8` |
 | `colsample_bytree` | `0.7` | `1` |
-| `lambda` | `10`, `30` | `10`, `30` |
+| `lambda` | `30` | `10`, `30` |
 
-The base pool crosses depth, child weight, and lambda with four `(eta, num_round)` pairs: `(0.1, 200)`, `(0.075, 300)`, `(0.05, 400)`, and `(0.1, 400)`. This produces 48 combinations, of which only the sampled five are fitted per learner. The meta grid specifies five fixed rows using the values above rather than their full Cartesian product.
+These tables summarize the values used by explicit candidate rows; they do not define Cartesian products. Each base group tests alternatives for boosting duration, depth, and regularization. The deep group's first candidate uses depth 8, child weight 10, learning rate 0.05, and 400 rounds. The meta grid compares 200- and 400-round fits at depths 1–3, including child weight 100 and lambda 30 for stronger regularization. The scripts define the exact parameter combinations and order.
 
-`d03_base.R` fits each learner's candidates on the inner analysis sites and selects by pooled MAE over all inner assessment observations. It refits the selected parameters on the full outer analysis set, including sites excluded from individual inner analysis folds by buffering, and predicts the outer assessment sites. Stacking those outer predictions produces one OOF row per retained training site-hour and one `base_NNN` column per learner, alongside coordinates, the outcome, and the retained covariates below. The OOF manifest and nested results are saved under `output/train/pred/base/nested/` and `output/model/base/nested/`.
+`d03_base.R` fits each learner's candidates on approximately 25% of the inner analysis rows using `fraction = 0.25` and selects by pooled MAE over all inner assessment observations. It refits the selected parameters on the full outer analysis set, including sites excluded from individual inner analysis folds by buffering, and predicts the outer assessment sites. Stacking those outer predictions produces one OOF row per retained training site-hour and one `base_NNN` column per learner, alongside coordinates, the outcome, and the retained covariates below. The OOF manifest and nested results are saved under `output/train/pred/base/nested/` and `output/model/base/nested/`.
 
 `d04_meta.R` reads that fixed base OOF dataset and evaluates each meta candidate on the same five outer folds. Meta predictors are the base prediction columns, coordinates, and retained covariates. It selects one configuration by pooled outer MAE and saves `list_meta_xgb_fit.qs` with `fit`, `eval`, and selected `params`. Its manifest under `output/train/pred/meta/nested/` retains all `candidate_NNN` prediction columns. `output/eval/meta/nested/dt_meta_xgb_eval.qs` contains the pooled candidate scores and selection flag. These are tuning scores; external validation is evaluated separately.
 
@@ -291,17 +297,19 @@ Meta parameters reuse `list_meta_xgb_fit$params`, already selected by pooled out
 
 Final model metadata and native boosters are saved under `output/model/{base,meta}/refit/`; validation prediction manifests are saved under `output/test/pred/{base,meta}/mean/`. The `mean` names are retained for compatibility: each final learner has one fitted model, so these predictions do not average the CV models. With more base learners, each receives its own final refit and prediction column for the meta learner.
 
-| Current proof-of-concept stage | Fits |
+| Current search stage | Fits |
 | --- | --- |
-| Base inner tuning: 1 learner × 5 candidates × 4 inner folds × 5 outer folds | 100 |
-| Base outer refits: 1 learner × 5 outer folds | 5 |
-| Meta tuning: 5 candidates × 5 outer folds | 25 |
-| Final base and meta refits | 2 |
-| **Total** | **132** |
+| Base inner tuning: 3 learners × 8 candidates × 4 inner folds × 5 outer folds | 480 |
+| Base outer refits: 3 learners × 5 outer folds | 15 |
+| Meta tuning: 10 candidates × 5 outer folds | 50 |
+| Final refits: 3 base learners + 1 meta learner | 4 |
+| **Total** | **549** |
 
-All eligible site-hours are used; inner-fold row sampling and racing are not currently implemented. The archived [d01_cvbase.R](../archive/R/d01_cvbase.R), [d02_base.R](../archive/R/d02_base.R), and [d03_cvmeta.R](../archive/R/d03_cvmeta.R) have no producer rules, and active meta, refit, evaluation, and grid prediction no longer depend on their legacy artifacts.
+`fit_xgb_spark(fraction = ...)` samples analysis rows after splitting by site, using a stable hash of `site_id`, `time`, and `XGB_SEED`. The same keys and seed select the same rows across candidates and Spark partitions. The requested fraction is approximate; actual training-row counts are logged and saved. Every assessment row is retained. Outer base refits, meta CV, and final refits use the default `fraction = 1`. This sampling is separate from XGBoost's per-round `subsample` and does not reduce the initial full-feature assembly. Candidate racing is not implemented; all assigned candidates complete all folds.
 
-`fit_xgb_spark()` fits one model per supplied candidate/learner and fold, saves a native booster, and predicts assessment sites. It materializes fold predictions, stacks them per candidate/learner, and joins the resulting columns by `site_id` and `time`. Its intermediate prediction directory appends `_by_model` to the requested output path. The returned list contains `pred`, `eval`, and `model`; the metadata uses `rset` to identify candidates or learners.
+The archived [d01_cvbase.R](../archive/R/d01_cvbase.R), [d02_base.R](../archive/R/d02_base.R), and [d03_cvmeta.R](../archive/R/d03_cvmeta.R) have no producer rules, and active meta, refit, evaluation, and grid prediction no longer depend on their legacy artifacts.
+
+`fit_xgb_spark()` fits one model per supplied candidate/learner and fold, saves a native booster, and predicts assessment sites. It materializes fold predictions, stacks them per candidate/learner, and joins the resulting columns by `site_id` and `time`. Its intermediate prediction directory appends `_by_model` to the requested output path. The returned list contains `pred`, `eval`, and `model`; the metadata uses `rset` to identify candidates or learners. Model metadata also saves `fraction` and `train_seed`, with the actual `n_train` count in each model-index row.
 
 `predict_xgb_spark()` reloads native models and assembles predictors in saved order. It supports averaging multiple fold models within a learner, but the current grid rules supply final refit metadata with one model per learner. Base grid predictions feed meta grid prediction. Dense feature vectors preserve explicit zeros, grid inputs need no outcome column, and prediction ignores the optional fitting row limit. The helper reads the complete feature manifest; 24-hour preparation batches do not create separate prediction jobs.
 
