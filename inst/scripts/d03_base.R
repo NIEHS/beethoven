@@ -22,46 +22,50 @@ list_inner_cv_idx <- qs2::qs_read(snakemake@input[["list_inner_cv_idx"]])
 checkmate::assert_choice(list_base_params_static$metric, "mae")
 
 ################################################################################
-# Set candidates and random seed.
-int_base_iter <- 1L
-int_base_candidates <- 5L
-int_base_seed <- 20260906L
+# Set learner and candidate counts.
+int_base_iter <- 3L
+int_base_candidates <- 8L
 
 ################################################################################
-# Compare tree depth, learning rate, and regularization across five candidates.
-df_base_params_grid <- expand.grid(
-  max_depth = 6:8L,
-  min_child_weight = c(10, 100),
-  subsample = 0.7,
-  colsample_bytree = 0.7,
-  lambda = c(10, 30)
-) |>
-  merge(
-    data.frame(
-      eta = c(0.1, 0.075, 0.05, 0.1),
-      num_round = c(200L, 300L, 400L, 400L)
-    ),
-    by = NULL
+# Define eight ordered candidates for each base learner.
+df_base_params_grid <- rbind(
+  # base_001: deeper trees, including the current winning configuration.
+  data.frame(
+    max_depth = c(8L, 7L, 8L, 8L, 8L, 8L, 8L, 7L),
+    min_child_weight = c(10, 10, 10, 10, 30, 10, 100, 10),
+    eta = c(0.05, 0.05, 0.075, 0.10, 0.05, 0.05, 0.05, 0.075),
+    num_round = c(400L, 400L, 300L, 200L, 400L, 600L, 400L, 300L)
+  ),
+  # base_002: shallow trees with additional boosting rounds.
+  data.frame(
+    max_depth = c(2L, 2L, 3L, 3L, 3L, 4L, 2L, 3L),
+    min_child_weight = c(10, 10, 10, 10, 10, 10, 10, 30),
+    eta = c(0.10, 0.10, 0.10, 0.10, 0.05, 0.10, 0.05, 0.10),
+    num_round = c(400L, 600L, 400L, 600L, 600L, 400L, 600L, 600L)
+  ),
+  # base_003: intermediate depth and computational cost.
+  data.frame(
+    max_depth = c(5L, 6L, 6L, 6L, 6L, 5L, 5L, 6L),
+    min_child_weight = c(10, 10, 10, 10, 30, 10, 30, 10),
+    eta = c(0.10, 0.10, 0.075, 0.05, 0.075, 0.05, 0.075, 0.05),
+    num_round = c(300L, 300L, 400L, 400L, 400L, 400L, 400L, 600L)
   )
+)
+df_base_params_grid$subsample <- 0.7
+df_base_params_grid$colsample_bytree <- 0.7
+df_base_params_grid$lambda <- 30
 checkmate::assert_true(
   int_base_iter * int_base_candidates <= nrow(df_base_params_grid)
 )
 
 ################################################################################
-# Sample distinct configurations and reuse them across outer and inner folds.
-set.seed(int_base_seed)
-int_base_sample <- sample.int(
-  nrow(df_base_params_grid),
-  size = int_base_iter * int_base_candidates,
-  replace = FALSE
-)
-df_base_params_sample <- df_base_params_grid[int_base_sample, , drop = FALSE]
+# Assign eight consecutive rows per learner and reuse them across all folds.
 list_base_params_grid <- stats::setNames(
   lapply(
     seq_len(int_base_iter),
     function(x) {
       int_rows <- seq_len(int_base_candidates) + (x - 1L) * int_base_candidates
-      df_base_params_sample[int_rows, , drop = FALSE]
+      df_base_params_grid[int_rows, , drop = FALSE]
     }
   ),
   sprintf("base_%03d", seq_len(int_base_iter))

@@ -61,15 +61,26 @@ beethoven::assert_cv_folds(
 num_meta_obs <- sum(df_train_site_counts$n_obs)
 
 ################################################################################
-# Compare depth, learning rate, and regularization for five meta candidates.
+# Compare depth, learning rate, and regularization for ten meta candidates.
 df_meta_params_grid <- data.frame(
-  max_depth = c(1L, 2L, 3L, 2L, 2L),
-  min_child_weight = c(10, 10, 10, 10, 100),
-  eta = c(0.1, 0.1, 0.1, 0.05, 0.1),
-  num_round = c(200L, 200L, 200L, 400L, 200L),
+  max_depth = c(1L, 2L, 3L, 2L, 2L, 1L, 1L, 1L, 2L, 3L),
+  min_child_weight = c(10, 10, 10, 10, 100, 10, 10, 100, 100, 100),
+  eta = c(0.1, 0.1, 0.1, 0.05, 0.1, 0.05, 0.1, 0.05, 0.05, 0.05),
+  num_round = c(
+    200L,
+    200L,
+    200L,
+    400L,
+    200L,
+    400L,
+    400L,
+    400L,
+    400L,
+    400L
+  ),
   subsample = 0.8,
   colsample_bytree = 1,
-  lambda = c(10, 10, 10, 10, 30)
+  lambda = c(10, 10, 10, 10, 30, 10, 10, 30, 30, 30)
 )
 list_meta_rset <- rep(list(list_outer_cv_idx), nrow(df_meta_params_grid))
 
