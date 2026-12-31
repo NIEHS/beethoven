@@ -20,4 +20,3 @@ Recognizes \code{"1"}, \code{"true"}, \code{"yes"}, and \code{"y"} as true, and 
 \code{"false"}, \code{"no"}, and \code{"n"} as false, ignoring case. Other nonempty
 values raise an error.
 }
-\keyword{internal}

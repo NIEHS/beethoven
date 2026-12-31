@@ -12,7 +12,7 @@
 #' @param default logical(1). Value returned when the variable is unset or
 #' empty.
 #' @return A single logical value.
-#' @keywords internal
+#' @export
 env_flag <- function(name, default = FALSE) {
   value <- tolower(Sys.getenv(name, unset = ""))
   if (!nzchar(value)) {
@@ -35,7 +35,7 @@ env_flag <- function(name, default = FALSE) {
 #'
 #' @param x Character vector of table or column names.
 #' @return A character vector of quoted identifiers.
-#' @keywords internal
+#' @export
 sql_identifier <- function(x) {
   paste0("`", gsub("`", "``", x, fixed = TRUE), "`")
 }
@@ -49,7 +49,7 @@ sql_identifier <- function(x) {
 #'
 #' @param x Character vector of values to quote.
 #' @return A character vector of quoted string literals.
-#' @keywords internal
+#' @export
 sql_string <- function(x) {
   paste0("'", gsub("'", "''", x, fixed = TRUE), "'")
 }
@@ -67,7 +67,7 @@ sql_string <- function(x) {
 #'   `minimum`.
 #' @param minimum integer(1). Smallest permitted environment-variable value.
 #' @return A single integer.
-#' @keywords internal
+#' @export
 env_integer <- function(name, default, minimum = 1L) {
   value <- Sys.getenv(name, unset = "")
   if (!nzchar(value)) {
@@ -139,7 +139,7 @@ env_integer <- function(name, default, minimum = 1L) {
 #'   `int_maxfeatures`, `chr_database`, `chr_xgboost_package`,
 #'   `chr_resultspath`, `int_nworkers`, `int_nthreads`, and `chr_warehouse`.
 #' @seealso [env_integer()]
-#' @keywords internal
+#' @export
 spark_environment <- function(
   workspace = Sys.getenv("HOME"),
   database = "sedonadb"
@@ -271,6 +271,12 @@ spark_environment <- function(
 #' @param passthrough Optional character vector of additional predictor names
 #'   to retain in the final prediction output. Defaults to NULL. Input must
 #'   have one row per site_id and time. Names are saved with model metadata.
+#' @param fraction numeric(1). Fraction of each fold's analysis rows to
+#'   retain for fitting, in (0, 1]. Defaults to 1, retaining all training rows.
+#'   Fractions below 1 select approximately that proportion without replacement
+#'   using site_id, time, and XGB_SEED. The same keys and seed select the same
+#'   rows across candidates and Spark partitions. Assessment rows are retained
+#'   in full. This is separate from XGBoost's per-round `subsample` parameter.
 #' @param ... Reserved for future use. Currently ignored.
 #' @details
 #' Requires the sparklyr and DBI packages, a working Spark installation, and
@@ -311,10 +317,11 @@ spark_environment <- function(
 #'   columns for RMSE, MSE, R-squared, and MAE, and `time`, the elapsed fitting
 #'   time in seconds repeated for each metric within a fold.
 #' * `model`: list containing `index`, a data frame with integer `rset` and
-#'   `fold`, character `prediction`, and absolute native-booster `path` columns;
-#'   `xvar`, the ordered predictor names; `yvar`, the response name; and
-#'   `stage`, the prediction prefix. The caller can save this list for later
-#'    reuse.
+#'   `fold`, character `prediction`, absolute native-booster `path`, and numeric
+#'   `n_train` (training-row count) columns; `xvar`, ordered predictor names;
+#'   `yvar`, the response name; `stage`, the prediction prefix; `passthrough`,
+#'   retained covariates; and `fraction` and `train_seed`, the sampling
+#'   settings. Save this list for later reuse.
 #' @seealso [spark_environment()], [assemble_xgb_features()],
 #' [predict_xgb_spark()]
 #' @importFrom rlang .data :=
@@ -335,11 +342,16 @@ fit_xgb_spark <- function(
   stage = "base",
   params = data.frame(),
   passthrough = NULL,
+  fraction = 1,
   ...
 ) {
   # ----------------------------------------------------------------------------
   # Spark configuration.
   config <- spark_environment(workspace = workspace, database = database)
+  # ----------------------------------------------------------------------------
+  # Validate training-row sampling before opening a Spark connection.
+  checkmate::assert_number(fraction, lower = 0, upper = 1, finite = TRUE)
+  checkmate::assert_true(fraction > 0)
   # Validate passthrough columns before opening a Spark connection.
   checkmate::assert_character(
     passthrough,
@@ -661,6 +673,20 @@ fit_xgb_spark <- function(
         test = tbl_feat_merge_persist |>
           dplyr::filter(.data$site_id %in% !!chr_test)
       )
+      # ------------------------------------------------------------------------
+      # Sample analysis rows by stable keys, independently of candidate order.
+      if (fraction < 1) {
+        chr_train_sample <- sprintf(
+          paste0(
+            "pmod(xxhash64(site_id, time, CAST(%d AS BIGINT)), ",
+            "2147483647) < %.17g"
+          ),
+          config$int_seed,
+          fraction * .Machine$integer.max
+        )
+        list_feat_merge_splits$training <- list_feat_merge_splits$training |>
+          dplyr::filter(!!dplyr::sql(chr_train_sample))
+      }
       tbl_feat_merge_train <- sparklyr::sdf_persist(
         list_feat_merge_splits$training,
         storage.level = "MEMORY_AND_DISK",
@@ -685,6 +711,17 @@ fit_xgb_spark <- function(
       report_sites("Testing", chr_testsites)
       report_sites("Included", chr_included)
       report_sites("Excluded", chr_excluded)
+      num_train_rows <- as.numeric(sparklyr::invoke(
+        sparklyr::spark_dataframe(tbl_feat_merge_train),
+        "count"
+      ))
+      checkmate::assert_number(num_train_rows, lower = 1, finite = TRUE)
+      message(sprintf(
+        "  Training rows: %.0f (requested fraction: %.3g; seed: %d)",
+        num_train_rows,
+        fraction,
+        config$int_seed
+      ))
       # ------------------------------------------------------------------------
       # Fit XGBoost model on Spark cluster.
       time_base_xgb_model <- system.time({
@@ -715,7 +752,8 @@ fit_xgb_spark <- function(
         rset = r,
         fold = f,
         prediction = sprintf("%s_%03d", stage, r),
-        path = chr_model_path
+        path = chr_model_path,
+        n_train = num_train_rows
       )
       # ------------------------------------------------------------------------
       # Predict model on withheld test data.
@@ -865,7 +903,9 @@ fit_xgb_spark <- function(
       xvar = chr_feat_merge_xvar,
       yvar = yvar,
       stage = stage,
-      passthrough = passthrough
+      passthrough = passthrough,
+      fraction = fraction,
+      train_seed = config$int_seed
     )
   )
 }
@@ -887,7 +927,7 @@ fit_xgb_spark <- function(
 #'   and `"var"` (explained variance). Defaults to the first four.
 #' @return A data frame with one row per requested metric and columns `rset`,
 #'   `fold`, `metric`, and `value`, in the requested metric order.
-#' @keywords internal
+#' @export
 evaluate <- function(
   sc,
   r,
@@ -943,7 +983,7 @@ evaluate <- function(
 #'
 #' @param tables List of Spark tables accepted by [sparklyr::spark_dataframe()].
 #' @return Invisibly, `NULL`. Called for its cache-release side effect.
-#' @keywords internal
+#' @export
 unpersist <- function(tables) {
   for (t in tables) {
     sparklyr::invoke(
@@ -986,7 +1026,7 @@ unpersist <- function(tables) {
 #'   column contains dense vectors with one entry per supplied predictor, in
 #'   the supplied order.
 #' @seealso [fit_xgb_spark()], [predict_xgb_spark()], [spark_environment()]
-#' @keywords internal
+#' @export
 assemble_xgb_features <- function(
   sc,
   chr_feat_merge_sptmpl,
@@ -1131,25 +1171,32 @@ assemble_xgb_features <- function(
 #' @details
 #' Uses the same Spark, executor OpenMP, and XGBoost JAR configuration as
 #' [fit_xgb_spark()], except for fitting-only barrier capacity checks.
+#' Both functions request an 8 GiB driver heap through
+#' `sparklyr.shell.driver-memory` before connecting. This is separate from
+#' `SPARK_EXECUTOR_MEMORY`, which controls memory per executor.
 #' Native boosters are wrapped as Spark regression models without reading
 #' Spark model metadata. Features are made dense to preserve zero values.
 #' Prediction covers all input rows, regardless of `XGB_MAX_ROWS`.
 #'
 #' All indexed folds within each repeat contribute equally to its mean
 #' prediction. Fold models append predictions to the same rows, and their
-#' mean is calculated row by row without caching the full grid, aggregating
-#' by identifiers, or joining repeat-specific tables. The saved dataset
-#' contains `site_id`, `time`, `lon`, `lat`, and one prediction column per
-#' repeat, such as `base_001` or `meta_001`. Each call creates a uniquely named
-#' Spark application and disconnects its connection on exit, including on
-#' error. An active connection to the same master in the current R session
-#' raises an error before connecting. Close that connection explicitly or
-#' use a separate R session.
+#' mean is calculated row by row without caching the full input dataset,
+#' aggregating by identifiers, or joining repeat-specific tables. Fold
+#' transforms are evaluated lazily when the Parquet output is written.
+#' Large ensembles still require driver memory for task serialization,
+#' even when the full input dataset is not cached.
+#'
+#' The saved dataset contains `site_id`, `time`, `lon`, `lat`, and one
+#' prediction column per repeat, such as `base_001` or `meta_001`.
+#' Each call creates a uniquely named Spark application and disconnects its
+#' connection on exit, including on error. An active connection to the same
+#' master in the current R session raises an error before connecting.
+#' Close that connection explicitly or use a separate R session.
 #'
 #' @return A character vector of absolute `.parquet` part-file paths beneath
 #'   `pred`, suitable for saving as a workflow input to a subsequent stage.
 #' @seealso [fit_xgb_spark()], [assemble_xgb_features()]
-#' @keywords internal
+#' @export
 predict_xgb_spark <- function(
   master,
   home,
@@ -1208,6 +1255,8 @@ predict_xgb_spark <- function(
     config$int_executorcores
   )
   config_base[["spark.executorEnv.OMP_DYNAMIC"]] <- "FALSE"
+  config_base[["sparklyr.shell.driver-memory"]] <- "8g"
+  config_base[["spark.executor.extraJavaOptions"]] <- "-Xss4m"
   # ----------------------------------------------------------------------------
   # Connect to local Spark cluster.
   # Do not reuse or disconnect a connection owned by the caller.
@@ -1309,7 +1358,8 @@ predict_xgb_spark <- function(
         sprk_summary
       ) |>
         sparklyr::invoke("setFeaturesCol", "features") |>
-        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]])
+        sparklyr::invoke("setPredictionCol", chr_fold_predictions[[f]]) |>
+        sparklyr::invoke("setInferBatchSize", 1024L)
       # ------------------------------------------------------------------------
       # Keep predictions and identifiers together throughout averaging.
       tbl_grid_pred <- sparklyr::invoke(
@@ -1337,7 +1387,7 @@ predict_xgb_spark <- function(
     ))
   # ----------------------------------------------------------------------------
   # Persist full-grid predictions and return paths for the next workflow step.
-  message("Writing grid predictions to Parquet...")
+  message("Writing predictions to Parquet...")
   dir.create(pred, recursive = TRUE, showWarnings = FALSE)
   pred <- normalizePath(pred, mustWork = TRUE)
   sparklyr::spark_write_parquet(tbl_grid_pred, path = pred, mode = "overwrite")

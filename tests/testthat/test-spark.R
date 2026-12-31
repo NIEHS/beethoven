@@ -9,22 +9,22 @@ testthat::test_that("env_flag", {
 
   # ----------------------------------------------------------------------------
   # Use the default when the variable is unset or empty.
-  testthat::expect_false(beethoven:::env_flag("BEETHOVEN_TEST_FLAG"))
-  testthat::expect_true(beethoven:::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
+  testthat::expect_false(beethoven::env_flag("BEETHOVEN_TEST_FLAG"))
+  testthat::expect_true(beethoven::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
   withr::with_envvar(c(BEETHOVEN_TEST_FLAG = ""), {
-    testthat::expect_true(beethoven:::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
+    testthat::expect_true(beethoven::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
   })
 
   # ----------------------------------------------------------------------------
   # Recognize each supported spelling, ignoring case.
   for (value in c("1", "TRUE", "Yes", "y")) {
     withr::with_envvar(c(BEETHOVEN_TEST_FLAG = value), {
-      testthat::expect_true(beethoven:::env_flag("BEETHOVEN_TEST_FLAG"))
+      testthat::expect_true(beethoven::env_flag("BEETHOVEN_TEST_FLAG"))
     })
   }
   for (value in c("0", "FALSE", "No", "n")) {
     withr::with_envvar(c(BEETHOVEN_TEST_FLAG = value), {
-      testthat::expect_false(beethoven:::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
+      testthat::expect_false(beethoven::env_flag("BEETHOVEN_TEST_FLAG", TRUE))
     })
   }
 
@@ -32,7 +32,7 @@ testthat::test_that("env_flag", {
   # Reject an unrecognized nonempty value.
   withr::with_envvar(c(BEETHOVEN_TEST_FLAG = "maybe"), {
     testthat::expect_error(
-      beethoven:::env_flag("BEETHOVEN_TEST_FLAG"),
+      beethoven::env_flag("BEETHOVEN_TEST_FLAG"),
       "BEETHOVEN_TEST_FLAG must be true or false.",
       fixed = TRUE
     )
@@ -44,11 +44,11 @@ testthat::test_that("sql_identifier", {
   # ----------------------------------------------------------------------------
   # Quote vectors of names, including spaces, reserved words, and backticks.
   testthat::expect_identical(
-    beethoven:::sql_identifier(c("site_id", "air temperature", "select")),
+    beethoven::sql_identifier(c("site_id", "air temperature", "select")),
     c("`site_id`", "`air temperature`", "`select`")
   )
   testthat::expect_identical(
-    beethoven:::sql_identifier(c("a`b`c", "")),
+    beethoven::sql_identifier(c("a`b`c", "")),
     c("`a``b``c`", "``")
   )
 })
@@ -58,14 +58,14 @@ testthat::test_that("sql_string", {
   # ----------------------------------------------------------------------------
   # Quote vectors of literals and double every embedded single quote.
   testthat::expect_identical(
-    beethoven:::sql_string(c("site A", "O'Brien's", "")),
+    beethoven::sql_string(c("site A", "O'Brien's", "")),
     c("'site A'", "'O''Brien''s'", "''")
   )
 
   # ----------------------------------------------------------------------------
   # Preserve backslashes; SQL parser settings determine their interpretation.
   testthat::expect_identical(
-    beethoven:::sql_string("a\\b"),
+    beethoven::sql_string("a\\b"),
     "'a\\b'"
   )
 })
@@ -78,12 +78,12 @@ testthat::test_that("env_integer", {
   # ----------------------------------------------------------------------------
   # Convert the default to integer when the variable is unset or empty.
   testthat::expect_identical(
-    beethoven:::env_integer("BEETHOVEN_TEST_INTEGER", 4),
+    beethoven::env_integer("BEETHOVEN_TEST_INTEGER", 4),
     4L
   )
   withr::with_envvar(c(BEETHOVEN_TEST_INTEGER = ""), {
     testthat::expect_identical(
-      beethoven:::env_integer("BEETHOVEN_TEST_INTEGER", 4),
+      beethoven::env_integer("BEETHOVEN_TEST_INTEGER", 4),
       4L
     )
   })
@@ -92,13 +92,13 @@ testthat::test_that("env_integer", {
   # Read valid integers and allow zero when the minimum is zero.
   withr::with_envvar(c(BEETHOVEN_TEST_INTEGER = "8"), {
     testthat::expect_identical(
-      beethoven:::env_integer("BEETHOVEN_TEST_INTEGER", 4),
+      beethoven::env_integer("BEETHOVEN_TEST_INTEGER", 4),
       8L
     )
   })
   withr::with_envvar(c(BEETHOVEN_TEST_INTEGER = "0"), {
     testthat::expect_identical(
-      beethoven:::env_integer("BEETHOVEN_TEST_INTEGER", 4, minimum = 0L),
+      beethoven::env_integer("BEETHOVEN_TEST_INTEGER", 4, minimum = 0L),
       0L
     )
   })
@@ -108,7 +108,7 @@ testthat::test_that("env_integer", {
   for (value in c("0", "-1", "invalid", "2147483648")) {
     withr::with_envvar(c(BEETHOVEN_TEST_INTEGER = value), {
       testthat::expect_error(
-        beethoven:::env_integer("BEETHOVEN_TEST_INTEGER", 4),
+        beethoven::env_integer("BEETHOVEN_TEST_INTEGER", 4),
         "BEETHOVEN_TEST_INTEGER must be an integer greater than or equal to 1",
         fixed = TRUE
       )
@@ -146,7 +146,7 @@ testthat::test_that("spark_environment", {
 
   # ----------------------------------------------------------------------------
   # Return documented defaults invisibly, with paths rooted in the workspace.
-  result <- withVisible(beethoven:::spark_environment(workspace))
+  result <- withVisible(beethoven::spark_environment(workspace))
   testthat::expect_false(result$visible)
   testthat::expect_identical(
     result$value,
@@ -169,14 +169,14 @@ testthat::test_that("spark_environment", {
     )
   )
   testthat::expect_identical(
-    beethoven:::spark_environment(workspace, database = "custom")$chr_database,
+    beethoven::spark_environment(workspace, database = "custom")$chr_database,
     "custom"
   )
 
   # ----------------------------------------------------------------------------
   # Derive worker and thread counts, rounding down incomplete executors.
   withr::with_envvar(c(SPARK_CORES_MAX = "10", SPARK_EXECUTOR_CORES = "3"), {
-    settings <- beethoven:::spark_environment(workspace)
+    settings <- beethoven::spark_environment(workspace)
     testthat::expect_identical(settings$int_nworkers, 3L)
     testthat::expect_identical(settings$int_nthreads, 3L)
   })
@@ -202,7 +202,7 @@ testthat::test_that("spark_environment", {
     ),
     {
       testthat::expect_identical(
-        beethoven:::spark_environment(workspace, database = "custom"),
+        beethoven::spark_environment(workspace, database = "custom"),
         list(
           chr_workdir = workspace,
           int_maxcores = 8L,
@@ -228,21 +228,21 @@ testthat::test_that("spark_environment", {
   # Reject resource settings that exceed executor or total core limits.
   withr::with_envvar(c(SPARK_CORES_MAX = "4", SPARK_EXECUTOR_CORES = "8"), {
     testthat::expect_error(
-      beethoven:::spark_environment(workspace),
+      beethoven::spark_environment(workspace),
       "SPARK_EXECUTOR_CORES cannot exceed SPARK_CORES_MAX.",
       fixed = TRUE
     )
   })
   withr::with_envvar(c(XGB_NTHREAD = "3"), {
     testthat::expect_error(
-      beethoven:::spark_environment(workspace),
+      beethoven::spark_environment(workspace),
       "XGB_NTHREAD cannot exceed SPARK_EXECUTOR_CORES.",
       fixed = TRUE
     )
   })
   withr::with_envvar(c(SPARK_CORES_MAX = "4", XGB_NUM_WORKERS = "3"), {
     testthat::expect_error(
-      beethoven:::spark_environment(workspace),
+      beethoven::spark_environment(workspace),
       paste0(
         "XGB_NUM_WORKERS=3 exceeds the configured capacity of 2 ",
         "simultaneous tasks"
@@ -262,7 +262,7 @@ testthat::test_that("spark_environment", {
     ),
     {
       testthat::expect_error(
-        beethoven:::spark_environment(workspace),
+        beethoven::spark_environment(workspace),
         paste0(
           "XGB_NUM_WORKERS=21 exceeds the configured capacity of 16 ",
           "simultaneous tasks (16 executors, 1 tasks per executor)."
@@ -271,14 +271,14 @@ testthat::test_that("spark_environment", {
       )
       withr::with_envvar(c(XGB_NUM_WORKERS = "16"), {
         testthat::expect_identical(
-          beethoven:::spark_environment(workspace)$int_nworkers,
+          beethoven::spark_environment(workspace)$int_nworkers,
           16L
         )
       })
       # Multiple tasks per executor are valid when their threads fit.
       withr::with_envvar(c(XGB_NUM_WORKERS = "32", XGB_NTHREAD = "2"), {
         testthat::expect_identical(
-          beethoven:::spark_environment(workspace)$int_nworkers,
+          beethoven::spark_environment(workspace)$int_nworkers,
           32L
         )
       })
@@ -296,7 +296,7 @@ testthat::test_that("spark_environment", {
     ),
     {
       testthat::expect_error(
-        beethoven:::spark_environment(workspace),
+        beethoven::spark_environment(workspace),
         paste0(
           "XGB_NUM_WORKERS=4 exceeds the configured capacity of 3 ",
           "simultaneous tasks"
@@ -372,7 +372,7 @@ testthat::test_that("Spark functions configure and own their connections", {
       )
     ),
     predict = list(
-      fun = beethoven:::predict_xgb_spark,
+      fun = beethoven::predict_xgb_spark,
       args = c(common, list(models = list(index = data.frame(rset = 1L))))
     )
   )
@@ -489,7 +489,7 @@ testthat::test_that("evaluate", {
 
   # ----------------------------------------------------------------------------
   # Preserve resample/fold identifiers and return the four default metrics.
-  result <- beethoven:::evaluate("connection", "001", "02", "predictions")
+  result <- beethoven::evaluate("connection", "001", "02", "predictions")
   testthat::expect_identical(
     result,
     data.frame(
@@ -506,7 +506,7 @@ testthat::test_that("evaluate", {
 
   # ----------------------------------------------------------------------------
   # Honor the requested subset/order and support explained variance.
-  result <- beethoven:::evaluate(
+  result <- beethoven::evaluate(
     "connection",
     "003",
     "01",
@@ -525,14 +525,14 @@ testthat::test_that("evaluate", {
 
   # ----------------------------------------------------------------------------
   # Reject unsupported or missing metric names.
-  testthat::expect_error(beethoven:::evaluate(
+  testthat::expect_error(beethoven::evaluate(
     "connection",
     "001",
     "02",
     "predictions",
     metric = c("rmse", "accuracy")
   ))
-  testthat::expect_error(beethoven:::evaluate(
+  testthat::expect_error(beethoven::evaluate(
     "connection",
     "001",
     "02",
@@ -560,7 +560,7 @@ testthat::test_that("unpersist", {
 
   # ----------------------------------------------------------------------------
   # Release each table with blocking enabled and return NULL invisibly.
-  result <- withVisible(beethoven:::unpersist(list("first", "second")))
+  result <- withVisible(beethoven::unpersist(list("first", "second")))
   testthat::expect_identical(result, list(value = NULL, visible = FALSE))
   testthat::expect_identical(
     calls,
@@ -573,7 +573,7 @@ testthat::test_that("unpersist", {
   # ----------------------------------------------------------------------------
   # An empty table list requires no Spark calls.
   calls <- list()
-  result <- withVisible(beethoven:::unpersist(list()))
+  result <- withVisible(beethoven::unpersist(list()))
   testthat::expect_identical(result, list(value = NULL, visible = FALSE))
   testthat::expect_identical(calls, list())
 })

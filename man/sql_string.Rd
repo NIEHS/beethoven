@@ -17,4 +17,3 @@ Wraps strings in single quotes and doubles embedded single quotes. This
 helper does not escape backslashes; their interpretation depends on the
 SQL parser configuration.
 }
-\keyword{internal}

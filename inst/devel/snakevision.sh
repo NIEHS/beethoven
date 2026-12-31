@@ -4,13 +4,11 @@ set -euo pipefail
 # Work from the repository root.
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# Follow rule all so new default endpoints are included automatically.
-# Arguments select other endpoints without changing the workflow defaults.
-if (( $# > 0 )); then
-    dag_targets=("$@")
-else
-    dag_targets=(all)
-fi
+# Include every target rule independently of the current rule all endpoint.
+# Remove Snakefile print() output and the endpoint-only aggregation rule.
+dag_rules=$(snakemake --snakefile Snakefile --list-target-rules \
+    | sed -n '/^all$/d; /^[[:alpha:]_][[:alnum:]_]*$/p')
+mapfile -t dag_targets <<< "$dag_rules"
 
 # Store graph source and rendered output with the package figures.
 mkdir -p man/figures
@@ -44,6 +42,7 @@ stage_colors = {
     "prepare_train_": "#009E73",  # Green
     "prepare_grid_": "#56B4E9",   # Sky blue
     "prepare_": "#666666",        # Gray (other preparation, including CV)
+    "cv_": "#666666",             # Gray (outer/inner CV)
     "fit_": "#E69F00",            # Orange
     "predict_": "#D55E00",        # Vermilion
     "plot_": "#882255",           # Wine
@@ -55,16 +54,17 @@ stage_prefixes = sorted(stage_colors, key=len, reverse=True)
 with Path("man/figures/pipeline_rulegraph.dot").open(encoding="utf-8") as source:
     workflow = SnakeVision(source, skip=["all"])
 
-# Display training preparation before grid preparation, with plots at the end.
+# Display training preparation and fitting before the grid, with plots last.
 # Topological sorting still requires every dependency to precede its consumer.
 # These priorities control the layout only; no dependency edges are added.
 display_stages = (
     "initiate_",
     "download_",
     "prepare_train_",
-    "prepare_grid_",
     "prepare_",
+    "cv_",
     "fit_",
+    "prepare_grid_",
     "predict_",
     "plot_",
 )
@@ -77,7 +77,7 @@ display_order = list(
         workflow.dag,
         key=lambda rule: (
             next(
-                (rank for rank, prefix in enumerate(display_stages)
+                (display_stages.index(prefix) for prefix in stage_prefixes
                  if rule.startswith(prefix)),
                 len(display_stages),
             ),

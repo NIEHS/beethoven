@@ -84,7 +84,7 @@ testthat::test_that("predict_xgb_spark", {
   # Prediction must ignore the training-row limit and process the full grid.
   withr::local_envvar(c(XGB_MAX_ROWS = "7"))
   chr_pred <- file.path(chr_test_dir, "pred")
-  db_pred <- beethoven:::predict_xgb_spark(
+  db_pred <- beethoven::predict_xgb_spark(
     master = chr_master,
     home = chr_home,
     workspace = chr_workspace,
@@ -170,7 +170,7 @@ testthat::test_that("predict_xgb_spark", {
     ,
     drop = FALSE
   ]
-  db_fold_1 <- beethoven:::predict_xgb_spark(
+  db_fold_1 <- beethoven::predict_xgb_spark(
     master = chr_master,
     home = chr_home,
     workspace = chr_workspace,
@@ -179,7 +179,7 @@ testthat::test_that("predict_xgb_spark", {
     pred = file.path(chr_test_dir, "fold-1")
   )
 
-  db_fold_2 <- beethoven:::predict_xgb_spark(
+  db_fold_2 <- beethoven::predict_xgb_spark(
     master = chr_master,
     home = chr_home,
     workspace = chr_workspace,
@@ -289,7 +289,7 @@ testthat::test_that("predict_xgb_spark failures", {
   list_bad_models$index$rset <- NULL
   # Reject a model index missing its repeat identifiers.
   testthat::expect_error(
-    beethoven:::predict_xgb_spark(
+    beethoven::predict_xgb_spark(
       master = chr_master,
       home = chr_home,
       workspace = chr_workspace,
@@ -304,7 +304,7 @@ testthat::test_that("predict_xgb_spark failures", {
   list_bad_models$xvar[1] <- "missing_predictor"
   # Reject model metadata naming a predictor absent from the input.
   testthat::expect_error(
-    beethoven:::predict_xgb_spark(
+    beethoven::predict_xgb_spark(
       master = chr_master,
       home = chr_home,
       workspace = chr_workspace,
@@ -319,7 +319,7 @@ testthat::test_that("predict_xgb_spark failures", {
   list_bad_models$index$path[1] <- file.path(chr_test_dir, "missing.ubj")
   # Reject an indexed booster file that does not exist.
   testthat::expect_error(
-    beethoven:::predict_xgb_spark(
+    beethoven::predict_xgb_spark(
       master = chr_master,
       home = chr_home,
       workspace = chr_workspace,
@@ -334,7 +334,7 @@ testthat::test_that("predict_xgb_spark failures", {
   list_bad_models$index$path[1] <- chr_corrupt_model
   # Reject a truncated native booster instead of producing predictions.
   testthat::expect_error(
-    beethoven:::predict_xgb_spark(
+    beethoven::predict_xgb_spark(
       master = chr_master,
       home = chr_home,
       workspace = chr_workspace,
@@ -349,7 +349,7 @@ testthat::test_that("predict_xgb_spark failures", {
   list_bad_models$xvar <- c(list_bad_models$xvar, "lon")
   # Reject feature vectors wider than those used to train the booster.
   testthat::expect_error(
-    beethoven:::predict_xgb_spark(
+    beethoven::predict_xgb_spark(
       master = chr_master,
       home = chr_home,
       workspace = chr_workspace,

@@ -70,4 +70,3 @@ environment settings do not configure the already-running driver JVM.
 \seealso{
 \code{\link[=env_integer]{env_integer()}}
 }
-\keyword{internal}

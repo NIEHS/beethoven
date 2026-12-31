@@ -191,31 +191,31 @@ testthat::test_that("spacetime_dates", {
   # Accept Date objects and supported character formats, including leap day.
   expected <- as.Date(c("2024-01-01", "2024-02-29"))
   testthat::expect_identical(
-    beethoven:::spacetime_dates(expected, "date"),
+    beethoven::spacetime_dates(expected, "date"),
     expected
   )
   testthat::expect_identical(
-    beethoven:::spacetime_dates(as.character(expected), "date"),
+    beethoven::spacetime_dates(as.character(expected), "date"),
     expected
   )
   testthat::expect_identical(
-    beethoven:::spacetime_dates(c("20240101", "20240229"), "date"),
+    beethoven::spacetime_dates(c("20240101", "20240229"), "date"),
     expected
   )
 
   # ----------------------------------------------------------------------------
   # Reject impossible dates, missing dates, empty inputs, and numeric dates.
-  testthat::expect_error(beethoven:::spacetime_dates("2023-02-29", "date"))
-  testthat::expect_error(beethoven:::spacetime_dates(NA_character_, "date"))
-  testthat::expect_error(beethoven:::spacetime_dates(character(), "date"))
-  testthat::expect_error(beethoven:::spacetime_dates(20240101, "date"))
+  testthat::expect_error(beethoven::spacetime_dates("2023-02-29", "date"))
+  testthat::expect_error(beethoven::spacetime_dates(NA_character_, "date"))
+  testthat::expect_error(beethoven::spacetime_dates(character(), "date"))
+  testthat::expect_error(beethoven::spacetime_dates(20240101, "date"))
 })
 
 ################################################################################
 testthat::test_that("spacetime_expressions", {
   # ----------------------------------------------------------------------------
   # Expose the documented spatial, temporal, and interaction feature groups.
-  expressions <- beethoven:::spacetime_expressions()
+  expressions <- beethoven::spacetime_expressions()
   testthat::expect_named(
     expressions,
     c("spatial", "temporal", "interaction", "names")

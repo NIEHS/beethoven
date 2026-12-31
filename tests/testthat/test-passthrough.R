@@ -81,7 +81,7 @@ testthat::test_that("passthrough covariates survive fitting and prediction", {
   testthat::expect_equal(df_oof[chr_check], df_expected)
 
   # Omitting passthrough must inherit the saved base-model selection.
-  db_pred <- beethoven:::predict_xgb_spark(
+  db_pred <- beethoven::predict_xgb_spark(
     master = chr_test_master,
     home = chr_test_home,
     workspace = file.path(chr_test_dir, "workspace"),
@@ -98,7 +98,7 @@ testthat::test_that("passthrough covariates survive fitting and prediction", {
   testthat::expect_equal(df_pred[chr_check], df_grid[chr_check])
 
   # Explicit NULL must omit covariates even when metadata requests them.
-  db_without <- beethoven:::predict_xgb_spark(
+  db_without <- beethoven::predict_xgb_spark(
     master = chr_test_master,
     home = chr_test_home,
     workspace = file.path(chr_test_dir, "workspace"),

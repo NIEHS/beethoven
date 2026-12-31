@@ -22,6 +22,13 @@ dyn.load(
 )
 
 ################################################################################
+# Match Sedona query partitions to the threads allocated by Snakemake.
+invisible(sedonadb::sd_collect(sedonadb::sd_sql(sprintf(
+  "SET datafusion.execution.target_partitions = %d",
+  as.integer(snakemake@threads)
+))))
+
+################################################################################
 # Define GEOS variables and iteration list.
 df_iter_aqc <- data.frame(
   asset = "aqc_tavg_1hr_g1440x721_v1",

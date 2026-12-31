@@ -11,6 +11,10 @@ chr_config_dir <- snakemake@params[["chr_config_dir"]]
 chr_init_dates <- qs2::qs_read(snakemake@input[["chr_init_dates"]])
 
 ################################################################################
+# Include initialization cycles needed for first f01 valid hour (2017-12-31).
+chr_init_dates[1L] <- as.character(as.Date(chr_init_dates[1L]) - 1)
+
+################################################################################
 int_ndaemons <- 33L
 mirai::daemons(int_ndaemons)
 list_dl_hrrr <- amadeus::download_hrrr(

@@ -2,7 +2,7 @@
 # Calculate annual TRI covariates and apply training PCA at Uber H3 locations.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(amadeusdb)
 library(kernlab)
 
@@ -20,7 +20,7 @@ list_train_feat_tri_pca <- qs2::qs_read(snakemake@input[[
 # Use the same air-release fields, decay ranges, and PCA inputs as training.
 chr_tri_variables <- c("FUGITIVE_AIR", "STACK_AIR")
 chr_tri_columns <- list_train_feat_tri_pca$columns
-stopifnot(setequal(int_config_radii, list_train_feat_tri_pca$radii))
+int_grid_tri_batch <- 5000L
 
 ################################################################################
 # Extract or reuse the full grid across all configured reporting years.
@@ -38,72 +38,90 @@ chr_raw_parquet <- amadeusdb::sedona_tri(
 )
 
 ################################################################################
-# Read all annual grid covariates and match the saved training inputs.
-chr_raw_parquet <- unique(unlist(
-  lapply(
-    chr_raw_parquet,
-    function(x) {
-      if (dir.exists(x)) {
-        list.files(
-          x,
-          pattern = "\\.parquet$",
-          full.names = TRUE,
-          recursive = TRUE
-        )
-      } else {
-        x
-      }
-    }
-  ),
-  use.names = FALSE
-))
-stopifnot(length(chr_raw_parquet) > 0L)
-dt_grid_feat_tri_raw <- sedonadb::sd_read_parquet(chr_raw_parquet) |>
-  sedonadb::sd_select(dplyr::any_of(c("site_id", "year", chr_tri_columns))) |>
-  sedonadb::sd_collect() |>
-  data.table::as.data.table()
-for (j in setdiff(chr_tri_columns, names(dt_grid_feat_tri_raw))) {
-  dt_grid_feat_tri_raw[[j]] <- 0
-}
-data.table::setnafill(dt_grid_feat_tri_raw, fill = 0, cols = chr_tri_columns)
-stopifnot(
-  anyDuplicated(dt_grid_feat_tri_raw, by = c("site_id", "year")) == 0L
+# Read compressed Parquet through DuckDB and check keys across all years.
+db_grid_feat_tri_connection <- beethoven::parquet_connect(chr_raw_parquet)
+chr_grid_feat_tri_columns <- intersect(
+  c("site_id", "year", chr_tri_columns),
+  DBI::dbListFields(db_grid_feat_tri_connection, "parquet_data")
+)
+list_grid_feat_tri_reader_sptmpl <- beethoven::parquet_reader(
+  connection = db_grid_feat_tri_connection,
+  columns = chr_grid_feat_tri_columns,
+  batch = int_grid_tri_batch
 )
 
 ################################################################################
-# Bake each fitted recipe across all grid sites and years without refitting.
-dt_grid_feat_tri_sptmpl <- dt_grid_feat_tri_raw[,
-  c("site_id", "year"),
-  with = FALSE
-]
-for (r in int_config_radii) {
-  chr_columns <- grep(sprintf("_%05d$", r), chr_tri_columns, value = TRUE)
-  df_tri_radius <- as.data.frame(
-    dt_grid_feat_tri_raw[, chr_columns, with = FALSE]
+# Write each execution into its own directory, excluding earlier run files.
+chr_grid_feat_tri <- "output/grid/feat/tri/join"
+dir.create(chr_grid_feat_tri, recursive = TRUE, showWarnings = FALSE)
+chr_grid_feat_tri_run_sptmpl <- tempfile("run_", tmpdir = chr_grid_feat_tri)
+dir.create(chr_grid_feat_tri_run_sptmpl)
+
+################################################################################
+# Apply the saved training recipes and write each bounded row batch.
+int_grid_batch <- 0L
+repeat {
+  db_grid_feat_tri_batch_sptmpl <-
+    list_grid_feat_tri_reader_sptmpl$reader$read_next_batch()
+  if (is.null(db_grid_feat_tri_batch_sptmpl)) {
+    break
+  }
+  int_grid_batch <- int_grid_batch + 1L
+  message("Applying training TRI PCA to grid batch: ", int_grid_batch)
+  dt_grid_feat_tri_raw <- data.table::as.data.table(
+    as.data.frame(db_grid_feat_tri_batch_sptmpl)
   )
-  df_tri_pca <- recipes::bake(
-    list_train_feat_tri_pca$recipe[[sprintf("%05d", r)]],
-    new_data = df_tri_radius
+  for (chr_column in setdiff(chr_tri_columns, names(dt_grid_feat_tri_raw))) {
+    data.table::set(dt_grid_feat_tri_raw, j = chr_column, value = 0)
+  }
+  data.table::setnafill(dt_grid_feat_tri_raw, fill = 0, cols = chr_tri_columns)
+  dt_grid_feat_tri_sptmpl <- dt_grid_feat_tri_raw[,
+    c("site_id", "year"),
+    with = FALSE
+  ]
+  for (int_radius in int_config_radii) {
+    chr_columns <- grep(
+      sprintf("_%05d$", int_radius),
+      chr_tri_columns,
+      value = TRUE
+    )
+    df_tri_radius <- as.data.frame(
+      dt_grid_feat_tri_raw[, chr_columns, with = FALSE]
+    )
+    df_tri_pca <- recipes::bake(
+      list_train_feat_tri_pca$recipe[[sprintf("%05d", int_radius)]],
+      new_data = df_tri_radius
+    )
+    stopifnot(ncol(df_tri_pca) == 5L, all(is.finite(as.matrix(df_tri_pca))))
+    names(df_tri_pca) <- sprintf("TRI_%s_%05d", names(df_tri_pca), int_radius)
+    dt_grid_feat_tri_sptmpl <- cbind(dt_grid_feat_tri_sptmpl, df_tri_pca)
+    rm(df_tri_radius, df_tri_pca)
+  }
+  sedonadb::sd_write_parquet(
+    dt_grid_feat_tri_sptmpl,
+    path = file.path(
+      chr_grid_feat_tri_run_sptmpl,
+      sprintf("part_%08d.parquet", int_grid_batch)
+    ),
+    single_file_output = TRUE
   )
-  stopifnot(ncol(df_tri_pca) == 5L, all(is.finite(as.matrix(df_tri_pca))))
-  names(df_tri_pca) <- sprintf("TRI_%s_%05d", names(df_tri_pca), r)
-  dt_grid_feat_tri_sptmpl <- cbind(dt_grid_feat_tri_sptmpl, df_tri_pca)
+  rm(
+    db_grid_feat_tri_batch_sptmpl,
+    dt_grid_feat_tri_raw,
+    dt_grid_feat_tri_sptmpl
+  )
+  gc()
 }
+beethoven::parquet_close(list_grid_feat_tri_reader_sptmpl)
 
 ################################################################################
-# Store baked PCA values as .parquet file(s).
-chr_grid_feat_tri <- "output/grid/feat/tri/join/"
-chr_grid_feat_tri1 <- list.files(chr_grid_feat_tri, full.names = TRUE)
-sedonadb::sd_write_parquet(
-  dt_grid_feat_tri_sptmpl,
-  path = chr_grid_feat_tri,
-  single_file_output = FALSE
+# Publish the completed run's annual Parquet paths for e90_merge.R.
+db_grid_feat_tri_sptmpl <- list.files(
+  chr_grid_feat_tri_run_sptmpl,
+  pattern = "\\.parquet$",
+  full.names = TRUE
 )
-chr_grid_feat_tri2 <- list.files(chr_grid_feat_tri, full.names = TRUE)
-db_grid_feat_tri_sptmpl <- setdiff(chr_grid_feat_tri2, chr_grid_feat_tri1)
-
-################################################################################
-# Save the annual Parquet paths as the QS manifest consumed by e99_merge.
+stopifnot(length(db_grid_feat_tri_sptmpl) > 0L)
 qs2::qs_save(
   db_grid_feat_tri_sptmpl,
   snakemake@output[["db_grid_feat_tri_sptmpl"]]

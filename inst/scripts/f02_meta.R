@@ -2,9 +2,8 @@
 # Predict meta learners at Uber H3 hexagon grid locations.
 
 ################################################################################
-# Load libraries and source local functions.
+# Load libraries.
 library(beethoven)
-source("R/spark.R")
 
 ################################################################################
 # Import configured variables and inputs.
@@ -27,7 +26,7 @@ chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
 
 ################################################################################
 # Predict at H3 sites.
-db_grid_pred_meta_mean_sptmpl <- predict_xgb_spark(
+db_grid_pred_meta_mean_sptmpl <- beethoven::predict_xgb_spark(
   master = chr_spark_master,
   home = chr_spark_home,
   workspace = file.path(getwd(), "spark-warehouse"),

@@ -29,4 +29,3 @@ A data frame with one row per requested metric and columns \code{rset},
 Uses Spark's regression evaluator to collect metrics from \code{label} and
 \code{prediction} columns without collecting individual predictions in R.
 }
-\keyword{internal}

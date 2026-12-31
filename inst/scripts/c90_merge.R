@@ -59,7 +59,7 @@ db_train_feat_population_sp <- snakemake@input[[
 
 ################################################################################
 # Merge hourly, daily, annual, and static inputs one batch at a time.
-db_train_feat_sptmpl <- unlist(
+db_train_feat_merge_sptmpl <- unlist(
   lapply(
     chr_feat_stamp_tmpl,
     function(x) {
@@ -97,7 +97,10 @@ db_train_feat_sptmpl <- unlist(
 )
 
 ################################################################################
-qs2::qs_save(db_train_feat_sptmpl, snakemake@output[["db_train_feat_sptmpl"]])
+qs2::qs_save(
+  db_train_feat_merge_sptmpl,
+  snakemake@output[["db_train_feat_merge_sptmpl"]]
+)
 
 ################################################################################
 # Advance the completed baseline only after every source and final join succeed.

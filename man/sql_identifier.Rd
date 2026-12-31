@@ -16,4 +16,3 @@ A character vector of quoted identifiers.
 Wraps identifiers in backticks and escapes embedded backticks by doubling
 them.
 }
-\keyword{internal}

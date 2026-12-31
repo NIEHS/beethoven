@@ -1,86 +1,104 @@
 ################################################################################
-# Run {glmnet} base learner models across all cross validation folds.
+# Fit spark-dispatched XGBoost base learner models.
 
 ################################################################################
-# Load libraries and source local functions.
-library(beethoven)
+# Load libraries.
+library(DBI)
+library(dplyr)
+library(sparklyr)
 
 ################################################################################
 # Import configured variables and inputs.
+db_train_feat_split_sptmpl <- qs2::qs_read(snakemake@input[[
+  "db_train_feat_split_sptmpl"
+]])
 list_base_params_static <- qs2::qs_read(snakemake@input[[
   "list_base_params_static"
 ]])
-list_base_cv_rset <- qs2::qs_read(snakemake@input[["list_base_cv_rset"]])
+list_base_cv_idx <- qs2::qs_read(snakemake@input[["list_base_cv_idx"]])
 
 ################################################################################
-# Define {elnet} engine and device.
-spec_elnet <- parsnip::linear_reg(
-  mixture = parsnip::tune(),
-  penalty = parsnip::tune()
-) |>
-  parsnip::set_engine("glmnet", device = "cpu") |>
-  parsnip::set_mode("regression")
-
-################################################################################
-# Fit {elnet} base learner models.
-mirai::daemons(length(list_base_cv_rset))
-mirai_base_fit_elnet <- mirai::mirai_map(
-  list_base_cv_rset,
-  function(x) {
-    beethoven::fit_base_learner(
-      rset = x,
-      model = spec_elnet,
-      tune_grid_size = list_base_params_static$tune,
-      yvar = list_base_params_static$yvar,
-      xvar = list_base_params_static$xvar,
-      drop_vars = list_base_params_static$dvar,
-      normalize = list_base_params_static$normalize,
-      metric = list_base_params_static$metric,
-      full_data = list_base_params_static$data
-    )
-  },
-  spec_elnet = spec_elnet,
-  list_base_params_static = list_base_params_static
-)
-list_base_fit_elnet <- mirai::collect_mirai(
-  mirai_base_fit_elnet,
-  options = ".stop"
-)
-mirai::daemons(0)
-
-################################################################################
-# Collect withheld (out of sample) predictions from all base learner models.
-chr_prednames <- sprintf(
-  "pred_%03d",
-  seq_along(list_base_fit_elnet)
-)
-dt_base_fit_oos <- dplyr::bind_rows(
-  lapply(
-    seq_along(list_base_fit_elnet),
-    function(i) {
-      list_base_fit_elnet[[i]]$predictions |>
-        dplyr::transmute(
-          .row,
-          model = chr_prednames[[i]],
-          .pred
-        )
-    }
-  )
-) |>
-  dplyr::group_by(.row, model) |>
-  tidyr::pivot_wider(
-    names_from = model,
-    values_from = .pred
-  )
-
-################################################################################
-# Merge out of sample predictions with AQS site/time data.
-dt_base_aqs_sptmpl <- merge(
-  list_base_params_static$data,
-  dt_base_fit_oos,
-  by = ".row"
+# Set Spark cluster environmental variables.
+Sys.setenv(
+  SPARK_CORES_MAX = "64",
+  SPARK_EXECUTOR_CORES = "2",
+  SPARK_EXECUTOR_MEMORY = "4g",
+  SPARK_SHUFFLE_PARTITIONS = "128",
+  XGB_NUM_WORKERS = "32",
+  XGB_NTHREAD = "2"
 )
 
 ################################################################################
-qs2::qs_save(list_base_fit_elnet, snakemake@output[["list_base_fit_elnet"]])
-qs2::qs_save(dt_base_aqs_sptmpl, snakemake@output[["dt_base_aqs_sptmpl"]])
+# Import Spark connection details.
+chr_spark_master <- readLines("input/.hidden/chr_spark_local.txt")
+chr_spark_home <- readLines("input/.hidden/chr_spark_home.txt")
+
+################################################################################
+# Define full fitting hyperparameters for each CV repeat.
+df_base_params_grid <- data.frame(
+  max_depth = rep(10L, length(list_base_cv_idx)),
+  min_child_weight = 1,
+  eta = 0.2,
+  num_round = 300L,
+  subsample = 1,
+  colsample_bytree = 0.5,
+  lambda = 30
+)
+
+################################################################################
+# Define covariates to retain beside the base predictions.
+chr_base_passthrough <- c(
+  # Diurnal and seasonal timing.
+  "tm_diurnal_sin_1",
+  "tm_diurnal_cos_1",
+  "tm_annual_sin_1",
+  "tm_annual_cos_1",
+
+  # Smoke.
+  "light_00000",
+  "medium_00000",
+  "heavy_00000",
+
+  # Atmospheric composition.
+  "pm25_rh35_gcc_0",
+  "co_0",
+
+  # Mixing, transport, humidity, temperature, and precipitation.
+  "hpbl_sfc_0",
+  "ugrd_10magl_0",
+  "vgrd_10magl_0",
+  "rh_2magl_0",
+  "tmp_2magl_0",
+  "fricv_sfc_0",
+  "apcp_sfc_0"
+)
+
+################################################################################
+# Fit XGBoost models in Spark; collect full predictions and performance metrics.
+list_base_xgb_fit <- beethoven::fit_xgb_spark(
+  master = chr_spark_master,
+  home = chr_spark_home,
+  workspace = file.path(getwd(), "spark-warehouse"),
+  database = "duckdb",
+  input = db_train_feat_split_sptmpl,
+  pred = "output/train/pred/base/oof/data/",
+  model = "output/model/base/",
+  rset = list_base_cv_idx,
+  xvar = list_base_params_static$xvar,
+  yvar = list_base_params_static$yvar,
+  dvar = list_base_params_static$dvar,
+  stage = "base",
+  params = df_base_params_grid,
+  passthrough = chr_base_passthrough
+)
+
+################################################################################
+qs2::qs_save(
+  list_base_xgb_fit$pred,
+  snakemake@output[["db_train_pred_base_oof_sptmpl"]]
+)
+qs2::qs_save(list_base_xgb_fit$eval, snakemake@output[["dt_base_xgb_eval"]])
+qs2::qs_save(
+  list_base_xgb_fit$model,
+  snakemake@output[["list_base_xgb_model"]]
+)
